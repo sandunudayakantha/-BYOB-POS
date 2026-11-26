@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormSelect } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
 import { Button } from '@/atomic/atm.button';
 
 export interface QRFormModalProps {
@@ -45,7 +46,7 @@ export const QRFormModal: React.FC<QRFormModalProps> = ({
         <p className="text-xs text-slate-500">
           Generate high-resolution printable QR codes linking guests to their digital live menu.
         </p>
-        <FormSelect
+        <Select
           label="Assigned Branch Menu"
           value={formData.menuId}
           onChange={(e: any) => setFormData({ ...formData, menuId: e.target.value })}
@@ -57,7 +58,7 @@ export const QRFormModal: React.FC<QRFormModalProps> = ({
             Please create an active menu in Menus before generating QR codes.
           </p>
         )}
-        <FormInput
+        <Input
           label="Table Identifier (Optional)"
           placeholder="e.g. Table 04, VIP Patio, Bar Stool 2"
           value={formData.tableName}

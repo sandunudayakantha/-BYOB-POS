@@ -61,6 +61,7 @@ class InventoryItem(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Bas
     reorder_threshold: Mapped[Decimal] = mapped_column(Numeric(12, 3), default=Decimal("0.000"), nullable=False)
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    can_make_preps: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     pack_size: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
     dispense_uom_id: Mapped[int | None] = mapped_column(ForeignKey("units_of_measure.id", ondelete="SET NULL"), nullable=True)

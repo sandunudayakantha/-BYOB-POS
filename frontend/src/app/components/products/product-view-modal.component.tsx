@@ -1,7 +1,8 @@
 import React from 'react';
-import { Modal } from '@/components/Modal';
-import { Badge } from '@/atomic/atm.badge/badge.component';
-import { PhotoIcon, ClockIcon, TagIcon, FireIcon } from '@heroicons/react/24/outline';
+import { Modal } from '@/atomic/obj.modal';
+import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
+import { PhotoIcon, ClockIcon, TagIcon, FireIcon, PencilIcon } from '@heroicons/react/24/outline';
 
 interface ProductViewModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface ProductViewModalProps {
   categories: any[];
   featuredSections: any[];
   onOpenFeature: (product: any) => void;
+  onOpenEdit?: (product: any) => void;
 }
 
 export const ProductViewModal: React.FC<ProductViewModalProps> = ({
@@ -19,6 +21,7 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
   categories,
   featuredSections,
   onOpenFeature,
+  onOpenEdit,
 }) => {
   if (!product) return null;
 
@@ -55,7 +58,7 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
 
         <div className="grid grid-cols-2 gap-3 pt-2">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-            <TagIcon className="w-5 h-5 text-emerald-600" />
+            <TagIcon className="w-5 h-5 text-primary" />
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400">Category</p>
               <p className="text-xs font-bold text-slate-800">
@@ -65,7 +68,7 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
           </div>
 
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-            <ClockIcon className="w-5 h-5 text-emerald-600" />
+            <ClockIcon className="w-5 h-5 text-primary" />
             <div>
               <p className="text-[10px] uppercase font-bold text-slate-400">Prep Time</p>
               <p className="text-xs font-bold text-slate-800">
@@ -75,36 +78,53 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
           </div>
         </div>
 
-        <div className="space-y-2 pt-2 border-t border-slate-100">
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-            <FireIcon className="w-4 h-4 text-emerald-600" />
+        <div className="space-y-2 pt-2 border-t border-theme-subtle">
+          <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider flex items-center gap-1.5">
+            <FireIcon className="w-4 h-4 text-primary" />
             Featured Banners Assignment
           </h4>
           <div className="flex flex-wrap gap-2">
             {featuredSections.filter((s) => s.products?.some((p: any) => (p._id || p) === product._id)).length === 0 ? (
-              <span className="text-xs text-slate-400 italic">Not currently featured on any promotional banners.</span>
+              <span className="text-xs text-ink-muted italic">Not currently featured on any promotional banners.</span>
             ) : (
               featuredSections
                 .filter((s) => s.products?.some((p: any) => (p._id || p) === product._id))
                 .map((sec) => (
-                  <span key={sec._id} className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                  <Badge key={sec._id} variant="primary" size="sm">
                     {sec.title}
-                  </span>
+                  </Badge>
                 ))
             )}
           </div>
         </div>
 
         <div className="pt-2 flex justify-end gap-2">
-          <button
+          {onOpenEdit && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onClose();
+                onOpenEdit(product);
+              }}
+            >
+              <PencilIcon className="w-4 h-4" />
+              <span>Edit Product</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
             onClick={() => {
               onClose();
               onOpenFeature(product);
             }}
-            className="py-2.5 px-4 rounded-full bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition flex items-center gap-1.5 shadow-sm active:scale-95"
           >
-            <FireIcon className="w-4 h-4" /> Feature This Product
-          </button>
+            <FireIcon className="w-4 h-4" />
+            <span>Feature This Product</span>
+          </Button>
         </div>
       </div>
     </Modal>

@@ -18,7 +18,6 @@ export const AuthProvider = ({ children }) => {
     const verifyUser = async () => {
       try {
         const existingAccessToken = getAccessToken();
-        const storedRefreshToken = localStorage.getItem('refreshToken');
 
         // 1. If we already have an access token preserved in session, verify it directly
         if (existingAccessToken) {
@@ -31,7 +30,7 @@ export const AuthProvider = ({ children }) => {
               localStorage.setItem('user', JSON.stringify(currentUser));
               return;
             }
-          } catch (e) {
+          } catch {
             // Token expired or invalid, fall through to refresh
           }
         }

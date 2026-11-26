@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import Modal from "@/components/Modal";
-import { FormInput } from "@/components/FormFields";
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import { Button } from "@/atomic/atm.button";
 import type { KitchenPrepDefinitionModel } from "@/app/models/inventory.model";
 
@@ -47,6 +47,25 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
 
   if (!isOpen || !prep) return null;
 
+  const isPortion = Boolean(
+    prep.uomSymbol?.toLowerCase() === "portion" ||
+    prep.uomSymbol?.toLowerCase() === "pcs"
+  );
+
+  const calcExpectedPortions = () => {
+    const rawNum = parseFloat(rawInputQuantity) || 0;
+    const yieldTarget = (Number(prep.expectedYieldPercent) || 100) / 100;
+    const portionVal = Number(prep.portionSizeValue) || 1;
+    const pSym = (prep.portionSizeUomSymbol || "").toLowerCase();
+    const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
+    let factor = 1;
+    if ((rawSym === "kg" && pSym === "g") || (rawSym === "l" && pSym === "ml")) factor = 0.001;
+    else if ((rawSym === "g" && pSym === "kg") || (rawSym === "ml" && pSym === "l")) factor = 1000;
+    const portionInRawUom = portionVal * factor;
+    if (portionInRawUom <= 0) return 0;
+    return Math.round((rawNum * yieldTarget) / portionInRawUom);
+  };
+
   return (
     <Modal
       isOpen={isOpen}
@@ -68,47 +87,56 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
         }}
         className="space-y-4"
       >
-        {prep.portionSizeValue && (
-          <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">
+        {isPortion && (
+          <div className="p-3 rounded-xl bg-primary-light/60 border border-primary-border text-xs text-primary flex items-center justify-between">
             <div>
               <span className="font-bold block">Portion Sized Item</span>
               <span>
                 Standard portion:{" "}
                 <strong>
-                  {Number(prep.portionSizeValue)} {prep.portionSizeUomSymbol || "g"}
+                  {Number(prep.portionSizeValue || 1)} {prep.portionSizeUomSymbol || "g"}
                 </strong>{" "}
-                per {prep.uomSymbol || "portion"}
+                per portion
               </span>
             </div>
             {parseFloat(rawInputQuantity) > 0 && (
               <div className="text-right">
-                <span className="text-[10px] text-amber-600 dark:text-amber-400 block uppercase font-bold">
+                <span className="text-[10px] text-primary/80 block uppercase font-bold">
                   Expected Portions
                 </span>
-                <span className="font-extrabold text-sm text-amber-900 dark:text-amber-200">
-                  ~
-                  {(() => {
-                    const rawNum = parseFloat(rawInputQuantity) || 0;
-                    const yieldTarget = (Number(prep.expectedYieldPercent) || 100) / 100;
-                    const portionVal = Number(prep.portionSizeValue) || 0;
-                    const pSym = (prep.portionSizeUomSymbol || "").toLowerCase();
-                    const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
-                    let factor = 1;
-                    if ((rawSym === "kg" && pSym === "g") || (rawSym === "l" && pSym === "ml")) factor = 0.001;
-                    else if ((rawSym === "g" && pSym === "kg") || (rawSym === "ml" && pSym === "l")) factor = 1000;
-                    const portionInRawUom = portionVal * factor;
-                    if (portionInRawUom <= 0) return 0;
-                    return Math.round((rawNum * yieldTarget) / portionInRawUom);
-                  })()}{" "}
-                  {prep.uomSymbol || "portions"}
-                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const expected = calcExpectedPortions();
+                    if (expected > 0) {
+                      setActualYieldQuantity(String(expected));
+                      const portionVal = Number(prep.portionSizeValue) || 1;
+                      const pSym = (prep.portionSizeUomSymbol || "").toLowerCase();
+                      const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
+                      let factor = 1;
+                      if ((rawSym === "kg" && pSym === "g") || (rawSym === "l" && pSym === "ml")) factor = 0.001;
+                      else if ((rawSym === "g" && pSym === "kg") || (rawSym === "ml" && pSym === "l")) factor = 1000;
+                      const portionInRawUom = portionVal * factor;
+                      const rawNum = parseFloat(rawInputQuantity) || 0;
+                      const consumed = expected * portionInRawUom;
+                      const waste = rawNum > consumed ? (rawNum - consumed).toFixed(2) : "0.00";
+                      setWastageQuantity(waste);
+                    }
+                  }}
+                  className="p-0 h-auto font-extrabold text-sm text-primary hover:underline hover:bg-transparent"
+                  title="Click to auto-fill expected portions"
+                >
+                  ~{calcExpectedPortions()} portions
+                </Button>
               </div>
             )}
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
+          <Input
             label={`Raw Input Qty Taken (${
               prep.baseRawItemUomSymbol
                 ? `${prep.baseRawItemName} in ${prep.baseRawItemUomSymbol}`
@@ -123,8 +151,8 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
               const rawNum = parseFloat(rawVal) || 0;
               const yieldNum = parseFloat(actualYieldQuantity) || 0;
 
-              let calculatedWastage = "0.00";
-              if (prep.portionSizeValue) {
+              let calculatedWastage: string;
+              if (isPortion && prep.portionSizeValue) {
                 const portionVal = Number(prep.portionSizeValue) || 0;
                 const pSym = (prep.portionSizeUomSymbol || "").toLowerCase();
                 const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
@@ -135,7 +163,13 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
                 const consumedRaw = yieldNum * portionInRawUom;
                 calculatedWastage = rawNum > consumedRaw ? (rawNum - consumedRaw).toFixed(2) : "0.00";
               } else {
-                calculatedWastage = rawNum > yieldNum ? (rawNum - yieldNum).toFixed(2) : "0.00";
+                const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
+                const prepSym = (prep.uomSymbol || "").toLowerCase();
+                let factor = 1;
+                if ((rawSym === "kg" && prepSym === "g") || (rawSym === "l" && prepSym === "ml")) factor = 0.001;
+                else if ((rawSym === "g" && prepSym === "kg") || (rawSym === "ml" && prepSym === "l")) factor = 1000;
+                const yieldInRawUom = yieldNum * factor;
+                calculatedWastage = rawNum > yieldInRawUom ? (rawNum - yieldInRawUom).toFixed(2) : "0.00";
               }
 
               setRawInputQuantity(rawVal);
@@ -143,19 +177,23 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
             }}
             required
           />
-          <FormInput
-            label={`Actual Yield Produced (${prep.uomSymbol || prep.name || ""})`}
+          <Input
+            label={
+              isPortion
+                ? "Actual Yield Produced (portions)"
+                : `Actual Yield Produced (${prep.uomSymbol || prep.baseRawItemUomSymbol || "unit"})`
+            }
             type="number"
-            step="0.01"
-            placeholder="e.g. 8.50"
+            step={isPortion ? "1" : "0.01"}
+            placeholder={isPortion ? (calcExpectedPortions() > 0 ? `e.g. ${calcExpectedPortions()}` : "e.g. 85") : "e.g. 8.50"}
             value={actualYieldQuantity}
             onChange={(e) => {
               const yieldVal = e.target.value;
               const rawNum = parseFloat(rawInputQuantity) || 0;
               const yieldNum = parseFloat(yieldVal) || 0;
 
-              let calculatedWastage = "0.00";
-              if (prep.portionSizeValue) {
+              let calculatedWastage: string;
+              if (isPortion && prep.portionSizeValue) {
                 const portionVal = Number(prep.portionSizeValue) || 0;
                 const pSym = (prep.portionSizeUomSymbol || "").toLowerCase();
                 const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
@@ -166,7 +204,13 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
                 const consumedRaw = yieldNum * portionInRawUom;
                 calculatedWastage = rawNum > consumedRaw ? (rawNum - consumedRaw).toFixed(2) : "0.00";
               } else {
-                calculatedWastage = rawNum > yieldNum ? (rawNum - yieldNum).toFixed(2) : "0.00";
+                const rawSym = (prep.baseRawItemUomSymbol || "").toLowerCase();
+                const prepSym = (prep.uomSymbol || "").toLowerCase();
+                let factor = 1;
+                if ((rawSym === "kg" && prepSym === "g") || (rawSym === "l" && prepSym === "ml")) factor = 0.001;
+                else if ((rawSym === "g" && prepSym === "kg") || (rawSym === "ml" && prepSym === "l")) factor = 1000;
+                const yieldInRawUom = yieldNum * factor;
+                calculatedWastage = rawNum > yieldInRawUom ? (rawNum - yieldInRawUom).toFixed(2) : "0.00";
               }
 
               setActualYieldQuantity(yieldVal);
@@ -177,8 +221,12 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
-            label={prep.trackWastage ? "Wastage / Trimmings Quantity (Required)" : "Wastage / Trimmings Quantity (Optional)"}
+          <Input
+            label={
+              prep.trackWastage
+                ? `Wastage / Trimmings Quantity in ${prep.baseRawItemUomSymbol || "units"} (Required)`
+                : `Wastage / Trimmings Quantity in ${prep.baseRawItemUomSymbol || "units"} (Optional)`
+            }
             type="number"
             step="0.01"
             placeholder="e.g. 1.50"
@@ -186,7 +234,7 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
             onChange={(e) => setWastageQuantity(e.target.value)}
             required={Boolean(prep.trackWastage)}
           />
-          <FormInput
+          <Input
             label="Reason / Trimming Note"
             placeholder="e.g. Bones & skin removed"
             value={wastageReason}
@@ -195,7 +243,7 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
         </div>
 
         {prep.requiresWastageImage && (
-          <FormInput
+          <Input
             label="Wastage Photo URL (Required Proof)"
             placeholder="https://... or image storage URL"
             value={wastageImageUrl}
@@ -205,7 +253,7 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
         )}
 
         {prep.requiresImageEvidence && (
-          <FormInput
+          <Input
             label="Prep Batch Image Evidence URL (Mandatory)"
             placeholder="https://... or uploaded image URL"
             value={prepImageUrl}

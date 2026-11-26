@@ -10,6 +10,7 @@ import { BranchFormModal } from '@/app/components/branches/branch-form-modal.com
 import { BranchImportModal } from '@/app/components/branches/branch-import-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
+import { PageHeader } from '@/atomic/mol.page-header';
 import toast from 'react-hot-toast';
 import type { BranchModel } from '@/app/models/branch.model';
 import { PlusIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
@@ -82,6 +83,7 @@ export const BranchesPage: React.FC = () => {
       newParams.delete('create');
       setSearchParams(newParams, { replace: true });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const handleClose = () => {
@@ -189,56 +191,49 @@ export const BranchesPage: React.FC = () => {
       onEdit: handleOpen,
       onDelete: handleDelete,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branches]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
-            Restaurant Branches & Branding
-          </h2>
-          <p className="text-sm text-slate-500">
-            Manage branch details, phone numbers, brand logo, and header banner images for QR menus.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {branches.length >= 2 && (
+      <PageHeader
+        title="Restaurant Branches & Branding"
+        subtitle="Manage branch details, phone numbers, brand logo, and header banner images for QR menus."
+        actions={
+          <>
+            {branches.length >= 2 && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  setImportData({
+                    sourceBranchId: branches[0]?.id || '',
+                    targetBranchId: branches[1]?.id || '',
+                    includeCategoriesAndProducts: true,
+                    includeMenus: true,
+                    includeFeatured: true,
+                  });
+                  setImportModalOpen(true);
+                }}
+              >
+                <ArrowPathIcon className="w-4 h-4 text-primary" />
+                <span>Import Catalog</span>
+              </Button>
+            )}
+
             <Button
               type="button"
-              variant="secondary"
+              variant="primary"
               size="md"
-              rounded="full"
-              onClick={() => {
-                setImportData({
-                  sourceBranchId: branches[0]?.id || '',
-                  targetBranchId: branches[1]?.id || '',
-                  includeCategoriesAndProducts: true,
-                  includeMenus: true,
-                  includeFeatured: true,
-                });
-                setImportModalOpen(true);
-              }}
-              className="flex items-center justify-center gap-2 py-2.5 px-4 font-bold text-sm shadow-sm hover:border-emerald-500/40 active:scale-95"
+              onClick={() => handleOpen()}
             >
-              <ArrowPathIcon className="w-5 h-5 text-emerald-600" />
-              <span>Import Catalog</span>
+              <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+              <span>Create Branch</span>
             </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            rounded="full"
-            onClick={() => handleOpen()}
-            className="flex items-center justify-center gap-2 py-2.5 px-5 font-bold text-sm shadow-none transition active:scale-95"
-          >
-            <PlusIcon className="w-5 h-5 stroke-[2.5]" />
-            <span>Create Branch</span>
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <DataTable
         columns={columns}

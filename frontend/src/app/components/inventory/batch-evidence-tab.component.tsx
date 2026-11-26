@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import type {
   InventoryItemModel,
   KitchenPrepBatchModel,
@@ -6,14 +6,18 @@ import type {
 } from '@/app/models/inventory.model';
 import { usePrepBatchesUseCase } from '@/app/domain/inventory/use-prep-batches.use-case';
 import { EvidenceLightboxModal } from './evidence-lightbox-modal.component';
+import { Card } from '@/atomic/atm.card';
+import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
+import { Select } from '@/atomic/atm.select';
+import { SearchBar } from '@/atomic/mol.search-bar';
+import { DataTable, type Column } from '@/atomic/obj.data-table';
 import {
   CameraIcon,
-  MagnifyingGlassIcon,
   TrashIcon,
   FunnelIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  ChevronDownIcon,
   ScaleIcon,
   CheckBadgeIcon,
   ArrowPathIcon,
@@ -54,8 +58,6 @@ export const BatchEvidenceTab: React.FC<BatchEvidenceTabProps> = ({
   });
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-
-  // Cumulative metrics for current query
   const totalWastage = prepBatches.reduce((acc, b) => acc + (b.wastageQuantity || 0), 0);
   const totalInput = prepBatches.reduce((acc, b) => acc + (b.rawInputQuantity || 0), 0);
   const efficiencyRate =
@@ -63,369 +65,355 @@ export const BatchEvidenceTab: React.FC<BatchEvidenceTabProps> = ({
       ? (((totalInput - totalWastage) / totalInput) * 100).toFixed(1)
       : null;
 
+  const columns: Column<KitchenPrepBatchModel>[] = useMemo(
+    () => [
+      {
+        key: 'createdAt',
+        header: 'Date & Time',
+        render: (b) => (
+          <span className="text-ink-muted font-mono text-[11px]">
+            {b.createdAt
+              ? new Date(b.createdAt).toLocaleString([], {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'prepDefinitionName',
+        header: 'Prep Recipe',
+        render: (b) => (
+          <span className="font-bold text-ink">
+            {b.prepDefinitionName || 'Kitchen Prep'}
+          </span>
+        ),
+      },
+      {
+        key: 'rawItemName',
+        header: 'Raw Ingredient',
+        render: (b) => (
+          <span className="text-ink-secondary">{(b as any).rawItemName || '—'}</span>
+        ),
+      },
+      {
+        key: 'preparedByName',
+        header: 'Chef / Staff',
+        render: (b) => (
+          <span className="text-ink-secondary">{b.preparedByName || 'Staff'}</span>
+        ),
+      },
+      {
+        key: 'rawInputQuantity',
+        header: 'Raw Input',
+        align: 'right',
+        render: (b) => (
+          <span className="font-medium text-ink-secondary">
+            {Number(b.rawInputQuantity).toFixed(2)}
+          </span>
+        ),
+      },
+      {
+        key: 'actualYieldQuantity',
+        header: 'Actual Yield',
+        align: 'right',
+        render: (b) => (
+          <span className="font-bold text-primary">
+            {Number(b.actualYieldQuantity).toFixed(2)}{' '}
+            <span className="text-[10px] font-normal text-ink-muted">
+              {b.outputUomSymbol || ''}
+            </span>
+          </span>
+        ),
+      },
+      {
+        key: 'wastageQuantity',
+        header: 'Scrap / Wastage',
+        align: 'right',
+        render: (b) => {
+          const wastePercent =
+            b.rawInputQuantity > 0
+              ? ((b.wastageQuantity / b.rawInputQuantity) * 100).toFixed(1)
+              : 0;
+          return Number(b.wastageQuantity) > 0 ? (
+            <div>
+              <span className="font-bold text-danger">
+                {Number(b.wastageQuantity).toFixed(2)}
+              </span>
+              <span className="block text-[10px] text-ink-muted font-normal">
+                ({wastePercent}%)
+              </span>
+            </div>
+          ) : (
+            <span className="text-ink-muted font-normal">0.00</span>
+          );
+        },
+      },
+      {
+        key: 'wastageReason',
+        header: 'Reason / Remarks',
+        render: (b) =>
+          b.wastageReason ? (
+            <Badge variant="default" size="sm">
+              {b.wastageReason}
+            </Badge>
+          ) : (
+            <span className="text-ink-muted italic text-xs">None logged</span>
+          ),
+      },
+      {
+        key: 'evidence',
+        header: 'Photo Evidence',
+        align: 'center',
+        render: (b) => (
+          <div className="flex items-center justify-center gap-2">
+            {b.wastageImageUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveEvidenceModal({ batch: b, type: 'wastage' })}
+                title="Inspect Wastage Proof"
+                className="relative w-8 h-8 p-0 rounded-lg overflow-hidden border border-danger-border group hover:ring-2 hover:ring-danger"
+              >
+                <img
+                  src={sanitizeUrl(b.wastageImageUrl)}
+                  alt="Waste Proof"
+                  className="w-full h-full object-cover group-hover:scale-110 transition"
+                />
+              </Button>
+            )}
+            {b.prepImageUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveEvidenceModal({ batch: b, type: 'prep' })}
+                title="Inspect Preparation Proof"
+                className="relative w-8 h-8 p-0 rounded-lg overflow-hidden border border-primary-border group hover:ring-2 hover:ring-primary"
+              >
+                <img
+                  src={sanitizeUrl(b.prepImageUrl)}
+                  alt="Prep Proof"
+                  className="w-full h-full object-cover group-hover:scale-110 transition"
+                />
+              </Button>
+            )}
+            {!b.wastageImageUrl && !b.prepImageUrl && (
+              <span className="text-ink-muted text-[11px]">—</span>
+            )}
+          </div>
+        ),
+      },
+    ],
+    []
+  );
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div className="space-y-6">
       {/* KPI Cards Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400">
+        <Card className="p-4 flex items-center gap-4">
+          <div className="p-3 rounded-xl bg-primary-light text-primary">
             <ScaleIcon className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+            <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
               Total Batches Logged
             </p>
-            <p className="text-xl font-extrabold text-stone-900 dark:text-white mt-0.5">
-              {total}
-            </p>
+            <p className="text-xl font-extrabold text-ink mt-0.5">{total}</p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 dark:text-rose-400">
+        <Card className="p-4 flex items-center gap-4">
+          <div className="p-3 rounded-xl bg-danger-bg/60 text-danger">
             <TrashIcon className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+            <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
               Recorded Wastage
             </p>
-            <p className="text-xl font-extrabold text-stone-900 dark:text-white mt-0.5">
+            <p className="text-xl font-extrabold text-ink mt-0.5">
               {totalWastage.toFixed(2)}
-              <span className="text-xs font-normal text-stone-400 ml-1">units (page)</span>
+              <span className="text-xs font-normal text-ink-muted ml-1">units (page)</span>
             </p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400">
+        <Card className="p-4 flex items-center gap-4">
+          <div className="p-3 rounded-xl bg-success-bg/60 text-success-text">
             <CheckBadgeIcon className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+            <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
               Avg Prep Efficiency
             </p>
-            <p className="text-xl font-extrabold text-stone-900 dark:text-white mt-0.5">
+            <p className="text-xl font-extrabold text-ink mt-0.5">
               {efficiencyRate ? `${efficiencyRate}%` : '—'}
             </p>
           </div>
-        </div>
+        </Card>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex items-center gap-4">
-          <div className="p-3 rounded-xl bg-blue-500/10 text-blue-500 dark:text-blue-400">
+        <Card className="p-4 flex items-center gap-4">
+          <div className="p-3 rounded-xl bg-info-bg/60 text-info-text">
             <CameraIcon className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[11px] font-bold text-stone-400 uppercase tracking-wider">
+            <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
               Photo Verified Batches
             </p>
-            <p className="text-xl font-extrabold text-stone-900 dark:text-white mt-0.5">
+            <p className="text-xl font-extrabold text-ink mt-0.5">
               {prepBatches.filter((b) => b.wastageImageUrl || b.prepImageUrl).length}
-              <span className="text-xs font-normal text-stone-400 ml-1">on current page</span>
+              <span className="text-xs font-normal text-ink-muted ml-1">on current page</span>
             </p>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm space-y-3">
+      <Card className="p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-2 flex-1 max-w-md">
-            <div className="relative flex-1">
-              <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search by recipe, staff, or waste reason..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="w-full pl-9 pr-4 py-2 rounded-full border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 text-xs text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
-              />
-            </div>
-
-            <button
+            <SearchBar
+              value={search}
+              onChange={(val: string) => {
+                setSearch(val);
+                setPage(1);
+              }}
+              onClear={() => {
+                setSearch('');
+                setPage(1);
+              }}
+              placeholder="Search by recipe, staff, or waste reason..."
+              className="flex-1"
+            />
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => refetch()}
               title="Refresh logs"
-              className="p-2 rounded-full border border-stone-200 dark:border-stone-800 text-stone-400 hover:text-stone-700 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+              className="px-2.5 py-2"
             >
               <ArrowPathIcon className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            </button>
+            </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            {/* Raw Material Filter */}
-            <div className="relative">
-              <select
-                value={selectedRawItemId ?? ''}
-                onChange={(e) => {
-                  setSelectedRawItemId(e.target.value ? Number(e.target.value) : null);
-                  setPage(1);
-                }}
-                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 text-stone-700 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
-              >
-                <option value="">All Raw Materials</option>
-                {rawItems.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none stroke-[2]" />
-            </div>
+            <Select
+              value={selectedRawItemId ?? ''}
+              onChange={(e) => {
+                setSelectedRawItemId(e.target.value ? Number(e.target.value) : null);
+                setPage(1);
+              }}
+              className="py-2 text-xs"
+              options={[
+                { value: '', label: 'All Raw Materials' },
+                ...rawItems.map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
 
-            {/* Prep Definition Filter */}
-            <div className="relative">
-              <select
-                value={selectedPrepId ?? ''}
-                onChange={(e) => {
-                  setSelectedPrepId(e.target.value ? Number(e.target.value) : null);
-                  setPage(1);
-                }}
-                className="appearance-none pl-3.5 pr-8 py-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950 text-stone-700 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
-              >
-                <option value="">All Prep Recipes</option>
-                {preps.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none stroke-[2]" />
-            </div>
+            <Select
+              value={selectedPrepId ?? ''}
+              onChange={(e) => {
+                setSelectedPrepId(e.target.value ? Number(e.target.value) : null);
+                setPage(1);
+              }}
+              className="py-2 text-xs"
+              options={[
+                { value: '', label: 'All Prep Recipes' },
+                ...preps.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+            />
 
-            {/* Only Wastage Pill */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setOnlyWastage((prev) => !prev);
                 setPage(1);
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl font-semibold border transition ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold border ${
                 onlyWastage
-                  ? 'bg-rose-500/15 text-rose-500 dark:text-rose-400 border-rose-500/30'
-                  : 'bg-stone-50 dark:bg-stone-950 text-stone-600 dark:text-stone-400 border-stone-200 dark:border-stone-800 hover:text-stone-900 dark:hover:text-white'
+                  ? 'bg-danger-bg/70 text-danger-text border-danger-border'
+                  : 'bg-surface text-ink-secondary border-theme hover:text-ink'
               }`}
             >
               <FunnelIcon className="w-3.5 h-3.5" />
               <span>Only Wastage Recorded</span>
-            </button>
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Main Table */}
-      <div className="rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden">
-        {isLoading ? (
-          <div className="p-16 text-center text-xs text-stone-400 space-y-2">
-            <ArrowPathIcon className="w-6 h-6 animate-spin mx-auto text-amber-500" />
-            <p>Loading preparation batches and evidence logs...</p>
-          </div>
-        ) : prepBatches.length === 0 ? (
-          <div className="p-16 text-center space-y-3">
-            <div className="w-12 h-12 rounded-full bg-stone-100 dark:bg-stone-800 flex items-center justify-center mx-auto text-stone-400">
-              <CameraIcon className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-semibold text-stone-700 dark:text-stone-300">
-              No batch logs found
-            </p>
-            <p className="text-xs text-stone-400 max-w-sm mx-auto">
-              {search || selectedRawItemId || selectedPrepId || onlyWastage
-                ? 'Try clearing or modifying your search filters above.'
-                : 'When chefs and staff execute kitchen preps with yield quantities or wastage trimmings, full logs and photo evidence will appear here.'}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-stone-50 dark:bg-stone-950/80 border-b border-stone-200 dark:border-stone-800 text-stone-500 font-bold uppercase text-[10px] tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">Date & Time</th>
-                  <th className="py-3 px-4">Prep Recipe</th>
-                  <th className="py-3 px-4">Raw Ingredient</th>
-                  <th className="py-3 px-4">Chef / Staff</th>
-                  <th className="py-3 px-4 text-right">Raw Input</th>
-                  <th className="py-3 px-4 text-right">Actual Yield</th>
-                  <th className="py-3 px-4 text-right">Scrap / Wastage</th>
-                  <th className="py-3 px-4">Reason / Remarks</th>
-                  <th className="py-3 px-4 text-center">Photo Evidence</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                {prepBatches.map((b) => {
-                  const wastePercent =
-                    b.rawInputQuantity > 0
-                      ? ((b.wastageQuantity / b.rawInputQuantity) * 100).toFixed(1)
-                      : 0;
+      {/* Unified Atomic DataTable */}
+      <DataTable
+        columns={columns}
+        data={prepBatches}
+        keyExtractor={(b) => String(b.id)}
+        isLoading={isLoading}
+        emptyMessage="No batch logs found."
+      />
 
-                  return (
-                    <tr
-                      key={b.id}
-                      className="hover:bg-stone-50/70 dark:hover:bg-stone-800/40 transition"
-                    >
-                      <td className="py-3 px-4 text-stone-500 font-mono text-[11px]">
-                        {b.createdAt
-                          ? new Date(b.createdAt).toLocaleString([], {
-                              dateStyle: 'short',
-                              timeStyle: 'short',
-                            })
-                          : '—'}
-                      </td>
-                      <td className="py-3 px-4 font-bold text-stone-900 dark:text-white">
-                        {b.prepDefinitionName || 'Kitchen Prep'}
-                      </td>
-                      <td className="py-3 px-4 text-stone-600 dark:text-stone-300">
-                        {b.rawItemName || '—'}
-                      </td>
-                      <td className="py-3 px-4 text-stone-600 dark:text-stone-300">
-                        {b.preparedByName || 'Staff'}
-                      </td>
-                      <td className="py-3 px-4 text-right font-medium text-stone-700 dark:text-stone-200">
-                        {Number(b.rawInputQuantity).toFixed(2)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-amber-600 dark:text-amber-400">
-                        {Number(b.actualYieldQuantity).toFixed(2)}{' '}
-                        <span className="text-[10px] font-normal text-stone-400">
-                          {b.outputUomSymbol || ''}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold">
-                        {Number(b.wastageQuantity) > 0 ? (
-                          <div>
-                            <span className="text-rose-500">
-                              {Number(b.wastageQuantity).toFixed(2)}
-                            </span>
-                            <span className="block text-[10px] text-stone-400 font-normal">
-                              ({wastePercent}%)
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-stone-400 font-normal">0.00</span>
-                        )}
-                      </td>
-                      <td
-                        className="py-3 px-4 text-stone-500 max-w-xs truncate"
-                        title={b.wastageReason || ''}
-                      >
-                        {b.wastageReason ? (
-                          <span className="px-2 py-0.5 rounded-md bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 font-medium">
-                            {b.wastageReason}
-                          </span>
-                        ) : (
-                          <span className="text-stone-400 italic">None logged</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          {b.wastageImageUrl && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveEvidenceModal({ batch: b, type: 'wastage' })
-                              }
-                              title="Inspect Wastage Proof"
-                              className="relative w-8 h-8 rounded-lg overflow-hidden border border-rose-300 dark:border-rose-900 group hover:ring-2 hover:ring-rose-500 transition"
-                            >
-                              <img
-                                src={sanitizeUrl(b.wastageImageUrl)}
-                                alt="Waste Proof"
-                                className="w-full h-full object-cover group-hover:scale-110 transition"
-                              />
-                            </button>
-                          )}
-
-                          {b.prepImageUrl && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveEvidenceModal({ batch: b, type: 'prep' })
-                              }
-                              title="Inspect Preparation Proof"
-                              className="relative w-8 h-8 rounded-lg overflow-hidden border border-amber-300 dark:border-amber-900 group hover:ring-2 hover:ring-amber-500 transition"
-                            >
-                              <img
-                                src={sanitizeUrl(b.prepImageUrl)}
-                                alt="Prep Proof"
-                                className="w-full h-full object-cover group-hover:scale-110 transition"
-                              />
-                            </button>
-                          )}
-
-                          {!b.wastageImageUrl && !b.prepImageUrl && (
-                            <span className="text-stone-400 text-[11px]">—</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Server Pagination Footer */}
-        {total > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-950/40 text-xs text-stone-500">
-            <div className="flex items-center gap-2">
-              <span>
-                Showing <strong>{(page - 1) * pageSize + 1}</strong> –{' '}
-                <strong>{Math.min(page * pageSize, total)}</strong> of <strong>{total}</strong>{' '}
-                records
-              </span>
-              <span className="text-stone-300 dark:text-stone-700">|</span>
-              <div className="flex items-center gap-1.5">
-                <span>Per page:</span>
-                <div className="relative">
-                  <select
-                    value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    className="appearance-none pl-2.5 pr-6 py-1 rounded-lg border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 focus:outline-none cursor-pointer"
-                  >
-                    <option value={10}>10</option>
-                    <option value={15}>15</option>
-                    <option value={25}>25</option>
-                    <option value={50}>50</option>
-                  </select>
-                  <ChevronDownIcon className="w-3 h-3 absolute right-1.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none stroke-[2]" />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={page <= 1 || isFetching}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:pointer-events-none hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-              >
-                <ChevronLeftIcon className="w-3.5 h-3.5" />
-                <span>Previous</span>
-              </button>
-
-              <span className="px-2 font-bold text-stone-700 dark:text-stone-300">
-                Page {page} of {totalPages}
-              </span>
-
-              <button
-                type="button"
-                disabled={page >= totalPages || isFetching}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 disabled:opacity-30 disabled:pointer-events-none hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-              >
-                <span>Next</span>
-                <ChevronRightIcon className="w-3.5 h-3.5" />
-              </button>
+      {/* Server Pagination Footer */}
+      {total > 0 && (
+        <Card className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 text-xs text-ink-muted">
+          <div className="flex items-center gap-2">
+            <span>
+              Showing <strong>{(page - 1) * pageSize + 1}</strong> –{' '}
+              <strong>{Math.min(page * pageSize, total)}</strong> of <strong>{total}</strong>{' '}
+              records
+            </span>
+            <span className="text-theme">|</span>
+            <div className="flex items-center gap-1.5">
+              <span>Per page:</span>
+              <Select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="py-1 text-xs"
+                options={[
+                  { value: 10, label: '10' },
+                  { value: 15, label: '15' },
+                  { value: 25, label: '25' },
+                  { value: 50, label: '50' },
+                ]}
+              />
             </div>
           </div>
-        )}
-      </div>
 
-      {/* Lightbox Modal */}
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={page <= 1 || isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              <ChevronLeftIcon className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </Button>
+            <span className="px-2 font-bold text-ink-secondary">
+              Page {page} of {totalPages}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={page >= totalPages || isFetching}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              <span>Next</span>
+              <ChevronRightIcon className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+        </Card>
+      )}
+
       <EvidenceLightboxModal
         isOpen={Boolean(activeEvidenceModal)}
         batch={activeEvidenceModal?.batch ?? null}

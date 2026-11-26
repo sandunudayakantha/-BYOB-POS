@@ -1,6 +1,7 @@
 import React from 'react';
 import { type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
 import type { FeaturedSectionModel } from '@/app/models/featured.model';
 import { PencilIcon, TrashIcon, ShoppingBagIcon } from '@heroicons/react/24/outline';
 
@@ -34,14 +35,17 @@ export function buildFeaturedColumns({
       render: (row) => {
         const count = row.products?.length || 0;
         return (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
+            rounded="full"
             onClick={() => onOpenProducts(row)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-amber-500/10 dark:hover:bg-amber-500/15 hover:text-amber-500 font-bold text-xs transition border border-stone-200 dark:border-stone-700"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-muted text-ink-secondary hover:bg-primary-light hover:text-primary font-bold text-xs border border-theme"
           >
-            <ShoppingBagIcon className="w-3.5 h-3.5 text-amber-500" />
+            <ShoppingBagIcon className="w-3.5 h-3.5 text-primary" />
             <span>{count} Items Assigned</span>
-          </button>
+          </Button>
         );
       },
     },
@@ -49,16 +53,18 @@ export function buildFeaturedColumns({
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onToggleStatus(row)}
-          className="cursor-pointer hover:opacity-80 transition"
+          className="p-0 hover:bg-transparent hover:opacity-80"
           title="Click to toggle status"
         >
           <Badge variant={row.isActive ? 'success' : 'danger'}>
             {row.isActive ? 'Active' : 'Inactive'}
           </Badge>
-        </button>
+        </Button>
       ),
     },
     {
@@ -67,22 +73,26 @@ export function buildFeaturedColumns({
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onEdit(row)}
-            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="p-1.5 rounded-lg border border-theme text-ink-secondary hover:bg-surface-muted"
             title="Edit Section"
           >
             <PencilIcon className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onDelete(row)}
-            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="p-1.5 rounded-lg border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete Section"
           >
             <TrashIcon className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       ),
     },

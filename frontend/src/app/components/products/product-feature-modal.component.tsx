@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/atomic/obj.modal';
+import { Button } from '@/atomic/atm.button';
 import { FireIcon, CheckIcon, PlusIcon } from '@heroicons/react/24/outline';
 
 interface ProductFeatureModalProps {
@@ -52,17 +53,17 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                       ? currentProductIds.filter((id: number) => id !== targetProductId)
                       : [...currentProductIds, targetProductId];
 
-                    onToggleFeature(section._id, updatedIds);
+                    onToggleFeature(section._id, updatedIds.map(String));
                   }}
 
                   className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
                     isIncluded
-                      ? 'bg-emerald-50/80 border-emerald-400'
-                      : 'bg-white border-slate-200 hover:border-emerald-300'
+                      ? 'bg-primary-light/60 border-primary'
+                      : 'bg-surface border-theme hover:border-primary-border'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold flex-shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-primary-light text-primary flex items-center justify-center font-bold flex-shrink-0">
                       <FireIcon className="w-5 h-5" />
                     </div>
                     <div>
@@ -71,11 +72,13 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                     </div>
                   </div>
 
-                  <button
+                  <Button
                     type="button"
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
+                    variant="ghost"
+                    size="sm"
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 ${
                       isIncluded
-                        ? 'bg-emerald-600 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm hover:bg-primary-hover'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -88,7 +91,7 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                         <PlusIcon className="w-4 h-4" /> Add to Banner
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               );
             })}
@@ -96,13 +99,14 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
         )}
 
         <div className="pt-2 flex justify-end">
-          <button
+          <Button
             type="button"
+            variant="primary"
             onClick={onClose}
-            className="py-2 px-4 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition"
+            className="py-2 px-4 rounded-xl font-bold text-xs"
           >
             Done
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

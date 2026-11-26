@@ -30,7 +30,7 @@ export const CustomerFeaturedSections: React.FC<CustomerFeaturedSectionsProps> =
                 <div
                   key={prod._id}
                   onClick={() => onOpenProductDetail({ ...prod, price: itemPrice })}
-                  className="w-52 flex-shrink-0 bg-[#16161A] rounded-3xl p-4 border border-slate-800/80 hover:border-orange-500/50 transition-all group cursor-pointer shadow-xl relative overflow-hidden flex flex-col items-center text-center"
+                  className="w-52 flex-shrink-0 bg-customer-surface rounded-3xl p-4 border border-slate-800/80 hover:border-orange-500/50 transition-all group cursor-pointer shadow-xl relative overflow-hidden flex flex-col items-center text-center"
                 >
                   <div className="relative w-32 h-32 mb-3">
                     {prod.image ? (

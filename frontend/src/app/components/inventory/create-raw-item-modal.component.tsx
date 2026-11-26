@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import Modal from "@/components/Modal";
-import { FormInput, FormSelect } from "@/components/FormFields";
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
 import { Button } from "@/atomic/atm.button";
+import { Checkbox } from "@/atomic/atm.checkbox";
 import type { UnitOfMeasureModel, SupplierModel, ItemType } from "@/app/models/inventory.model";
 import type { CategoryModel } from "@/app/models/product.model";
 import { SparklesIcon, InformationCircleIcon, BuildingStorefrontIcon, CakeIcon, BeakerIcon } from "@heroicons/react/24/outline";
@@ -23,6 +25,7 @@ export interface CreateRawItemModalProps {
     reorderThreshold: number;
     unitCost: number;
     isActive: boolean;
+    canMakePreps?: boolean;
     packSize?: number;
     dispenseUomId?: number;
     autoCreateMenuProduct?: boolean;
@@ -49,10 +52,12 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
   const [unitCost, setUnitCost] = useState<string>("0");
   const [reorderThreshold, setReorderThreshold] = useState<string>("0");
   const [isActive, setIsActive] = useState<boolean>(true);
+  const [canMakePreps, setCanMakePreps] = useState<boolean>(true);
 
   // Dual-unit Bar Beverage states
   const [packSize, setPackSize] = useState<string>("1000");
   const [dispenseUomId, setDispenseUomId] = useState<string>("");
+  const [enableDualUnit, setEnableDualUnit] = useState<boolean>(false);
 
   // Direct Resale auto-create states
   const [autoCreateMenuProduct, setAutoCreateMenuProduct] = useState<boolean>(true);
@@ -98,6 +103,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
     setUnitCost("0");
     setReorderThreshold("0");
     setIsActive(true);
+    setCanMakePreps(true);
     setPackSize("1000");
     setAutoCreateMenuProduct(true);
     setSellingPrice("0");
@@ -122,8 +128,15 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
       reorderThreshold: Number(reorderThreshold) || 0,
       unitCost: Number(unitCost) || 0,
       isActive,
-      packSize: itemType === "BAR_BEVERAGE" ? Number(packSize) || undefined : undefined,
-      dispenseUomId: itemType === "BAR_BEVERAGE" && dispenseUomId ? Number(dispenseUomId) : undefined,
+      canMakePreps,
+      packSize:
+        itemType === "BAR_BEVERAGE" || (itemType === "DIRECT_RESALE" && enableDualUnit)
+          ? Number(packSize) || undefined
+          : undefined,
+      dispenseUomId:
+        (itemType === "BAR_BEVERAGE" || (itemType === "DIRECT_RESALE" && enableDualUnit)) && dispenseUomId
+          ? Number(dispenseUomId)
+          : undefined,
       autoCreateMenuProduct: itemType === "DIRECT_RESALE" ? autoCreateMenuProduct : undefined,
       sellingPrice: itemType === "DIRECT_RESALE" && autoCreateMenuProduct ? Number(sellingPrice) || 0 : undefined,
       categoryId: itemType === "DIRECT_RESALE" && autoCreateMenuProduct && categoryId ? Number(categoryId) : undefined,
@@ -152,58 +165,70 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Item Type Segmented Selector */}
         <div className="space-y-1.5">
-          <label className="block text-xs font-bold text-stone-700 dark:text-stone-300">
+          <label className="block text-xs font-bold text-ink-secondary">
             Inventory Classification & Usage Mode
           </label>
-          <div className="grid grid-cols-3 gap-2 p-1 bg-stone-100 dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800">
-            <button
+          <div className="grid grid-cols-3 gap-2 p-1 bg-surface-muted rounded-2xl border border-theme">
+            <Button
               type="button"
-              onClick={() => setItemType("RAW_MATERIAL")}
-              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold transition text-center ${
+              variant="ghost"
+              onClick={() => {
+                setItemType("RAW_MATERIAL");
+                setCanMakePreps(true);
+              }}
+              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold text-center ${
                 itemType === "RAW_MATERIAL"
-                  ? "bg-white dark:bg-stone-800 text-amber-600 dark:text-amber-400 shadow-sm border border-stone-200/80 dark:border-stone-700"
-                  : "text-stone-500 hover:text-stone-900 dark:hover:text-white"
+                  ? "bg-surface text-primary shadow-sm border border-theme"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               <CakeIcon className="w-4 h-4" />
               <span>Kitchen Raw</span>
-              <span className="text-[10px] font-normal text-stone-400">Cooking / Preps</span>
-            </button>
+              <span className="text-[10px] font-normal text-ink-muted">Cooking / Preps</span>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              onClick={() => setItemType("DIRECT_RESALE")}
-              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold transition text-center ${
+              variant="ghost"
+              onClick={() => {
+                setItemType("DIRECT_RESALE");
+                setCanMakePreps(false);
+              }}
+              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold text-center ${
                 itemType === "DIRECT_RESALE"
-                  ? "bg-white dark:bg-stone-800 text-amber-600 dark:text-amber-400 shadow-sm border border-stone-200/80 dark:border-stone-700"
-                  : "text-stone-500 hover:text-stone-900 dark:hover:text-white"
+                  ? "bg-surface text-primary shadow-sm border border-theme"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               <BuildingStorefrontIcon className="w-4 h-4" />
               <span>Direct Resale</span>
-              <span className="text-[10px] font-normal text-stone-400">Bottles / Cans</span>
-            </button>
+              <span className="text-[10px] font-normal text-ink-muted">Bottles / Cans</span>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              onClick={() => setItemType("BAR_BEVERAGE")}
-              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold transition text-center ${
+              variant="ghost"
+              onClick={() => {
+                setItemType("BAR_BEVERAGE");
+                setCanMakePreps(false);
+              }}
+              className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl text-xs font-bold text-center ${
                 itemType === "BAR_BEVERAGE"
-                  ? "bg-white dark:bg-stone-800 text-amber-600 dark:text-amber-400 shadow-sm border border-stone-200/80 dark:border-stone-700"
-                  : "text-stone-500 hover:text-stone-900 dark:hover:text-white"
+                  ? "bg-surface text-primary shadow-sm border border-theme"
+                  : "text-ink-muted hover:text-ink"
               }`}
             >
               <BeakerIcon className="w-4 h-4" />
               <span>Bar Beverage</span>
-              <span className="text-[10px] font-normal text-stone-400">Poured / In ml</span>
-            </button>
+              <span className="text-[10px] font-normal text-ink-muted">Poured / In ml</span>
+            </Button>
           </div>
         </div>
 
         {/* Name & SKU */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <FormInput
+            <Input
               label={
                 itemType === "RAW_MATERIAL"
                   ? "Raw Item Name"
@@ -223,7 +248,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
               required
             />
           </div>
-          <FormInput
+          <Input
             label="SKU / Barcode"
             placeholder="e.g. COKE-1L"
             value={sku}
@@ -231,76 +256,90 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
           />
         </div>
 
-        {/* Dual-Unit Dispense Configuration Box for Bar Beverage */}
-        {itemType === "BAR_BEVERAGE" && (
-          <div className="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
-              <SparklesIcon className="w-4 h-4 text-amber-500" />
-              <span>Dual-Unit Dispensing Setup (Storage Unit ⇄ Pouring Volume)</span>
+        {/* Dual-Unit Dispense Configuration Box for Bar Beverage & Direct Resale Mixers */}
+        {(itemType === "BAR_BEVERAGE" || itemType === "DIRECT_RESALE") && (
+          <div className="p-3.5 rounded-2xl bg-primary-light/60 border border-primary-border space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold text-primary">
+                <SparklesIcon className="w-4 h-4 text-primary" />
+                <span>
+                  {itemType === "BAR_BEVERAGE"
+                    ? "Dual-Unit Dispensing Setup (Storage Unit ⇄ Pouring Volume)"
+                    : "Bar Pour & Mocktail Tracking (Dual-Unit: Bottle/Can ⇄ ml)"}
+                </span>
+              </div>
+              {itemType === "DIRECT_RESALE" && (
+                <Checkbox
+                  checked={enableDualUnit}
+                  onChange={(e) => setEnableDualUnit(e.target.checked)}
+                  label="Enable ml Pouring"
+                />
+              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <FormSelect
-                label="Storage Unit (Packaging)"
-                value={uomId}
-                onChange={(e) => setUomId(e.target.value)}
-                options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
-                required
-              />
-              <FormInput
-                label={`Capacity per ${uomSymbol}`}
-                type="number"
-                step="1"
-                min="1"
-                value={packSize}
-                onChange={(e) => setPackSize(e.target.value)}
-                placeholder="1000"
-                required
-              />
-              <FormSelect
-                label="Dispense / Pour Unit"
-                value={dispenseUomId}
-                onChange={(e) => setDispenseUomId(e.target.value)}
-                options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
-                required
-              />
-            </div>
-            <div className="flex items-start gap-2 text-[11px] text-amber-700 dark:text-amber-400 bg-white/60 dark:bg-stone-900/60 p-2.5 rounded-xl border border-amber-100 dark:border-amber-900/30">
-              <InformationCircleIcon className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
-              <span>
-                <strong>Smart Liquid Depletion:</strong> 1 {uomSymbol} contains{" "}
-                <strong>
-                  {packSize || "1000"} {dispenseSymbol}
-                </strong>
-                . When a cocktail or mocktail order uses 100 {dispenseSymbol}, the system will deduct{" "}
-                <strong>{((100 / (Number(packSize) || 1000)) || 0).toFixed(3)} {uomSymbol}</strong>, cleanly tracking sealed
-                containers and open poured volume!
-              </span>
-            </div>
+
+            {(itemType === "BAR_BEVERAGE" || enableDualUnit) && (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Select
+                    label="Storage Unit (Packaging)"
+                    value={uomId}
+                    onChange={(e) => setUomId(e.target.value)}
+                    options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
+                    required
+                  />
+                  <Input
+                    label={`Capacity per ${uomSymbol}`}
+                    type="number"
+                    step="1"
+                    min="1"
+                    value={packSize}
+                    onChange={(e) => setPackSize(e.target.value)}
+                    placeholder="1000"
+                    required
+                  />
+                  <Select
+                    label="Dispense / Pour Unit"
+                    value={dispenseUomId}
+                    onChange={(e) => setDispenseUomId(e.target.value)}
+                    options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
+                    required
+                  />
+                </div>
+                <div className="flex items-start gap-2 text-[11px] text-primary bg-surface/80 p-2.5 rounded-xl border border-primary-border">
+                  <InformationCircleIcon className="w-4 h-4 shrink-0 text-primary mt-0.5" />
+                  <span>
+                    <strong>Smart Liquid Depletion:</strong> 1 {uomSymbol} contains{" "}
+                    <strong>
+                      {packSize || "1000"} {dispenseSymbol}
+                    </strong>
+                    . When sold as a whole unit, 1 {uomSymbol} is deducted. When poured in a cocktail or mocktail (e.g. 100 {dispenseSymbol}), the system deducts{" "}
+                    <strong>{((100 / (Number(packSize) || 1000)) || 0).toFixed(3)} {uomSymbol}</strong>, cleanly tracking sealed
+                    units and the open container's remaining volume!
+                  </span>
+                </div>
+              </>
+            )}
           </div>
         )}
 
         {/* Direct Resale Auto-Catalog Box */}
         {itemType === "DIRECT_RESALE" && (
-          <div className="p-3.5 rounded-2xl bg-amber-500/10 dark:bg-amber-500/5 border border-amber-300/40 dark:border-amber-500/20 space-y-3">
+          <div className="p-3.5 rounded-2xl bg-primary-light/60 border border-primary-border space-y-3">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-stone-900 dark:text-white">
-                <BuildingStorefrontIcon className="w-4 h-4 text-amber-500" />
+              <div className="flex items-center gap-2 text-xs font-bold text-ink">
+                <BuildingStorefrontIcon className="w-4 h-4 text-primary" />
                 <span>POS Menu Catalog Integration</span>
               </div>
-              <label className="flex items-center gap-2 text-xs font-bold text-amber-600 dark:text-amber-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoCreateMenuProduct}
-                  onChange={(e) => setAutoCreateMenuProduct(e.target.checked)}
-                  className="w-4 h-4 rounded text-amber-500 accent-amber-500 focus:ring-amber-500"
-                />
-                Publish to Menu Catalog
-              </label>
+              <Checkbox
+                checked={autoCreateMenuProduct}
+                onChange={(e) => setAutoCreateMenuProduct(e.target.checked)}
+                label="Publish to Menu Catalog"
+              />
             </div>
 
             {autoCreateMenuProduct && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <FormInput
+                <Input
                   label="Selling Price (Rs.)"
                   type="number"
                   step="0.01"
@@ -310,7 +349,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
                   placeholder="e.g. 250.00"
                   required={autoCreateMenuProduct}
                 />
-                <FormSelect
+                <Select
                   label="Menu Category"
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
@@ -325,7 +364,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
                 />
               </div>
             )}
-            <p className="text-[11px] text-stone-500 dark:text-stone-400">
+            <p className="text-[11px] text-ink-muted">
               💡 A 1:1 recipe and menu item will be linked automatically. When sold at the register or table, 1 unit will be immediately deducted from inventory.
             </p>
           </div>
@@ -334,14 +373,14 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
         {/* Base Units & Supplier for Kitchen & Direct Resale */}
         {itemType !== "BAR_BEVERAGE" && (
           <div className="grid grid-cols-2 gap-4">
-            <FormSelect
+            <Select
               label="Tracking Unit (UOM)"
               value={uomId}
               onChange={(e) => setUomId(e.target.value)}
               options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
               required
             />
-            <FormSelect
+            <Select
               label="Primary Supplier"
               value={supplierId}
               onChange={(e) => setSupplierId(e.target.value)}
@@ -355,7 +394,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
 
         {/* Initial Stock & Reorder Threshold */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <FormInput
+          <Input
             label={`Initial Stock (${uomSymbol})`}
             type="number"
             step="0.001"
@@ -363,7 +402,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
             value={currentStock}
             onChange={(e) => setCurrentStock(e.target.value)}
           />
-          <FormInput
+          <Input
             label={`Cost / ${uomSymbol} (Rs.)`}
             type="number"
             step="0.01"
@@ -371,7 +410,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
             value={unitCost}
             onChange={(e) => setUnitCost(e.target.value)}
           />
-          <FormInput
+          <Input
             label={`Reorder Alert (${uomSymbol})`}
             type="number"
             step="0.01"
@@ -383,7 +422,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
 
         {/* Supplier for Bar Beverage */}
         {itemType === "BAR_BEVERAGE" && (
-          <FormSelect
+          <Select
             label="Primary Supplier"
             value={supplierId}
             onChange={(e) => setSupplierId(e.target.value)}
@@ -394,32 +433,44 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
           />
         )}
 
+        {/* Prep Capability Toggle */}
+        <div className="p-3 rounded-2xl bg-surface-muted border border-theme">
+          <Checkbox
+            id="create-can-make-preps"
+            checked={canMakePreps}
+            onChange={(e) => setCanMakePreps(e.target.checked)}
+            label="Can make Kitchen Preps"
+            description="Allow kitchen staff to use this item as a base ingredient to prepare sub-recipes (e.g. patties, deboned meats, sauces)."
+          />
+        </div>
+
         {/* Active Toggle */}
-        <div className="flex items-center gap-2 pt-1">
-          <input
+        <div className="pt-1">
+          <Checkbox
             id="create-is-active"
-            type="checkbox"
             checked={isActive}
             onChange={(e) => setIsActive(e.target.checked)}
-            className="w-4 h-4 rounded text-amber-500 accent-amber-500 focus:ring-amber-500"
+            label={
+              itemType === "RAW_MATERIAL"
+                ? "Item is active for stock inwarding & kitchen recipes"
+                : itemType === "DIRECT_RESALE"
+                ? "Item is active for stock inwarding & direct menu sales"
+                : "Item is active for stock inwarding & bar dispensing"
+            }
           />
-          <label
-            htmlFor="create-is-active"
-            className="text-xs font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-          >
-            Item is Active for Inwarding, Catalog Sales & Bar Dispensing
-          </label>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-200/80 dark:border-stone-800">
-          <button
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-theme">
+          <Button
             type="button"
+            variant="secondary"
+            rounded="full"
             onClick={handleClose}
-            className="px-4 py-2.5 rounded-full border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-bold text-xs hover:bg-stone-100 dark:hover:bg-stone-800 transition"
+            className="px-4 py-2.5 font-bold text-xs shadow-none"
           >
             Cancel
-          </button>
+          </Button>
           <Button
             type="submit"
             variant="primary"

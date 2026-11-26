@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormSelect } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
 import { Button } from '@/atomic/atm.button';
 import type { BarDispenseRuleModel } from '@/app/models/bar-rule.model';
 import type { InventoryItemModel } from '@/app/models/inventory.model';
@@ -10,7 +11,6 @@ import {
   TrashIcon,
   PencilSquareIcon,
   PlusIcon,
-  InformationCircleIcon,
   CheckCircleIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
@@ -145,13 +145,13 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
     >
       <div className="space-y-6">
         {/* Banner */}
-        <div className="p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/5 border border-amber-300/40 dark:border-amber-500/20 text-xs text-stone-700 dark:text-stone-300 flex items-start gap-3">
-          <SparklesIcon className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-2xl bg-warning-bg/60 border border-warning-border text-xs text-ink-secondary flex items-start gap-3">
+          <SparklesIcon className="w-5 h-5 text-warning shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-bold text-stone-900 dark:text-white">
+            <p className="font-bold text-ink">
               Automated Bottle Uncapping Rules for Mocktails, Cocktails & Shots
             </p>
-            <p className="text-stone-500 dark:text-stone-400">
+            <p className="text-ink-muted">
               When orders for mocktails, cocktails, or alcohol shots are billed on the POS, the system automatically checks this rule to know which bottle capacity (e.g. 1L vs 500ml) to crack open from sealed stock.
             </p>
           </div>
@@ -160,7 +160,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
         {/* Action Bar */}
         {!isAddingNew && (
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
               Active Beverage Pouring Rules ({rules.length})
             </span>
             <Button
@@ -182,30 +182,32 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
 
         {/* Add/Edit Rule Form */}
         {isAddingNew ? (
-          <form onSubmit={handleSubmit} className="p-5 rounded-2xl bg-stone-50 dark:bg-stone-900/90 border border-stone-200 dark:border-stone-800 space-y-4">
-            <div className="flex items-center justify-between border-b border-stone-200 dark:border-stone-800 pb-3">
-              <span className="text-xs font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
-                <BeakerIcon className="w-4 h-4 text-cyan-500" />
+          <form onSubmit={handleSubmit} className="p-5 rounded-2xl bg-surface-muted border border-theme space-y-4">
+            <div className="flex items-center justify-between border-b border-theme pb-3">
+              <span className="text-xs font-extrabold text-ink flex items-center gap-2">
+                <BeakerIcon className="w-4 h-4 text-info" />
                 <span>{editingRuleId ? `Edit Rule: ${beverageName}` : 'New Beverage Dispense Rule'}</span>
               </span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={resetForm}
-                className="text-xs text-stone-400 hover:text-stone-600 dark:hover:text-stone-200"
+                className="text-xs text-ink-muted hover:text-ink"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormInput
+              <Input
                 label="Beverage / Brand Name"
                 placeholder="e.g. Coca-Cola, Absolut Vodka, Bacardi Rum"
                 value={beverageName}
                 onChange={(e) => setBeverageName(e.target.value)}
                 required
               />
-              <FormInput
+              <Input
                 label="Brand Group / Family (Optional)"
                 placeholder="e.g. coca_cola, vodka_absolut"
                 value={brandGroup}
@@ -214,7 +216,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <FormSelect
+              <Select
                 label="Primary Packaging Bottle (Ruled to Open)"
                 value={primaryItemId}
                 onChange={(e) => setPrimaryItemId(e.target.value)}
@@ -230,7 +232,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                 required
               />
 
-              <FormSelect
+              <Select
                 label="Fallback Bottle (If Primary is Out of Stock)"
                 value={fallbackItemId}
                 onChange={(e) => setFallbackItemId(e.target.value)}
@@ -247,7 +249,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <FormInput
+              <Input
                 label="Standard Single Shot (ml)"
                 type="number"
                 step="1"
@@ -256,7 +258,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                 onChange={(e) => setShotSingleMl(e.target.value)}
                 placeholder="25"
               />
-              <FormInput
+              <Input
                 label="Standard Double Shot (ml)"
                 type="number"
                 step="1"
@@ -267,7 +269,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
               />
             </div>
 
-            <FormInput
+            <Input
               label="Bar Operation Notes"
               placeholder="e.g. Keep open bottle on speed rail at under 5°C"
               value={notes}
@@ -275,13 +277,16 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
             />
 
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
+                rounded="full"
                 onClick={resetForm}
-                className="px-4 py-2 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-bold text-stone-600 dark:text-stone-300"
+                className="px-4 py-2 text-xs font-bold shadow-none"
               >
                 Cancel
-              </button>
+              </Button>
               <Button
                 type="submit"
                 variant="primary"
@@ -298,7 +303,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
 
         {/* Existing Rules List */}
         {rules.length === 0 && !isAddingNew ? (
-          <div className="p-8 text-center bg-stone-50 dark:bg-stone-900/40 rounded-2xl border border-dashed border-stone-300 dark:border-stone-800 text-stone-400 text-xs">
+          <div className="p-8 text-center bg-surface-muted rounded-2xl border border-dashed border-theme text-ink-muted text-xs">
             No global bar dispense rules configured yet. Click "Add Bottle Rule" to set default pouring bottles for soft drinks, sodas, and spirits.
           </div>
         ) : (
@@ -308,23 +313,23 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
               return (
                 <div
                   key={rule.id}
-                  className="p-4 rounded-2xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                  className="p-4 rounded-2xl bg-surface border border-theme shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-sm text-stone-900 dark:text-white">
+                      <span className="font-extrabold text-sm text-ink">
                         {rule.beverageName}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/40 px-2 py-0.5 rounded-full border border-cyan-200 dark:border-cyan-800">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-info-text bg-info-bg px-2 py-0.5 rounded-full border border-info-border">
                         <CheckCircleIcon className="w-3 h-3" />
                         Rule Active
                       </span>
                     </div>
 
-                    <div className="text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-3">
+                    <div className="text-xs text-ink-muted flex flex-wrap items-center gap-3">
                       <span>
                         Primary Bottle:{' '}
-                        <strong className="text-stone-900 dark:text-white">
+                        <strong className="text-ink">
                           {rule.primaryItemName}
                           {rule.primaryPackSize ? ` (${rule.primaryPackSize} ${rule.primaryDispenseUomSymbol || 'ml'})` : ''}
                         </strong>
@@ -332,7 +337,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                       {rule.fallbackItemName && (
                         <span>
                           Fallback:{' '}
-                          <strong className="text-stone-700 dark:text-stone-300">
+                          <strong className="text-ink-secondary">
                             {rule.fallbackItemName}
                           </strong>
                         </span>
@@ -344,11 +349,11 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
 
                     {/* Open Bottle Status Pill */}
                     {pBreakdown && (
-                      <div className="flex items-center gap-2 pt-1 text-[11px] text-stone-400">
+                      <div className="flex items-center gap-2 pt-1 text-[11px] text-ink-muted">
                         <span>📦 {pBreakdown.sealedUnits} Sealed</span>
                         <span>•</span>
                         {pBreakdown.hasOpenUnit ? (
-                          <span className="text-cyan-600 dark:text-cyan-400 font-semibold flex items-center gap-1">
+                          <span className="text-info-text font-semibold flex items-center gap-1">
                             🍷 Open: {pBreakdown.openUnitRemaining.toFixed(0)} {rule.primaryDispenseUomSymbol || 'ml'} ({pBreakdown.openUnitPercent.toFixed(0)}%)
                           </span>
                         ) : (
@@ -359,22 +364,26 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => handleStartEdit(rule)}
-                      className="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:text-amber-500 transition"
+                      className="p-2 rounded-xl bg-surface-subtle text-ink-secondary hover:text-primary"
                       title="Edit rule"
                     >
                       <PencilSquareIcon className="w-4 h-4" />
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => handleDelete(rule.id, rule.beverageName)}
-                      className="p-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                      className="p-2 rounded-xl bg-surface-subtle text-danger hover:bg-danger-bg"
                       title="Delete rule"
                     >
                       <TrashIcon className="w-4 h-4" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );

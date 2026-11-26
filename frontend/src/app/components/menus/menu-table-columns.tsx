@@ -1,6 +1,7 @@
 import React from 'react';
 import { type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
 import type { MenuModel } from '@/app/models/menu.model';
 import { Link } from 'react-router-dom';
 import {
@@ -38,8 +39,8 @@ export function buildMenuColumns({
           <div className="font-bold text-slate-900 flex items-center gap-2">
             <span>{row.name}</span>
             {row.isBaseMenu && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 border border-emerald-200 text-emerald-700">
-                <StarSolidIcon className="w-3 h-3 text-emerald-600" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-light border border-primary-border text-primary">
+                <StarSolidIcon className="w-3 h-3 text-primary" />
                 Base Menu
               </span>
             )}
@@ -70,68 +71,78 @@ export function buildMenuColumns({
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onToggleBase(row)}
             disabled={row.isBaseMenu || isSettingBase}
-            className={`p-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 transition ${
+            className={`p-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1 ${
               row.isBaseMenu
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-700 cursor-default'
-                : 'border-slate-200 text-slate-400 hover:text-emerald-600 hover:border-emerald-300'
+                ? 'border-primary-border bg-primary-light text-primary cursor-default'
+                : 'border-theme text-ink-muted hover:text-primary hover:border-primary-border'
             }`}
             title={row.isBaseMenu ? 'Currently Base Menu' : 'Set as Base Menu'}
           >
             {row.isBaseMenu ? (
-              <StarSolidIcon className="w-4 h-4 text-emerald-600" />
+              <StarSolidIcon className="w-4 h-4 text-primary" />
             ) : (
               <StarOutlineIcon className="w-4 h-4" />
             )}
-          </button>
+          </Button>
 
           {!row.isBaseMenu && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => onOpenFill(row)}
-              className="py-1.5 px-2.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center gap-1 hover:bg-emerald-100 border border-emerald-200 transition"
+              className="py-1.5 px-2.5 rounded-lg bg-primary-light text-primary font-bold text-xs flex items-center gap-1 hover:bg-primary-border/40 border border-primary-border"
               title="Populate Missing Items from Base Menu"
             >
               + Fill
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onOpenAdjust(row)}
-            className="py-1.5 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1 hover:bg-slate-200 border border-slate-200 transition"
+            className="py-1.5 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1 hover:bg-slate-200 border border-slate-200"
             title="Adjust Prices by Percentage (%)"
           >
             <CalculatorIcon className="w-4 h-4" />
             % Adjust
-          </button>
+          </Button>
 
           <Link
             to={`/menus/${row.id}/builder`}
-            className="py-1.5 px-3 rounded-lg bg-slate-100 text-slate-700 hover:text-emerald-700 font-bold text-xs flex items-center gap-1.5 border border-slate-200 hover:border-emerald-300 transition"
+            className="py-1.5 px-3 rounded-lg bg-surface-subtle text-ink-secondary hover:text-primary font-bold text-xs flex items-center gap-1.5 border border-theme hover:border-primary-border transition"
           >
             <WrenchIcon className="w-4 h-4" />
             Menu Builder
           </Link>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onEdit(row)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+            className="p-1.5 rounded-lg border border-theme text-ink-secondary hover:bg-surface-muted"
           >
             <PencilIcon className="w-4 h-4" />
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onDelete(row)}
-            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+            className="p-1.5 rounded-lg border border-danger-border text-danger hover:bg-danger-bg"
           >
             <TrashIcon className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       ),
     },

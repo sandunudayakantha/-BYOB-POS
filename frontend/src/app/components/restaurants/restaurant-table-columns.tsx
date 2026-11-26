@@ -1,6 +1,7 @@
 import React from 'react';
 import { type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
 import type { RestaurantModel } from '@/app/models/restaurant.model';
 import { KeyIcon, NoSymbolIcon, CheckIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
 
@@ -23,7 +24,7 @@ export function buildRestaurantColumns({
       header: 'Restaurant',
       render: (row) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center font-bold text-emerald-700">
+          <div className="w-10 h-10 rounded-xl bg-primary-light border border-primary-border flex items-center justify-center font-bold text-primary">
             {row.name.charAt(0)}
           </div>
           <div>
@@ -51,14 +52,16 @@ export function buildRestaurantColumns({
           <span className="font-bold text-slate-800">
             {row.branchesCount ?? 0} / {row.maxBranches ?? 3}
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onOpenLimitModal(row)}
-            className="p-1 rounded text-slate-400 hover:text-emerald-600"
+            className="p-1 rounded text-ink-muted hover:text-primary"
             title="Edit branch quota"
           >
             <PencilIcon className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </div>
       ),
     },
@@ -77,34 +80,40 @@ export function buildRestaurantColumns({
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onOpenResetPass(row)}
             className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
             title="Reset Owner Password"
           >
             <KeyIcon className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onToggleStatus(row)}
-            className={`p-1.5 rounded-lg border transition ${
+            className={`p-1.5 rounded-lg border ${
               row.status === 'ACTIVE'
-                ? 'border-amber-200 text-amber-700 hover:bg-amber-50'
-                : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                ? 'border-warning-border text-warning-text hover:bg-warning-bg'
+                : 'border-theme text-ink-secondary hover:bg-surface-muted'
             }`}
             title={row.status === 'ACTIVE' ? 'Suspend Restaurant' : 'Activate Restaurant'}
           >
-            {row.status === 'ACTIVE' ? <NoSymbolIcon className="w-4 h-4" /> : <CheckIcon className="w-4 h-4 text-emerald-600" />}
-          </button>
-          <button
+            {row.status === 'ACTIVE' ? <NoSymbolIcon className="w-4 h-4" /> : <CheckIcon className="w-4 h-4 text-success" />}
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => onDelete(row)}
             className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
             title="Delete Tenant Restaurant"
           >
             <TrashIcon className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       ),
     },

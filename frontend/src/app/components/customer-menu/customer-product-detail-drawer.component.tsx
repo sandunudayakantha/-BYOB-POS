@@ -1,5 +1,6 @@
 import React from "react";
 import { XMarkIcon, ShoppingBagIcon } from "@heroicons/react/24/solid";
+import { Button } from "@/atomic/atm.button";
 import { optimizeImage } from "@/utils/cloudinary";
 import type { CustomerProductModel } from "@/app/models/customer-menu.model";
 
@@ -38,7 +39,7 @@ export const CustomerProductDetailDrawer: React.FC<CustomerProductDetailDrawerPr
           transform: isOpen ? `translate3d(0, ${dragOffsetY}px, 0)` : "translate3d(0, 100%, 0)",
           transition: dragOffsetY > 0 ? "none" : "transform 300ms cubic-bezier(0.32, 0.72, 0, 1)",
         }}
-        className="relative w-full max-w-md bg-[#0a0a0f]/45 backdrop-blur-2xl border-t border-white/25 rounded-t-[32px] p-6 text-white max-h-[88vh] overflow-y-auto z-10 shadow-[0_-20px_60px_rgba(0,0,0,0.95)] touch-pan-y will-change-transform"
+        className="relative w-full max-w-md bg-customer-drawer/45 backdrop-blur-2xl border-t border-white/25 rounded-t-[32px] p-6 text-white max-h-[88vh] overflow-y-auto z-10 shadow-[0_-20px_60px_rgba(0,0,0,0.95)] touch-pan-y will-change-transform"
       >
         <div
           onTouchStart={onTouchStart}
@@ -51,13 +52,16 @@ export const CustomerProductDetailDrawer: React.FC<CustomerProductDetailDrawerPr
             <h3 className="text-xs font-extrabold text-slate-300 uppercase tracking-widest">
               Item Details
             </h3>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
+              rounded="full"
               onClick={onClose}
-              className="p-1.5 rounded-full bg-white/10 text-slate-300 hover:text-white hover:bg-white/20 transition"
+              className="p-1.5 bg-white/10 text-slate-300 hover:text-white hover:bg-white/20"
             >
               <XMarkIcon className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
 

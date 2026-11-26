@@ -15,7 +15,7 @@ export const CustomerMenuHeader: React.FC<CustomerMenuHeaderProps> = ({
   tableName,
 }) => {
   return (
-    <div className="relative border-b border-slate-900 overflow-hidden bg-gradient-to-b from-[#141418] to-[#0B0B0D]">
+    <div className="relative border-b border-slate-900 overflow-hidden bg-gradient-to-b from-customer-elevated to-customer-bg">
       {branch?.coverImage && (
         <div className="absolute inset-0 opacity-15">
           <img
@@ -23,7 +23,7 @@ export const CustomerMenuHeader: React.FC<CustomerMenuHeaderProps> = ({
             alt="Cover"
             className="w-full h-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0D] via-[#0B0B0D]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-customer-bg via-customer-bg/80 to-transparent" />
         </div>
       )}
 
@@ -37,7 +37,7 @@ export const CustomerMenuHeader: React.FC<CustomerMenuHeaderProps> = ({
                 className="w-16 h-16 rounded-full object-cover shadow-xl flex-shrink-0"
               />
             ) : (
-              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center font-black text-2xl shadow-xl flex-shrink-0">
+              <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-orange-500 to-warning flex items-center justify-center font-black text-2xl shadow-xl flex-shrink-0">
                 {restaurant?.name?.charAt(0) || "R"}
               </div>
             )}

@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Central Design Theme Tokens (AeroPanel)
+   Change values here to restyle the entire application from one file.
+   Space-separated RGB channels enable Tailwind opacity modifiers (e.g. bg-primary/20).
+   ========================================================================== */
+:root {
+  /* Brand / Primary */
+  --theme-primary-rgb: 79 70 229;          /* #4f46e5 */
+  --theme-primary-hover-rgb: 70 62 210;    /* #463ed2 */
+  --theme-primary-light-rgb: 238 242 255;  /* #eef2ff */
+  --theme-primary-border-rgb: 199 210 254; /* #c7d2fe */
+  --theme-primary-subtle: rgba(79, 70, 229, 0.1);
+  --theme-primary-contrast: #ffffff;
+
+  /* Semantic Feedback */
+  --theme-success-rgb: 34 197 94;          /* #22c55e */
+  --theme-success-hover-rgb: 30 172 82;    /* #1eac52 */
+  --theme-success-bg-rgb: 209 231 221;     /* #d1e7dd */
+  --theme-success-border-rgb: 163 207 187; /* #a3cfbb */
+  --theme-success-text-rgb: 10 54 34;      /* #0a3622 */
+
+  --theme-info-rgb: 6 182 212;             /* #06b6d4 */
+  --theme-info-hover-rgb: 5 156 182;       /* #059cb6 */
+  --theme-info-bg-rgb: 207 244 252;        /* #cff4fc */
+  --theme-info-border-rgb: 158 234 249;    /* #9eeaf9 */
+  --theme-info-text-rgb: 5 81 96;          /* #055160 */
+
+  --theme-warning-rgb: 245 158 11;         /* #f59e0b */
+  --theme-warning-hover-rgb: 224 146 11;   /* #e0920b */
+  --theme-warning-bg-rgb: 255 243 205;     /* #fff3cd */
+  --theme-warning-border-rgb: 255 230 156; /* #ffe69c */
+  --theme-warning-text-rgb: 102 77 3;      /* #664d03 */
+
+  --theme-danger-rgb: 239 68 68;           /* #ef4444 */
+  --theme-danger-hover-rgb: 220 59 59;     /* #dc3b3b */
+  --theme-danger-bg-rgb: 248 215 218;      /* #f8d7da */
+  --theme-danger-border-rgb: 241 174 181;  /* #f1aeb5 */
+  --theme-danger-text-rgb: 88 21 28;       /* #58151c */
+
+  /* Surfaces & Canvas */
+  --theme-canvas-rgb: 248 249 250;         /* #f8f9fa */
+  --theme-surface-rgb: 255 255 255;        /* #ffffff */
+  --theme-surface-muted-rgb: 248 249 250;  /* #f8f9fa */
+  --theme-surface-subtle-rgb: 233 236 239; /* #e9ecef */
+  --theme-surface-hover-rgb: 241 243 245;  /* #f1f3f5 */
+
+  /* Borders */
+  --theme-border-rgb: 222 226 230;         /* #dee2e6 */
+  --theme-border-subtle-rgb: 233 236 239;  /* #e9ecef */
+
+  /* Typography / Ink */
+  --theme-ink-rgb: 33 37 41;               /* #212529 */
+  --theme-ink-secondary-rgb: 73 80 87;     /* #495057 */
+  --theme-ink-muted-rgb: 107 114 128;      /* #6b7280 */
+  --theme-font-sans: "Nunito Sans", system-ui, -apple-system, sans-serif;
+
+  /* Customer Public Menu Dark Theme */
+  --theme-customer-bg-rgb: 11 11 13;        /* #0B0B0D */
+  --theme-customer-surface-rgb: 22 22 26;   /* #16161A */
+  --theme-customer-elevated-rgb: 20 20 24;  /* #141418 */
+  --theme-customer-drawer-rgb: 10 10 15;    /* #0a0a0f */
+
+  /* Radii & Elevation */
+  --theme-radius-control: 0.5rem;
+  --theme-radius-card: 1rem;
+  --theme-shadow-sm: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  --theme-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}

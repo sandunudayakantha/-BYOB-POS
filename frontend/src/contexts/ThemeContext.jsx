@@ -11,7 +11,7 @@ export const ThemeProvider = ({ children }) => {
     root.classList.remove('dark');
     try {
       localStorage.removeItem('theme');
-    } catch (e) {
+    } catch {
       // Ignore localStorage errors
     }
   }, []);

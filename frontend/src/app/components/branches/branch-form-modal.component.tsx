@@ -1,6 +1,6 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import type { BranchModel } from '@/app/models/branch.model';
@@ -56,7 +56,7 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
       title={editingBranch ? 'Edit Branch & Branding' : 'Create Branch'}
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Branch Name"
           placeholder="e.g. Colombo Central Outlet"
           value={formData.name}
@@ -69,7 +69,7 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
           }}
           required
         />
-        <FormInput
+        <Input
           label="Address"
           placeholder="e.g. 123 Galle Road, Colombo 03"
           value={formData.address}
@@ -82,7 +82,7 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
           }}
           required
         />
-        <FormInput
+        <Input
           label="Phone Number"
           placeholder="e.g. +94 11 234 5678"
           value={formData.phone}
@@ -109,11 +109,11 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
                 <PhotoIcon className="w-6 h-6 text-slate-400" />
               )}
             </div>
-            <input
+            <Input
               type="file"
               accept="image/*"
               onChange={handleLogoChange}
-              className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 cursor-pointer"
+              className="text-xs text-ink-muted border-0 p-0 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-primary-border file:text-xs file:font-semibold file:bg-primary-light file:text-primary cursor-pointer"
             />
           </div>
         </div>
@@ -131,11 +131,11 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
                 <PhotoIcon className="w-8 h-8 text-slate-400" />
               )}
             </div>
-            <input
+            <Input
               type="file"
               accept="image/*"
               onChange={handleCoverChange}
-              className="text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 cursor-pointer"
+              className="text-xs text-ink-muted border-0 p-0 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-primary-border file:text-xs file:font-semibold file:bg-primary-light file:text-primary cursor-pointer"
             />
           </div>
         </div>

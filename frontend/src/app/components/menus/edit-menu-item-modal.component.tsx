@@ -1,6 +1,6 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
 import type { MenuItemModel } from '@/app/models/menu.model';
 
@@ -30,7 +30,7 @@ export const EditMenuItemModal: React.FC<EditMenuItemModalProps> = ({
       title={`Edit Menu Item: ${editItem?.productName || ''}`}
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Menu Price (LKR)"
           type="number"
           step="0.01"

@@ -5,6 +5,7 @@ import { CustomerMenuHeader } from "@/app/components/customer-menu/customer-menu
 import { CustomerSearchBar } from "@/app/components/customer-menu/customer-search-bar.component";
 import { CustomerFeaturedSections } from "@/app/components/customer-menu/customer-featured-sections.component";
 import { CustomerProductDetailDrawer } from "@/app/components/customer-menu/customer-product-detail-drawer.component";
+import { Button } from "@/atomic/atm.button";
 import { ShoppingBagIcon, InformationCircleIcon, ChevronUpIcon } from "@heroicons/react/24/solid";
 import { optimizeImage } from "@/utils/cloudinary";
 import type {
@@ -21,7 +22,7 @@ export const CustomerMenuPage: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<(CustomerProductModel & { price?: number }) | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [dragOffsetY, setDragOffsetY] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+  const [, setIsDragging] = useState(false);
   const touchStartY = useRef(0);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
@@ -154,6 +155,7 @@ export const CustomerMenuPage: React.FC = () => {
     return () => {
       isCancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, page, selectedCategoryId, searchQuery]);
 
   useEffect(() => {
@@ -177,7 +179,7 @@ export const CustomerMenuPage: React.FC = () => {
 
   if (initialLoading && !menuData) {
     return (
-      <div data-testid="loader" className="min-h-screen flex flex-col items-center justify-center bg-[#0B0B0D] text-white p-6 space-y-4 font-sans">
+      <div data-testid="loader" className="min-h-screen flex flex-col items-center justify-center bg-customer-bg text-white p-6 space-y-4 font-sans">
         <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
         <p className="text-xs font-bold tracking-widest text-orange-400 uppercase">Preparing Gourmet Menu...</p>
       </div>
@@ -186,7 +188,7 @@ export const CustomerMenuPage: React.FC = () => {
 
   if (error || !menuData) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0B0B0D] text-white p-6 text-center space-y-4 font-sans">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-customer-bg text-white p-6 text-center space-y-4 font-sans">
         <div className="w-16 h-16 rounded-3xl bg-rose-950/60 text-rose-500 flex items-center justify-center border border-rose-800/40">
           <InformationCircleIcon className="w-8 h-8" />
         </div>
@@ -201,7 +203,7 @@ export const CustomerMenuPage: React.FC = () => {
   const { restaurant, branch, tableName, categories, featuredSections, meta } = menuData;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0D] text-white pb-4 font-sans selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen bg-customer-bg text-white pb-4 font-sans selection:bg-orange-500 selection:text-white">
       <CustomerMenuHeader restaurant={restaurant} branch={branch} tableName={tableName} />
       <CustomerSearchBar
         searchQuery={searchQuery}
@@ -229,20 +231,20 @@ export const CustomerMenuPage: React.FC = () => {
           </div>
 
           {menuItemsList.length === 0 && !isFetchingNextPage ? (
-            <div className="p-10 text-center bg-[#16161A] rounded-3xl border border-slate-800 text-slate-500 text-xs">
+            <div className="p-10 text-center bg-customer-surface rounded-3xl border border-slate-800 text-slate-500 text-xs">
               No gourmet items match your search.
             </div>
           ) : (
             <div className="space-y-3">
               {menuItemsList.map((item) => {
-                const prod = item.product || item;
+                const prod = item.product;
                 if (!prod || !prod.name) return null;
 
                 return (
                   <div
                     key={item._id}
                     onClick={() => handleOpenProductDetail({ ...prod, price: item.price })}
-                    className="p-3.5 bg-[#16161A] rounded-3xl border border-slate-800/80 hover:border-orange-500/50 transition-all shadow-xl flex gap-3.5 items-center cursor-pointer group"
+                    className="p-3.5 bg-customer-surface rounded-3xl border border-slate-800/80 hover:border-orange-500/50 transition-all shadow-xl flex gap-3.5 items-center cursor-pointer group"
                   >
                     <div className="relative w-16 h-16 flex-shrink-0">
                       {prod.image ? (
@@ -300,15 +302,17 @@ export const CustomerMenuPage: React.FC = () => {
       />
 
       {showBackToTop && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          rounded="full"
           onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-40 p-3.5 rounded-full bg-orange-500 text-white shadow-2xl hover:bg-orange-600 active:scale-95 transition-all duration-300 flex items-center justify-center"
+          className="fixed bottom-6 right-6 z-40 p-3.5 bg-orange-500 text-white shadow-2xl hover:bg-orange-600 flex items-center justify-center"
           title="Back to top"
           aria-label="Back to top"
         >
           <ChevronUpIcon className="w-5 h-5" />
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -1,10 +1,13 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useBranch } from '@/contexts/BranchContext';
-import { useQueryClient, useQuery, useMutation } from '@tanstack/react-query';
 import { useProductsUseCase } from '@/app/domain/products/use-products.use-case';
+import { useCategoriesUseCase } from '@/app/domain/products/use-categories.use-case';
 import { useCreateProductUseCase } from '@/app/domain/products/use-create-product.use-case';
 import { useUpdateProductUseCase } from '@/app/domain/products/use-update-product.use-case';
 import { useDeleteProductUseCase } from '@/app/domain/products/use-delete-product.use-case';
+import { useFeaturedSectionsUseCase } from '@/app/domain/featured/use-featured-sections.use-case';
+import { useUpdateFeaturedSectionUseCase } from '@/app/domain/featured/use-update-featured-section.use-case';
 import { ProductViewModal } from '@/app/components/products/product-view-modal.component';
 import { ProductFeatureModal } from '@/app/components/products/product-feature-modal.component';
 import { ProductFormModal } from '@/app/components/products/product-form-modal.component';
@@ -12,7 +15,7 @@ import { ProductRecipeModal } from '@/app/components/products/product-recipe-mod
 import { buildProductColumns } from '@/app/components/products/product-table-columns';
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
-import api from '@/services/api';
+import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
 import type { ProductModel } from '@/app/models/product.model';
 import { PlusIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
@@ -57,23 +60,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     available: true,
   });
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ['ownerCategories', branchId],
-    queryFn: async () => {
-      const res = await api.get('/categories', { params: { branchId } });
-      return res.data || [];
-    },
-    enabled: Boolean(branchId),
-  });
-
-  const { data: featuredSections = [] } = useQuery({
-    queryKey: ['featuredSections', branchId],
-    queryFn: async () => {
-      const res = await api.get('/featured', { params: { branchId } });
-      return res.data || [];
-    },
-    enabled: Boolean(branchId),
-  });
+  const { categories } = useCategoriesUseCase({ branchId });
+  const { sections: featuredSections } = useFeaturedSectionsUseCase({ branchId });
 
   const { products, meta, isLoading } = useProductsUseCase({
     branchId,
@@ -85,17 +73,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
   const { createProduct, isSubmitting: isCreating } = useCreateProductUseCase(branchId);
   const { updateProduct, isSubmitting: isUpdating } = useUpdateProductUseCase(branchId);
   const { deleteProduct } = useDeleteProductUseCase(branchId);
-
-  const toggleFeatureMutation = useMutation({
-    mutationFn: async ({ sectionId, productIds }: { sectionId: string; productIds: any[] }) => {
-      return api.put(`/featured/${sectionId}`, { products: productIds });
-    },
-    onSuccess: () => {
-      toast.success('Featured status updated!');
-      queryClient.invalidateQueries({ queryKey: ['featuredSections', branchId] });
-    },
-    onError: (err: any) => toast.error(err?.message || 'Failed to update featured banner.'),
-  });
+  const { updateSection } = useUpdateFeaturedSectionUseCase();
 
   const handleOpenEdit = (prod: ProductModel | null = null) => {
     setImageFile(null);
@@ -205,8 +183,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     }
   };
 
-  const columns = useMemo(() => {
-    return buildProductColumns({
+  const columns = buildProductColumns({
       featuredSections,
       onView: (p) => {
         setViewingProduct(p);
@@ -223,7 +200,6 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       onEdit: (p) => handleOpenEdit(p),
       onDelete: (p) => handleDelete(p),
     });
-  }, [featuredSections, categories]);
 
   return (
     <div className="space-y-6">
@@ -267,8 +243,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       )}
 
       <div className="relative max-w-sm w-full">
-        <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-        <input
+        <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" />
+        <Input
           type="text"
           placeholder="Search products by name..."
           value={searchTerm}
@@ -276,7 +252,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
             setSearchTerm(e.target.value);
             setCurrentPage(1);
           }}
-          className="w-full pl-9 pr-4 py-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          className="pl-9 pr-4 py-2 rounded-full text-xs"
         />
       </div>
 
@@ -298,25 +274,29 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
             Showing {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, meta.total)} of {meta.total} products
           </span>
           <div className="flex items-center gap-1.5">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 disabled:pointer-events-none"
             >
               <ChevronLeftIcon className="w-4 h-4" />
-            </button>
+            </Button>
             <span className="font-bold text-slate-700 dark:text-slate-300">
               {currentPage} / {meta.totalPages}
             </span>
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               disabled={currentPage >= meta.totalPages}
               onClick={() => setCurrentPage((p) => Math.min(meta.totalPages, p + 1))}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 disabled:pointer-events-none"
             >
               <ChevronRightIcon className="w-4 h-4" />
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -356,7 +336,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
         onClose={handleClose}
         product={featuringProduct}
         featuredSections={featuredSections}
-        onToggleFeature={(secId, ids) => toggleFeatureMutation.mutate({ sectionId: secId, productIds: ids })}
+        onToggleFeature={async (secId, ids) => {
+          try {
+            await updateSection({ sectionId: secId, products: ids });
+            toast.success('Featured status updated!');
+          } catch (err: any) {
+            toast.error(err?.message || 'Failed to update featured banner.');
+          }
+        }}
       />
       {recipeModalOpen && recipeProduct && (
         <ProductRecipeModal

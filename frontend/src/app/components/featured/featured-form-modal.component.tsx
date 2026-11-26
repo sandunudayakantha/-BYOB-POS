@@ -1,6 +1,8 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormTextarea } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Checkbox } from '@/atomic/atm.checkbox';
+import { Input } from '@/atomic/atm.input';
+import { Textarea } from '@/atomic/atm.textarea';
 import { Button } from '@/atomic/atm.button';
 import type { FeaturedSectionModel } from '@/app/models/featured.model';
 
@@ -37,14 +39,14 @@ export const FeaturedFormModal: React.FC<FeaturedFormModalProps> = ({
       title={editingSection ? 'Edit Featured Banner' : 'Create Featured Banner'}
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Banner Title"
           placeholder="e.g. Chef's Daily Special, Weekend Highlights"
           value={formData.title}
           onChange={(e: any) => setFormData({ ...formData, title: e.target.value })}
           required
         />
-        <FormTextarea
+        <Textarea
           label="Description / Subtitle"
           placeholder="e.g. Savor our signature handcrafted artisan dishes available this week."
           value={formData.description}
@@ -52,13 +54,13 @@ export const FeaturedFormModal: React.FC<FeaturedFormModalProps> = ({
         />
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
+          <Input
             label="Start Date (Optional)"
             type="date"
             value={formData.startDate}
             onChange={(e: any) => setFormData({ ...formData, startDate: e.target.value })}
           />
-          <FormInput
+          <Input
             label="End Date (Optional)"
             type="date"
             value={formData.endDate}
@@ -66,17 +68,13 @@ export const FeaturedFormModal: React.FC<FeaturedFormModalProps> = ({
           />
         </div>
 
-        <label className="flex items-center gap-2 cursor-pointer pt-2">
-          <input
-            type="checkbox"
+        <div className="pt-2">
+          <Checkbox
             checked={formData.isActive}
             onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-            className="w-4 h-4 rounded text-amber-500 accent-amber-500 focus:ring-amber-500"
+            label="Publish and make visible on customer QR menu"
           />
-          <span className="text-xs font-semibold text-stone-700 dark:text-stone-300">
-            Publish and make visible on customer QR menu
-          </span>
-        </label>
+        </div>
 
         <Button
           type="submit"

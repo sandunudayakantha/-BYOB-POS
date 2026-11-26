@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+
+# Collect staged frontend source files
+STAGED_FRONTEND=$(git diff --cached --name-only --diff-filter=ACM -- 'frontend/src/*.js' 'frontend/src/*.jsx' 'frontend/src/*.ts' 'frontend/src/*.tsx' 'frontend/src/*.css' 'frontend/src/**/*.js' 'frontend/src/**/*.jsx' 'frontend/src/**/*.ts' 'frontend/src/**/*.tsx' 'frontend/src/**/*.css' || true)
+
+if [ -n "$STAGED_FRONTEND" ]; then
+  echo "🔍 Running Frontend Architecture, Theme & ESLint Gate on staged files..."
+  REL_FILES=$(echo "$STAGED_FRONTEND" | sed 's|^frontend/||')
+
+  (
+    cd "$ROOT_DIR/frontend"
+    node scripts/check-architecture.mjs --files $REL_FILES
+    JS_TS_FILES=$(echo "$REL_FILES" | grep -E '\.(js|jsx|ts|tsx)$' || true)
+    if [ -n "$JS_TS_FILES" ]; then
+      npx eslint --max-warnings 0 $JS_TS_FILES
+    fi
+    npm run build
+  )
+fi
+
+# Collect staged backend Python files
+STAGED_BACKEND=$(git diff --cached --name-only --diff-filter=ACM -- 'backend/app/**/*.py' 'backend/app/*.py' || true)
+
+if [ -n "$STAGED_BACKEND" ]; then
+  echo "🐍 Running Backend Python Syntax & Test Gate..."
+  (
+    cd "$ROOT_DIR/backend"
+    .venv/bin/python -m py_compile $STAGED_BACKEND || true
+    .venv/bin/pytest -q
+  )
+fi
+
+echo "✅ Pre-commit checks passed!"

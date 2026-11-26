@@ -1,0 +1,1515 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <link rel="icon" href="assets/images/favicon.ico">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AeroPanel – Bootstrap 5 Admin Dashboard Template</title>
+    <!-- google fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,200..1000;1,6..12,200..1000&display=swap"
+        rel="stylesheet">
+    <!-- SimpleBar CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/simplebar@latest/dist/simplebar.min.css">    
+    <!--Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">
+    <link href='https://cdn.boxicons.com/fonts/basic/boxicons.min.css' rel='stylesheet'>
+    <!-- Bootstrap main file -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Custom styles for this template -->
+    <link rel="stylesheet" href="assets/css/bootstrap-extended.css">
+    <link rel="stylesheet" href="assets/scss/styles.css">
+    <link rel="stylesheet" href="assets/scss/dark-theme.css">
+    <link rel="stylesheet" href="assets/scss/responsive.css">
+    
+</head>
+
+<body>
+
+    <!--layout wrapper start-->
+    <div class="layout-wrapper">
+        <!-- Top Header -->
+        <header class="topheader">
+            <!-- Left Section -->
+            <div class="topheader-left d-flex align-items-center gap-3">
+                <button class="btn-toggle">
+                    <i class="bx bx-menu"></i>
+                </button>
+                <div class="brand-logo d-flex align-items-center gap-2">
+                    <img src="assets/images/logo.png" alt="Logo" class="logo-img">
+                    <h2 class="logo-name d-none d-sm-flex">AeroPanel</h2>
+                </div>
+            </div>
+
+            <!-- Middle Section -->
+            <div class="topheader-middle d-flex align-items-center d-none d-lg-flex">
+                <ul class="nav gap-1">
+                    <li class="nav-item"><a href="pricing.html" class="nav-link">Pricing</a></li>
+                    <li class="nav-item"><a href="index.html" class="nav-link">Analytics</a></li>
+                    <li class="nav-item"><a href="accounts-profile.html" class="nav-link">Profile</a></li>
+                    <li class="nav-item"><a href="support.html" class="nav-link">Support</a></li>
+                    <li class="nav-item">
+                        <a href="https://github.com" class="nav-link">GitHub</a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Right Section -->
+            <div class="topheader-right d-flex align-items-center gap-3">
+                <ul class="nav gap-0 align-items-center">
+                    <!-- Search -->
+                    <li class="nav-item">
+                        <a class="nav-link" data-bs-toggle="offcanvas" href="#offcanvasSearch" role="button">
+                            <i class="bx bx-search"></i>
+                        </a>
+                    </li>
+
+                    <!-- Theme Toggle Button -->
+                    <li class="nav-item">
+                        <a class="nav-link theme-toggle-btn" href="javascript:void(0)">
+                            <i class="bx bx-moon"></i>
+                        </a>
+                    </li>
+
+                    <!-- Language Dropdown -->
+                    <li class="nav-item dropdown dropdown-language d-none d-sm-flex">
+                        <a class="nav-link dropdown-toggle dropdown-toggle-nocaret" href="#" role="button"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bx bx-flag-alt"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/01.png" alt="English" width="20" class="me-2">
+                                    English
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/02.png" alt="French" width="20" class="me-2">
+                                    French
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/03.png" alt="Japan" width="20" class="me-2">
+                                    Japan
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/04.png" alt="Canada" width="20" class="me-2">
+                                    Canada
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/05.png" alt="Australia" width="20" class="me-2">
+                                    Australia
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/06.png" alt="Sweden" width="20" class="me-2">
+                                    Sweden
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/07.png" alt="United Kingdom" width="20"
+                                        class="me-2">
+                                    United Kingdom
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="#">
+                                    <img src="assets/images/countries/08.png" alt="Switzerland" width="20"
+                                        class="me-2">
+                                    Switzerland
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+
+
+                    <!-- Apps Dropdown -->
+                    <li class="nav-item dropdown dropdown-apps">
+                        <button class="nav-link dropdown-toggle dropdown-toggle-nocaret" data-bs-toggle="dropdown">
+                            <i class="bx bx-grid-circle-plus"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end p-0" data-simplebar>
+                            <div class="app-container">
+                                <div class="row g-0 border-bottom">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-dark text-white">
+                                                <i class="bx bx-keyframe-easy-ease"></i>
+                                            </div>
+                                            <div class="app-name">
+                                              <h6 class="mb-0">Projects</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-primary text-white">
+                                                <i class="bx bx-receipt"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Invoice</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-0 border-bottom">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-danger text-white">
+                                                <i class="bx bx-group"></i>
+                                            </div>
+                                            <div class="app-name">
+                                                <h6 class="mb-0">Teams</h6>
+                                            </div>
+                                            
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-warning text-dark">
+                                                <i class="bx bx-message-circle"></i>
+                                            </div>
+                                            <div class="app-name">
+                                              <h6 class="mb-0">Chat</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-0 border-bottom">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-info text-dark">
+                                                <i class="bx bx-cart"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Billing</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-success text-white">
+                                                <i class="bx bx-credit-card-alt"></i>
+                                            </div>
+                                            <div class="app-name">
+                                              <h6 class="mb-0">Payment</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-0 border-bottom">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-purple text-white">
+                                                <i class="bx bx-chef-hat"></i>
+                                            </div>
+                                             <div class="app-name">
+                                               <h6 class="mb-0">Managment</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-pink text-white">
+                                                <i class="bx bx-inbox"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Inbox</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-0 border-bottom">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-orange text-white">
+                                                <i class="bx bx-note"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Docs</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-teal text-white">
+                                                <i class="bx bx-wrist-watch-round"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Events</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-0">
+                                    <div class="col border-end">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-cyan text-dark">
+                                                <i class="bx bx-cloud-alt"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Cloud</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-column align-items-center gap-2 p-3">
+                                            <div class="app-icon bg-red text-white">
+                                                <i class="bx bx-groceries"></i>
+                                            </div>
+                                            <div class="app-name">
+                                               <h6 class="mb-0">Store</h6>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </li>
+
+                    <!-- Notifications -->
+                    <li class="nav-item dropdown dropdown-notification pe-2">
+                        <button class="nav-link dropdown-toggle dropdown-toggle-nocaret position-relative"
+                            data-bs-toggle="dropdown">
+                            <span class="notify-badge">9</span>
+                            <i class="bx bx-bell"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <div class="dropdown-header py-3 border-bottom">
+                                <h6 class="dropdown-header-title">
+                                    Notifications
+                                    <span class="custom-badge bg-danger text-danger bg-opacity-10">5 New</span>
+                                </h6>
+                            </div>
+                           <div class="dropdown-noti-container" data-simplebar>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-img"><img alt="avatar"
+                                               src="https://randomuser.me/api/portraits/men/35.jpg"></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Sarah Taylor</h5>
+                                           <p class="noti-msg-disc mb-0">You have 5 new tasks assigned</p>
+                                           <p class="noti-msg-time mb-0">Just now</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-text"><span>G</span></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">George Wilson</h5>
+                                           <p class="noti-msg-disc mb-0">New comment on your post</p>
+                                           <p class="noti-msg-time mb-0">8 mins ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-img"><img alt="avatar"
+                                               src="https://randomuser.me/api/portraits/men/36.jpg"></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Emma Brown</h5>
+                                           <p class="noti-msg-disc mb-0">Project status updated</p>
+                                           <p class="noti-msg-time mb-0">30 mins ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-text"><span>A</span></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Alex Martin</h5>
+                                           <p class="noti-msg-disc mb-0">Sent you a new file</p>
+                                           <p class="noti-msg-time mb-0">1h ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-img"><img alt="avatar"
+                                               src="https://randomuser.me/api/portraits/men/14.jpg"></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">David Lee</h5>
+                                           <p class="noti-msg-disc mb-0">Team meeting at 3 PM</p>
+                                           <p class="noti-msg-time mb-0">2h ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-img"><img alt="avatar"
+                                               src="https://randomuser.me/api/portraits/women/14.jpg"></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Lily Adams</h5>
+                                           <p class="noti-msg-disc mb-0">Payment received successfully</p>
+                                           <p class="noti-msg-time mb-0">Yesterday</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-text"><span>K</span></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Kevin Harris</h5>
+                                           <p class="noti-msg-disc mb-0">Updated the project timeline</p>
+                                           <p class="noti-msg-time mb-0">2 days ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-text"><span>S</span></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Sophie Evans</h5>
+                                           <p class="noti-msg-disc mb-0">Shared a new document</p>
+                                           <p class="noti-msg-time mb-0">3 days ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                               <a class="dropdown-item" href="javascript:;">
+                                   <div class="d-flex align-items-start gap-3">
+                                       <div class="noti-msg-img"><img alt="avatar"
+                                               src="https://randomuser.me/api/portraits/men/37.jpg"></div>
+                                       <div class="noti-msg-body">
+                                           <h5 class="noti-msg-title mb-0">Michael Clark</h5>
+                                           <p class="noti-msg-disc mb-0">You have a meeting invite</p>
+                                           <p class="noti-msg-time mb-0">5 days ago</p>
+                                       </div>
+                                   </div>
+                               </a>
+                           </div>
+
+                            <div class="dropdown-footer dropdown-item py-3 border-top">
+                                <button class="btn btn-primary w-100 rounded-3">
+                                    View All Notifications
+                                </button>
+                            </div>
+                        </div>
+                    </li>
+
+                    <!-- User Dropdown -->
+                    <li class="dropdown dropdown-user">
+                        <a class="dropdown-toggle dropdown-toggle-nocaret" href="javascript:;" data-bs-toggle="dropdown"
+                            aria-expanded="false">
+                            <div class="user-img">
+                                <img src="assets/images/avatars/01.png" alt="user-avatar">
+                            </div>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li class="dropdown-header dropdown-item">
+                                <a class="d-flex align-items-center gap-3" href="javascript:;">
+                                    <div class="user-img">
+                                        <img src="assets/images/avatars/01.png" alt="user-avatar">
+                                    </div>
+                                    <div class="user-details">
+                                        <h6 class="mb-0 user-name">Alex Martin</h6>
+                                        <p class="mb-0 user-designation">Manager</p>
+                                    </div>
+                                </a>
+                            </li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="javascript:;">
+                                    <p class="mb-0"><i class="bx bx-user fs-4"></i></p>
+                                    <p class="mb-0">Alex Martin</p>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="javascript:;">
+                                    <p class="mb-0"><i class="bx bx-cog fs-4"></i></p>
+                                    <p class="mb-0">Settings</p>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="javascript:;">
+                                    <p class="mb-0"><i class="bx bx-dashboard fs-4"></i></p>
+                                    <p class="mb-0">Dashboard</p>
+                                </a>
+                            </li>
+                            <li>
+                                <hr class="dropdown-divider">
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="javascript:;">
+                                    <p class="mb-0"><i class="bx bx-arrow-down-circle fs-4"></i></p>
+                                    <p class="mb-0">Downloads</p>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item d-flex align-items-center gap-2" href="javascript:;">
+                                    <p class="mb-0"><i class="bx bx-dollar-circle fs-4"></i></p>
+                                    <p class="mb-0">Earning</p>
+                                </a>
+                            </li>
+                            <li class="dropdown-item dropdown-footer py-2 border-top">
+                                <a href="javascript:;" class="btn btn-primary rounded-3 w-100 d-flex align-items-center justify-content-center py-1 gap-2">
+								<i class="bx bx-arrow-out-right-square-half"></i>Logout</a>
+                            </li>
+                        </ul>
+                    </li>
+
+                </ul>
+            </div>
+        </header>
+        <!-- Top Header End-->
+
+        <!-- Sidebar Wrapper -->
+        <aside class="sidebar-wrapper">
+
+            <!-- Sidebar Search -->
+            <div class="sidebar-wrapper-search">
+                <div class="position-relative w-100">
+                    <input type="text" class="form-control" placeholder="Type to search">
+                    <span class="position-absolute top-50 ms-3 translate-middle-y start-0 search-icon pe-none">
+                        <i class="bx bx-search"></i>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 🔹 Sidebar Nav -->
+            <nav class="sidebar-wrapper-nav" data-simplebar>
+                <ul class="nav flex-column sidebar">
+
+                    <!-- Dashboard -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-home parent-icon me-2"></i>Dashboard</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="index.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Analytics</a></li>
+                            <li><a href="dashboard-sales.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Sales</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Ecommerce -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-shopping-bag parent-icon me-2"></i>Ecommerce</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="ecommerce-product-list.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Product List</a></li>
+                            <li><a href="ecommerce-product-grid.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Product Grid</a></li>
+                            <li><a href="ecommerce-add-new-product.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Add Product</a></li>
+                            <li><a href="ecommerce-category-list.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Category List</a></li>
+                            <li><a href="ecommerce-order-list.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Order List</a></li>
+                            <li><a href="ecommerce-order-details.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Order Details</a></li>
+                            <li><a href="ecommerce-customer-list.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Customer List</a></li>
+                            <li><a href="ecommerce-customer-details.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Customer Details</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Apps -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-apps parent-icon me-2"></i>Apps</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="apps-chatbox.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Chatbox</a></li>
+                            <li><a href="apps-invoice.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Invoice</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Widgets -->
+                    <li><a href="widgets.html" class="sidebar-nav-link"><i
+                                class="bx bx-grid-circle-diagonal-left parent-icon me-2"></i>Widgets</a></li>
+                    <!-- Components -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-shapes parent-icon me-2"></i>Components</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li>
+                                <a href="components-alerts.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Alerts
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-accordion.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Accordion
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-notifications.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Notifications
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-badges.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Badges
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-buttons.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Buttons
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-cards.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Cards
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-listgroup.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>List Groups
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-carousels.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Carousels
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-media-object.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Media Object
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-navbars.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Navbars
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-progress.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Progress
+                                </a>
+                            </li>
+                            <li>
+                                <a href="components-spinners.html" class="sidebar-nav-link">
+                                    <i class="bx bx-caret-right me-2"></i>Spinners
+                                </a>
+                            </li>
+                        </ul>
+                    </li>
+
+                    <!-- Icons -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-hot parent-icon me-2"></i>Icons</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="icons-boxicons.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Box Icons</a></li>
+                            <li><a href="icons-bootstrap.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Bootstrap Icons</a></li>
+                            <li><a href="icons-font-awesome.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Font Awesome</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Forms -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-clipboard-minus parent-icon me-2"></i>Forms</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="forms-basic-inputs.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Basic Inputs</a></li>
+                            <li><a href="forms-input-group.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Input Groups</a></li>
+                            <li><a href="forms-checks-radios.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Radio &amp; Checkboxes</a></li>
+                            <li><a href="forms-layouts.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Form Layouts</a></li>
+                            <li><a href="forms-wizard.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Form Wizard</a></li>
+                            <li><a href="forms-editor.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Text Editor</a></li>
+                            <li><a href="forms-file-upload.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>File Upload</a></li>
+                            <li><a href="forms-date-picker.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Date Pickers</a></li>
+                            <li><a href="forms-select2.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Select 2</a></li>
+                            <li><a href="forms-repeater.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Form Repeat</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Tables -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-table-layout parent-icon me-2"></i>Tables</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="tables-basic-tables.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Basic Tables</a></li>
+                            <li><a href="tables-data-table.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Data Tables</a></li>
+                            <li><a href="tables-advance-tables.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Advanced Tables</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Pricing -->
+                    <li><a href="pricing-tables.html" class="sidebar-nav-link"><i
+                                class="bx bx-price-tag parent-icon me-2"></i>Pricing</a></li>
+
+                    <!-- Authentication (Nested Example) -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-lock-keyhole-open parent-icon me-2"></i>Authentication</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li class="has-submenu">
+                                <div class="sidebar-nav-link">
+                                    <span><i class="bx bx-caret-right me-2"></i>Basic</span>
+                                    <i class="bi bi-chevron-right rotate-icon"></i>
+                                </div>
+                                <ul class="submenu list-unstyled ps-4">
+                                    <li><a href="auth-basic-login.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Login</a></li>
+                                    <li><a href="auth-basic-register.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Register</a></li>
+                                    <li><a href="auth-basic-verify-email.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Verify Email</a></li>
+                                    <li><a href="auth-basic-forgot-password.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Forgot Password</a></li>
+                                    <li><a href="auth-basic-new-password.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>New Password</a></li>
+                                    <li><a href="auth-basic-pass-reset-success.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Reset Success</a></li>
+                                </ul>
+                            </li>
+                            <li class="has-submenu">
+                                <div class="sidebar-nav-link">
+                                    <span><i class="bx bx-caret-right me-2"></i>Cover</span>
+                                    <i class="bi bi-chevron-right rotate-icon"></i>
+                                </div>
+                                <ul class="submenu list-unstyled ps-4">
+                                    <li><a href="auth-cover-login.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Login</a></li>
+                                    <li><a href="auth-cover-register.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Register</a></li>
+                                    <li><a href="auth-cover-verify-email.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Verify Email</a></li>
+                                    <li><a href="auth-cover-forgot-password.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Forgot Password</a></li>
+                                    <li><a href="auth-cover-new-password.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Neww Password</a></li>
+                                    <li><a href="auth-cover-pass-reset-success.html" class="sidebar-nav-link"><i
+                                                class="bx bx-caret-right me-2"></i>Reset Success</a></li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </li>
+
+                    <!-- Accounts -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-user-circle parent-icon me-2"></i>Accounts</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="accounts-profile.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Profile</a></li>
+                            <li><a href="accounts-edit-profile.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Edit Profile</a></li>
+                            <li><a href="accounts-password-settings.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Password Settings</a></li>
+                            <li><a href="accounts-notifications.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Notifications</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Charts -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-chart-spline parent-icon me-2"></i>Charts</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="charts-chartjs.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Charts JS</a></li>
+                            <li><a href="charts-apexcharts.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Apex Charts</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Other Pages -->
+                    <li><a href="timeline.html" class="sidebar-nav-link"><i
+                                class="bx bx-cup-hot parent-icon me-2"></i>Timeline</a></li>
+                    <li><a href="faq.html" class="sidebar-nav-link"><i
+                                class="bx bx-help-circle parent-icon me-2"></i>FAQ</a></li>
+
+                    <!-- Errors -->
+                    <li class="has-submenu">
+                        <div class="sidebar-nav-link">
+                            <span><i class="bx bx-bug-alt parent-icon me-2"></i>Errors</span>
+                            <i class="bi bi-chevron-right rotate-icon"></i>
+                        </div>
+                        <ul class="submenu list-unstyled ps-3">
+                            <li><a href="errors-404-error.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>404 Error</a></li>
+                            <li><a href="errors-500-error.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>500 Error</a></li>
+                            <li><a href="errors-coming-soon.html" class="sidebar-nav-link"><i
+                                        class="bx bx-caret-right me-2"></i>Coming Soon</a></li>
+                        </ul>
+                    </li>
+
+                    <!-- Documentation -->
+                    <li>
+                        <a href="https://codervent.com/aeropanel/documentation/index.html"
+                            class="sidebar-nav-link">
+                            <i class="bx bx-folder-code parent-icon me-2"></i>Documentation
+                        </a>
+                    </li>
+
+                    <!-- Support -->
+                    <li><a href="support.html" class="sidebar-nav-link"><i
+                                class="bx bx-headphone-mic parent-icon me-2"></i>Support</a></li>
+
+                </ul>
+            </nav>
+        </aside>
+        <!-- Sidebar Wrapper End-->
+
+        <!-- Main Content Start -->
+        <main class="main-content">
+           <div class="list-group-wrapper">
+            
+              <h5 class="mb-3 fw-bold">Basic List</h5>
+              <div class="row g-4">
+                <div class="col-12 col-lg-4">
+                  <div class="card overflow-hidden">
+                    <div class="card-body p-0">
+                      <ul class="list-group list-group-flush">
+                        <li class="list-group-item rounded-top-4 py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-primary text-white">
+                            <i class="bx bx-file lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Invoicing</div>
+                            <small class="text-muted">Switch to more efficient process with our Invoicing system</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-success text-white">
+                            <i class="bx bx-bookmark-minus-alt lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Supplier 360</div>
+                            <small class="text-muted">Manage all your suppliers in one place with our Supplier 360 app</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-warning text-white">
+                            <i class="bx bx-calculator lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Reconciliation</div>
+                            <small class="text-muted">Save on ITR. Say goodbye to manual calculations and errors.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-danger text-white">
+                            <i class="bx bx-heart lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">My GST Health</div>
+                            <small class="text-muted">Keep a track of your GST filings and stay above the game</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 rounded-bottom-4 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-info text-white">
+                            <i class="bx bx-search-alt lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">GST Look Up</div>
+                            <small class="text-muted">Look for suppliers compliance & simplify your decision process</small>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                  <div class="card overflow-hidden">
+                    <div class="card-body p-0">
+                      <ul class="list-group list-group-flush">
+                        <li class="list-group-item rounded-top-4 py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-primary-subtle text-primary">
+                            <i class="bx bx-checks lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Task Tracker</div>
+                            <small class="text-muted">Keep track of all your tasks and stay on top of deadlines.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-success-subtle text-success">
+                            <i class="bx bx-wine-alt lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Team Chat</div>
+                            <small class="text-muted">Communicate instantly with your team and share updates.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-warning-subtle text-warning">
+                            <i class="bx bx-pie-chart-alt-2 lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Analytics Hub</div>
+                            <small class="text-muted">Visualize your performance and analyze key metrics.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-danger-subtle text-danger">
+                            <i class="bx bx-lock lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Secure Vault</div>
+                            <small class="text-muted">Protect your documents with enterprise-level encryption.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 rounded-bottom-4 d-flex align-items-start gap-3">
+                          <div class="d-flex justify-content-center align-items-center flex-shrink-0 rounded-3 wh-40 bg-info-subtle text-info">
+                            <i class="bx bx-cog lh-0 fs-4"></i>
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Settings</div>
+                            <small class="text-muted">Customize your workspace preferences and tools your workspace.</small>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                  <div class="card">
+                    <div class="card-body p-0">
+                      <ul class="list-group list-group-flush">
+                        <li class="list-group-item rounded-top-4 py-3 d-flex align-items-start gap-3">
+                          <div class="flex-shrink-0">
+                            <img src="assets/images/cards/eComm/01.png" alt="Headphones" class="rounded" style="width:80px;">
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Wireless Headphones</div>
+                            <small class="text-muted">Over-ear, noise-cancelling, Bluetooth 5.0.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="flex-shrink-0">
+                            <img src="assets/images/cards/eComm/02.png" alt="Smartwatch" class="rounded" style="width:80px;">
+                          </div>
+                          <div>
+                            <div class="fw-semibold">Smartwatch Pro</div>
+                            <small class="text-muted">Track your fitness and receive notifications.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="flex-shrink-0">
+                            <img src="assets/images/cards/eComm/03.png" alt="Gaming Mouse" class="rounded" style="width:80px;">
+                          </div>
+                          <div>
+                            <div class="fw-semibold">RGB Gaming Mouse</div>
+                            <small class="text-muted">Ergonomic design with customizable lighting.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-start gap-3">
+                          <div class="flex-shrink-0">
+                            <img src="assets/images/cards/eComm/05.png" alt="iPhone 16" class="rounded" style="width:80px;">
+                          </div>
+                          <div>
+                            <div class="fw-semibold">iPhone 16</div>
+                            <small class="text-muted">Latest Apple device with A18 chip and Dynamic Island.</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item rounded-bottom-4 py-3 d-flex align-items-start gap-3">
+                          <div class="flex-shrink-0">
+                            <img src="assets/images/cards/eComm/04.png" alt="DSLR Camera" class="rounded" style="width:80px;">
+                          </div>
+                          <div>
+                            <div class="fw-semibold">DSLR Camera</div>
+                            <small class="text-muted">20MP lens, 4K video, great for beginners.</small>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div> <!-- end row -->
+            
+              <h5 class="mb-3 fw-bold mt-5">User List</h5>
+              <div class="row">
+                <div class="col-12 col-lg-3">
+                  <div class="card overflow-hidden">
+                    <div class="card-body p-0">
+                      <ul class="list-group list-group-flush">
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/men/32.jpg" class="rounded-circle wh-40" alt="John Doe">
+                          <div>
+                            <div class="fw-semibold">John Doe</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>New York, USA</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/women/45.jpg" class="rounded-circle wh-40" alt="Emma Johnson">
+                          <div>
+                            <div class="fw-semibold">Emma Johnson</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>London, UK</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/men/55.jpg" class="rounded-circle wh-40" alt="David Smith">
+                          <div>
+                            <div class="fw-semibold">David Smith</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Toronto, Canada</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/women/66.jpg" class="rounded-circle wh-40" alt="Sophia Brown">
+                          <div>
+                            <div class="fw-semibold">Sophia Brown</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Sydney, Australia</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/men/12.jpg" class="rounded-circle wh-40" alt="Michael Lee">
+                          <div>
+                            <div class="fw-semibold">Michael Lee</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>San Francisco, USA</small>
+                          </div>
+                        </li>
+            
+                        <li class="list-group-item py-3 d-flex align-items-center gap-3">
+                          <img src="https://randomuser.me/api/portraits/women/25.jpg" class="rounded-circle wh-40" alt="Lily Chen">
+                          <div>
+                            <div class="fw-semibold">Lily Chen</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Singapore</small>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <!-- Search -->
+                            <input id="userListSearch" type="text" class="form-control mb-3" placeholder="Search users..." />
+                
+                            <ul id="userList" class="list-group mb-0">
+                                <li class="list-group-item py-3 d-flex align-items-center justify-content-between" data-name="John Doe"
+                                    data-location="New York, USA">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="position-relative">
+                                            <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="John Doe"
+                                                class="rounded-circle wh-40" />
+                                            <span
+                                                class="position-absolute bottom-0 end-0 p-1 border border-white rounded-circle bg-success"
+                                                style="width:10px;height:10px;"></span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">John Doe</div>
+                                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>New York, USA</small>
+                                        </div>
+                                    </div>
+                
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light border-0 p-0 dropdown-toggle-nocaret link-drpdown"
+                                            data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots-vertical lh-0"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-dots me-2"></i>Message</a></li>
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-lines-fill me-2"></i>View
+                                                    Profile</a></li>
+                                        </ul>
+                                    </div>
+                                </li>
+                
+                                <li class="list-group-item py-3 d-flex align-items-center justify-content-between"
+                                    data-name="Emma Johnson" data-location="London, UK">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="position-relative">
+                                            <img src="https://randomuser.me/api/portraits/women/45.jpg" alt="Emma Johnson"
+                                                class="rounded-circle wh-40" />
+                                            <span
+                                                class="position-absolute bottom-0 end-0 p-1 border border-white rounded-circle bg-secondary"
+                                                style="width:10px;height:10px;"></span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">Emma Johnson</div>
+                                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>London, UK</small>
+                                        </div>
+                                    </div>
+                
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light border-0 p-0 dropdown-toggle-nocaret link-drpdown"
+                                            data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots-vertical lh-0"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-dots me-2"></i>Message</a></li>
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-lines-fill me-2"></i>View
+                                                    Profile</a></li>
+                                        </ul>
+                                    </div>
+                                </li>
+                
+                                <li class="list-group-item py-3 d-flex align-items-center justify-content-between"
+                                    data-name="David Smith" data-location="Toronto, Canada">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="position-relative">
+                                            <img src="https://randomuser.me/api/portraits/men/55.jpg" alt="David Smith"
+                                                class="rounded-circle wh-40" />
+                                            <span
+                                                class="position-absolute bottom-0 end-0 p-1 border border-white rounded-circle bg-success"
+                                                style="width:10px;height:10px;"></span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">David Smith</div>
+                                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Toronto, Canada</small>
+                                        </div>
+                                    </div>
+                
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light border-0 p-0 dropdown-toggle-nocaret link-drpdown"
+                                            data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots-vertical lh-0"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-dots me-2"></i>Message</a></li>
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-lines-fill me-2"></i>View
+                                                    Profile</a></li>
+                                        </ul>
+                                    </div>
+                                </li>
+                
+                                <li class="list-group-item py-3 d-flex align-items-center justify-content-between"
+                                    data-name="Sophia Brown" data-location="Sydney, Australia">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="position-relative">
+                                            <img src="https://randomuser.me/api/portraits/women/66.jpg" alt="Sophia Brown"
+                                                class="rounded-circle wh-40" />
+                                            <span
+                                                class="position-absolute bottom-0 end-0 p-1 border border-white rounded-circle bg-success"
+                                                style="width:10px;height:10px;"></span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">Sophia Brown</div>
+                                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>Sydney, Australia</small>
+                                        </div>
+                                    </div>
+                
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light border-0 p-0 dropdown-toggle-nocaret link-drpdown"
+                                            data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots-vertical lh-0"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-dots me-2"></i>Message</a></li>
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-lines-fill me-2"></i>View
+                                                    Profile</a></li>
+                                        </ul>
+                                    </div>
+                                </li>
+                
+                                <li class="list-group-item py-3 d-flex align-items-center justify-content-between"
+                                    data-name="Michael Lee" data-location="San Francisco, USA">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div class="position-relative">
+                                            <img src="https://randomuser.me/api/portraits/men/12.jpg" alt="Michael Lee"
+                                                class="rounded-circle wh-40" />
+                                            <span
+                                                class="position-absolute bottom-0 end-0 p-1 border border-white rounded-circle bg-secondary"
+                                                style="width:10px;height:10px;"></span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-semibold">Michael Lee</div>
+                                            <small class="text-muted"><i class="bi bi-geo-alt-fill me-1"></i>San Francisco, USA</small>
+                                        </div>
+                                    </div>
+                
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light border-0 p-0 dropdown-toggle-nocaret link-drpdown"
+                                            data-bs-toggle="dropdown" aria-expanded="false">
+                                            <i class="bi bi-three-dots-vertical lh-0"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-chat-dots me-2"></i>Message</a></li>
+                                            <li><a class="dropdown-item" href="#"><i class="bi bi-person-lines-fill me-2"></i>View
+                                                    Profile</a></li>
+                                        </ul>
+                                    </div>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            
+                <div class="col-12 col-lg-5">
+                    <div class="card">
+                      <div class="card-body">
+                        <h4 class="mb-3">Your To Do List</h4>
+                    
+                        <div class="input-group mb-3">
+                          <input id="todoInput" type="text" class="form-control" placeholder="Add new task" />
+                          <button id="todoAddBtn" class="btn btn-primary" type="button">
+                            <i class="bx bx-plus"></i>
+                          </button>
+                        </div>
+                    
+                        <ul id="todoItems" class="list-group"></ul>
+                      </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-8">
+                  <h5 class="mb-3 fw-bold">Cart List</h5>
+                
+                  <!-- CartList (replaces previous placeholder) -->
+                  <div class="card" id="cartList">
+                    <div class="card-body p-3">
+                      <ul id="cartItemsList" class="list-group list-group-flush"></ul>
+                
+                      <div class="pt-3 d-flex justify-content-between align-items-center">
+                        <div id="cartSummary" class="fw-semibold"></div>
+                        <div>
+                          <button id="cartClearBtn" class="btn btn-link p-0 text-decoration-none me-3">Remove all from cart</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                  <h5 class="mb-3 fw-bold">Payment List</h5>
+                <div class="card overflow-hidden">
+                    <div class="card-body p-0">
+                        <div class="mx-auto">
+                            <div class="list-group-flush list-group">
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="John Doe" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/32.jpg">
+                                        <div>
+                                            <div class="fw-semibold">John Doe</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-08-01</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$250.00</div><span class="badge bg-success">Completed</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Jane Smith" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/33.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Jane Smith</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-28</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$120.50</div><span class="badge bg-warning">Pending</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Robert Wilson" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/3.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Robert Wilson</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-20</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$89.99</div><span class="badge bg-danger">Failed</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Emily Johnson" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/4.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Emily Johnson</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-18</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$560.00</div><span class="badge bg-success">Completed</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Michael Brown" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/5.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Michael Brown</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-12</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$45.75</div><span class="badge bg-warning">Pending</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Sarah Lee" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/6.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Sarah Lee</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-10</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$300.00</div><span class="badge bg-success">Completed</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="David Kim" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/7.jpg">
+                                        <div>
+                                            <div class="fw-semibold">David Kim</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-05</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$150.99</div><span class="badge bg-danger">Failed</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between py-3 list-group-item">
+                                    <div class="d-flex align-items-center gap-3"><img alt="Michle Jhon" width="45" height="45"
+                                            class="rounded-circle" src="https://randomuser.me/api/portraits/men/17.jpg">
+                                        <div>
+                                            <div class="fw-semibold">Michle Jhon</div><small class="text-muted"><i
+                                                    class="bx bx-calendar me-1"></i>2025-07-06</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-semibold">$190.20</div><span class="badge bg-secondary">Dispatched</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                  <div class="card">
+                    <div class="card-body">
+                      <div class="card border shadow-none mb-4 rounded-4">
+                        <div class="card-body d-flex align-items-center gap-3">
+                          <div class="bg-primary flex-shrink-0 text-white rounded-circle d-flex align-items-center justify-content-center" style="width:50px; height:50px;">
+                            <i class="bi bi-bar-chart fs-4"></i>
+                          </div>
+                          <div>
+                            <h6 class="mb-1 fw-bold">Sales Report</h6>
+                            <small class="text-muted">Monthly performance summary</small>
+                          </div>
+                        </div>
+                      </div>
+            
+                      <div class="card border shadow-none mb-4 rounded-4">
+                        <div class="card-body d-flex align-items-center gap-3">
+                          <div class="bg-success flex-shrink-0 text-white rounded-3 d-flex align-items-center justify-content-center" style="width:50px; height:50px;">
+                            <i class="bi bi-people fs-4"></i>
+                          </div>
+                          <div>
+                            <h6 class="mb-1 fw-bold">New Users</h6>
+                            <small class="text-muted">Last 24 hours</small>
+                          </div>
+                        </div>
+                      </div>
+            
+                      <div class="card border shadow-none rounded-4 mb-0">
+                        <div class="card-body d-flex align-items-center gap-3">
+                          <div class="bg-warning flex-shrink-0 text-dark rounded-circle d-flex align-items-center justify-content-center" style="width:50px; height:50px;">
+                            <i class="bi bi-bell fs-4"></i>
+                          </div>
+                          <div>
+                            <h6 class="mb-1 fw-bold">Notifications</h6>
+                            <small class="text-muted">5 unread messages</small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            
+                <div class="col-12 col-lg-4">
+                  <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                      <h5 class="mb-0 fw-bold">Best Actors</h5>
+                      <a href="#" class="text-decoration-none fw-semibold text-primary">See all</a>
+                    </div>
+            
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="fw-semibold">1.</span>
+                        <img src="https://randomuser.me/api/portraits/men/40.jpg" alt="Denzel Washington" class="actor-img wh-45 rounded-circle">
+                        <div>
+                          <h6 class="actor-name mb-0 fw-semibold">Denzel Washington</h6>
+                          <div class="actor-handle">@denzelwashington</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-outline-primary follow-btn rounded-pill">Follow</button>
+                    </div>
+            
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="fw-semibold">2.</span>
+                        <img src="https://randomuser.me/api/portraits/men/42.jpg" alt="Meryl Streep" class="actor-img wh-45 rounded-circle">
+                        <div>
+                          <h6 class="actor-name mb-0 fw-semibold">Meryl Streep</h6>
+                          <div class="actor-handle">@meryl</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-primary rounded-pill bg-primary border-opacity-25 border-primary bg-opacity-10 text-primary">Following</button>
+                    </div>
+            
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="fw-semibold">3.</span>
+                        <img src="https://randomuser.me/api/portraits/men/45.jpg" alt="Tom Hanks" class="actor-img wh-45 rounded-circle">
+                        <div>
+                          <h6 class="actor-name mb-0 fw-semibold">Tom Hanks</h6>
+                          <div class="actor-handle">@tomhanks</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-outline-primary follow-btn rounded-pill">Follow</button>
+                    </div>
+            
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="fw-semibold">4.</span>
+                        <img src="https://randomuser.me/api/portraits/men/24.jpg" alt="Actor 4" class="actor-img wh-45 rounded-circle">
+                        <div>
+                          <h6 class="actor-name mb-0 fw-semibold">Actor Four</h6>
+                          <div class="actor-handle">@actor4</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-outline-primary follow-btn rounded-pill">Follow</button>
+                    </div>
+            
+                    <div class="d-flex align-items-center justify-content-between">
+                      <div class="d-flex align-items-center gap-3">
+                        <span class="fw-semibold">5.</span>
+                        <img src="https://randomuser.me/api/portraits/men/42.jpg" alt="Actor 5" class="actor-img wh-45 rounded-circle">
+                        <div>
+                          <h6 class="actor-name mb-0 fw-semibold">Meryl Streep</h6>
+                          <div class="actor-handle">@meryl</div>
+                        </div>
+                      </div>
+                      <button class="btn btn-primary rounded-pill bg-primary border-opacity-25 border-primary bg-opacity-10 text-primary">Following</button>
+                    </div>
+                  </div>
+                </div>
+              </div> <!-- end row -->
+            
+            </div>
+        </main>
+        <!-- Main Content End -->
+
+    </div>
+    <!--layout wrapper end-->
+
+    <!-- 🔎 Search Offcanvas -->
+		<div class="offcanvas offcanvas-top h-100 searchbar" tabindex="-1" id="offcanvasSearch">
+			<div class="offcanvas-header container px-5">
+				<h5 class="offcanvas-title h5">Type to search anything</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+			</div>
+		
+			<div class="offcanvas-body container px-5">
+				<!-- Search Input -->
+				<div class="position-relative mb-4">
+					<input type="text" id="searchInput" class="form-control form-control-lg ps-5 search-control"
+						placeholder="Search...">
+					<span class="position-absolute top-50 ms-3 translate-middle-y start-0 fs-4 text-muted">
+						<i class="bx bx-search"></i>
+					</span>
+				</div>
+		
+				<!-- Trending Keywords -->
+				<div class="trending-search mt-5">
+					<h5 class="mb-3 fw-bold">Trending Now</h5>
+					<div class="d-flex align-items-center flex-wrap gap-3" id="trendingKeywords"></div>
+				</div>
+		
+				<!-- Results -->
+				<div class="list-search mt-4">
+					<h5 class="mb-3 fw-bold" id="resultsTitle">Most Popular</h5>
+					<div class="row row-cols-1 row-cols-lg-3 g-4" id="searchResults"></div>
+				</div>
+			</div>
+		</div>
+
+    <!-- Sidebar Overlay (for mobile) -->
+      <div class="sidebar-overlay"></div>
+
+
+
+
+    <!-- JQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <!-- SimpleBar JS -->
+    <script src="https://unpkg.com/simplebar@latest/dist/simplebar.min.js"></script>
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="assets/js/todo-list.js"></script>
+    <script src="assets/js/cart-list.js"></script>
+    <!-- Main JS -->
+    <script src="assets/js/main.js"></script>
+    <script src="assets/js/header-search.js"></script>
+
+</body>
+
+</html>

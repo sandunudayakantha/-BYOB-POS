@@ -8,8 +8,8 @@ import { useDeleteRestaurantUseCase } from '@/app/domain/restaurants/use-delete-
 import { buildRestaurantColumns } from '@/app/components/restaurants/restaurant-table-columns';
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
-import Modal from '@/components/Modal';
-import { FormInput } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
 import type { RestaurantModel } from '@/app/models/restaurant.model';
 import { PlusIcon } from '@heroicons/react/24/outline';
@@ -110,16 +110,17 @@ export const AdminRestaurantsPage: React.FC = () => {
       onToggleStatus: handleToggleStatus,
       onDelete: handleDelete,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurants]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold text-ink tracking-tight">
             Tenants & Restaurants Management
-          </h2>
-          <p className="text-sm text-slate-500">
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
             Provision restaurant organizations, assign owner credentials, and manage branch limits.
           </p>
         </div>
@@ -127,10 +128,9 @@ export const AdminRestaurantsPage: React.FC = () => {
           type="button"
           variant="primary"
           onClick={() => setCreateModalOpen(true)}
-          icon={PlusIcon}
-          className="py-2.5 px-4 text-sm"
         >
-          Onboard Restaurant
+          <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+          <span>Onboard Restaurant</span>
         </Button>
       </div>
 
@@ -145,7 +145,7 @@ export const AdminRestaurantsPage: React.FC = () => {
       {/* Modal: Onboard Restaurant */}
       <Modal isOpen={createModalOpen} onClose={() => setCreateModalOpen(false)} title="Onboard New Restaurant Tenant">
         <form onSubmit={handleCreateSubmit} className="space-y-4">
-          <FormInput
+          <Input
             label="Restaurant Brand Name"
             placeholder="e.g. Bella Italia Bistro"
             value={formData.name}
@@ -153,14 +153,14 @@ export const AdminRestaurantsPage: React.FC = () => {
             required
           />
           <div className="grid grid-cols-2 gap-4">
-            <FormInput
+            <Input
               label="Owner Full Name"
               placeholder="e.g. Mario Rossi"
               value={formData.ownerName}
               onChange={(e: any) => setFormData({ ...formData, ownerName: e.target.value })}
               required
             />
-            <FormInput
+            <Input
               label="Owner Email Address"
               type="email"
               placeholder="e.g. mario@bistro.com"
@@ -170,7 +170,7 @@ export const AdminRestaurantsPage: React.FC = () => {
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <FormInput
+            <Input
               label="Initial Password"
               type="password"
               placeholder="Min 6 characters"
@@ -178,7 +178,7 @@ export const AdminRestaurantsPage: React.FC = () => {
               onChange={(e: any) => setFormData({ ...formData, ownerPassword: e.target.value })}
               required
             />
-            <FormInput
+            <Input
               label="Max Allowed Branches"
               type="number"
               value={formData.maxBranches}
@@ -200,7 +200,7 @@ export const AdminRestaurantsPage: React.FC = () => {
       {/* Modal: Adjust Quota */}
       <Modal isOpen={limitModalOpen} onClose={() => setLimitModalOpen(false)} title={`Set Max Branches: ${selectedRest?.name || ''}`}>
         <form onSubmit={handleLimitSubmit} className="space-y-4">
-          <FormInput
+          <Input
             label="Branch Creation Quota"
             type="number"
             value={newMaxBranches}
@@ -221,7 +221,7 @@ export const AdminRestaurantsPage: React.FC = () => {
       {/* Modal: Reset Password */}
       <Modal isOpen={resetModalOpen} onClose={() => setResetModalOpen(false)} title={`Reset Password: ${selectedRest?.name || ''}`}>
         <form onSubmit={handleResetSubmit} className="space-y-4">
-          <FormInput
+          <Input
             label="New Temporary Password"
             type="password"
             placeholder="Min 6 characters"

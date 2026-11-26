@@ -7,7 +7,7 @@ import { useDeleteQRCodeUseCase } from '@/app/domain/qrcodes/use-delete-qrcode.u
 import { useMenusUseCase } from '@/app/domain/menus/use-menus.use-case';
 import { buildQRColumns } from '@/app/components/qrcodes/qr-table-columns';
 import { QRFormModal } from '@/app/components/qrcodes/qr-form-modal.component';
-import QRModal from '@/components/QRModal';
+import QRModal from '@/app/components/qrcodes/qr-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
 import toast from 'react-hot-toast';
@@ -102,26 +102,25 @@ export const QRCodesPage: React.FC = () => {
       onToggleStatus: handleToggleStatus,
       onDelete: handleDelete,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrCodes, menus]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold text-ink tracking-tight">
             Table & Standing QR Codes
-          </h2>
-          <p className="text-sm text-slate-500">
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
             Generate permanent QR codes mapping directly to your digital restaurant live menu.
           </p>
         </div>
         <Button
           type="button"
           variant="primary"
-          rounded="full"
-          size="sm"
+          size="md"
           onClick={handleOpenCreate}
-          className="font-extrabold text-xs shadow-none"
         >
           <PlusIcon className="w-4 h-4 stroke-[2.5]" />
           <span>New QR Code</span>

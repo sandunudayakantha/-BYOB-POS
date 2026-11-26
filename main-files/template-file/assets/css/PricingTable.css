@@ -1,0 +1,30 @@
+.pricing-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  border-radius: 1rem;
+}
+
+.pricing-card:hover {
+  transform: scale(1.05);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15) !important;
+}
+
+.popular-card {
+  border: 2px solid #9b59b6;
+  position: relative;
+}
+
+.popular-badge {
+  position: absolute;
+  top: -12px;
+  right: 15px;
+  background: #f1c40f;
+  color: #000;
+  font-weight: 600;
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  border-radius: 50px;
+}
+
+.text-purple {
+  color: #9b59b6 !important;
+}

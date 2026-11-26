@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useBranch } from '@/contexts/BranchContext';
 import { useMenusUseCase } from '@/app/domain/menus/use-menus.use-case';
@@ -12,7 +12,7 @@ import { buildMenuColumns } from '@/app/components/menus/menu-table-columns';
 import { MenuFormModal } from '@/app/components/menus/menu-form-modal.component';
 import { PriceAdjustModal } from '@/app/components/price-matrix/price-adjust-modal.component';
 import { PriceFillModal } from '@/app/components/price-matrix/price-fill-modal.component';
-import PriceMatrixView from '@/components/PriceMatrixView';
+import PriceMatrixView from '@/app/components/price-matrix/price-matrix-view.component';
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
 import toast from 'react-hot-toast';
@@ -30,7 +30,7 @@ export const MenusPage: React.FC = () => {
 
   const [adjustModalMenu, setAdjustModalMenu] = useState<MenuModel | null>(null);
   const [adjustPercentage, setAdjustPercentage] = useState('15');
-  const [adjustSourceMode, setAdjustSourceMode] = useState('BASE_MENU');
+  const [adjustSourceMode, setAdjustSourceMode] = useState<'BASE_MENU' | 'CURRENT_MENU'>('BASE_MENU');
 
   const [fillModalMenu, setFillModalMenu] = useState<MenuModel | null>(null);
   const [fillPercentage, setFillPercentage] = useState('15');
@@ -79,6 +79,7 @@ export const MenusPage: React.FC = () => {
       newParams.delete('create');
       setSearchParams(newParams, { replace: true });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const handleClose = () => {
@@ -165,78 +166,78 @@ export const MenusPage: React.FC = () => {
     }
   };
 
-  const columns = useMemo(() => {
-    return buildMenuColumns({
-      onToggleBase: handleToggleBase,
-      onOpenFill: (m) => {
-        setFillModalMenu(m);
-        setFillPercentage('15');
-        setFillOverwrite(false);
-      },
-      onOpenAdjust: (m) => {
-        setAdjustModalMenu(m);
-        setAdjustPercentage('15');
-        setAdjustSourceMode('BASE_MENU');
-      },
-      onEdit: handleOpen,
-      onDelete: handleDelete,
-      isSettingBase,
-    });
-  }, [menus, isSettingBase]);
+  const columns = buildMenuColumns({
+    onToggleBase: handleToggleBase,
+    onOpenFill: (m) => {
+      setFillModalMenu(m);
+      setFillPercentage('15');
+      setFillOverwrite(false);
+    },
+    onOpenAdjust: (m) => {
+      setAdjustModalMenu(m);
+      setAdjustPercentage('15');
+      setAdjustSourceMode('BASE_MENU');
+    },
+    onEdit: handleOpen,
+    onDelete: handleDelete,
+    isSettingBase,
+  });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+          <h1 className="text-2xl font-extrabold text-ink flex flex-wrap items-center gap-2.5 tracking-tight">
             <span>Branch Menus & Price Matrix</span>
             {activeBranch?.name && (
-              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary-border">
                 {activeBranch.name}
               </span>
             )}
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
             Compare prices across channels, adjust percentage markups, and configure catalog items.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <div className="flex p-1 bg-slate-100 rounded-2xl border border-slate-200 shadow-sm">
-            <button
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+          <div className="inline-flex p-1 bg-surface-subtle/70 rounded-xl border border-theme gap-1">
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setActiveTab('MATRIX')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ${
                 activeTab === 'MATRIX'
-                  ? 'bg-white text-emerald-700 shadow-sm border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface text-primary shadow-card border border-theme/80'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <TableCellsIcon className="w-4 h-4" />
               <span>Price Matrix</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setActiveTab('LIST')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ${
                 activeTab === 'LIST'
-                  ? 'bg-white text-emerald-700 shadow-sm border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-surface text-primary shadow-card border border-theme/80'
+                  : 'text-ink-muted hover:text-ink'
               }`}
             >
               <QueueListIcon className="w-4 h-4" />
               <span>Menu List</span>
-            </button>
+            </Button>
           </div>
 
           <Button
             type="button"
             variant="primary"
-            rounded="full"
             onClick={() => handleOpen()}
-            className="flex items-center justify-center gap-2 py-2.5 px-5 font-bold text-sm shadow-sm transition active:scale-95"
           >
-            <PlusIcon className="w-5 h-5 stroke-[2.5]" />
+            <PlusIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Create Menu</span>
           </Button>
         </div>

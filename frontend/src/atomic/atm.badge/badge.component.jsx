@@ -9,28 +9,33 @@ export const Badge = ({
   className = '',
   ...props
 }) => {
-  const baseStyles = 'inline-flex items-center font-semibold rounded-full tracking-wide';
+  const baseStyles = 'inline-flex items-center font-semibold rounded-full tracking-wide border';
 
   const variants = {
-    default: 'bg-slate-100 text-slate-700 border border-slate-200',
-    primary: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-    active: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-    success: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-    emerald: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
-    warning: 'bg-amber-50 text-amber-700 border border-amber-200',
-    danger: 'bg-rose-50 text-rose-700 border border-rose-200',
-    info: 'bg-sky-50 text-sky-700 border border-sky-200',
+    default: 'bg-surface-subtle text-ink-secondary border-theme',
+    secondary: 'bg-surface-subtle text-ink-secondary border-theme',
+    inactive: 'bg-surface-subtle text-ink-muted border-theme',
+    primary: 'bg-primary-light text-primary border-primary-border',
+    active: 'bg-success-bg/70 text-success-text border-success-border',
+    success: 'bg-success-bg/70 text-success-text border-success-border',
+    emerald: 'bg-success-bg/70 text-success-text border-success-border',
+    warning: 'bg-warning-bg/80 text-warning-text border-warning-border',
+    danger: 'bg-danger-bg/80 text-danger-text border-danger-border',
+    suspended: 'bg-danger-bg/80 text-danger-text border-danger-border',
+    info: 'bg-info-bg/80 text-info-text border-info-border',
   };
 
   const sizes = {
-    sm: 'text-[10px] px-2 py-0.5',
-    md: 'text-xs px-2.5 py-1',
-    lg: 'text-sm px-3 py-1.5',
+    sm: 'text-[11px] px-2 py-0.5',
+    md: 'text-xs px-2.5 py-0.5',
+    lg: 'text-sm px-3 py-1',
   };
+
+  const key = typeof variant === 'string' ? variant.toLowerCase() : 'default';
 
   return (
     <span
-      className={twMerge(clsx(baseStyles, variants[variant] || variants.default, sizes[size], className))}
+      className={twMerge(clsx(baseStyles, variants[key] || variants.default, sizes[size], className))}
       {...props}
     >
       {children}

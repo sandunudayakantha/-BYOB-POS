@@ -13,6 +13,7 @@ import { EditMenuItemModal } from '@/app/components/menus/edit-menu-item-modal.c
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import type { MenuItemModel } from '@/app/models/menu.model';
 import { Button } from '@/atomic/atm.button';
+import toast from 'react-hot-toast';
 import {
   ArrowLeftIcon,
   PlusIcon,
@@ -129,13 +130,15 @@ export const MenuBuilderPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-4">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => navigate('/menus')}
             className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100"
           >
             <ArrowLeftIcon className="w-5 h-5 text-slate-600" />
-          </button>
+          </Button>
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900">
               Menu Builder: {menu?.name || 'Loading...'}
@@ -180,25 +183,25 @@ export const MenuBuilderPage: React.FC = () => {
                       <div
                         ref={dragProvided.innerRef}
                         {...dragProvided.draggableProps}
-                        className={`p-4 bg-white rounded-xl border ${
+                        className={`p-4 bg-surface rounded-xl border ${
                           snapshot.isDragging
-                            ? 'border-emerald-500 shadow-2xl bg-emerald-500/10'
-                            : 'border-slate-200 shadow-sm'
+                            ? 'border-primary shadow-modal bg-primary-subtle'
+                            : 'border-theme shadow-card'
                         } flex items-center justify-between gap-4 transition`}
                       >
                         <div className="flex items-center gap-4">
                           <div
                             {...dragProvided.dragHandleProps}
-                            className="cursor-grab active:cursor-grabbing p-2 text-slate-400 hover:text-slate-600"
+                            className="cursor-grab active:cursor-grabbing p-2 text-ink-muted hover:text-ink"
                             title="Drag to reorder"
                           >
                             <Bars3Icon className="w-5 h-5" />
                           </div>
                           <div>
-                            <h4 className="font-bold text-slate-900 text-base">
+                            <h4 className="font-bold text-ink text-base">
                               {item.productName || 'Product Item'}
                             </h4>
-                            <div className="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+                            <div className="flex items-center gap-3 text-xs text-ink-muted mt-0.5">
                               <span>Category: {item.categoryName || 'General'}</span>
                             </div>
                           </div>
@@ -206,29 +209,34 @@ export const MenuBuilderPage: React.FC = () => {
 
                         <div className="flex items-center gap-6">
                           <div className="text-right">
-                            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
+                            <span className="text-xs font-semibold text-ink-muted uppercase tracking-wider block">
                               Menu Price
                             </span>
-                            <span className="text-lg font-extrabold text-emerald-700">
+                            <span className="text-lg font-extrabold text-primary">
                               LKR {Number(item.price).toFixed(2)}
                             </span>
                           </div>
 
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
+                            rounded="full"
                             onClick={() => handleToggleAvailability(item)}
-                            className={`px-3 py-1.5 rounded-full text-xs font-bold transition flex items-center gap-1.5 ${
+                            className={`px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 ${
                               item.isAvailable
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                : 'bg-rose-50 text-rose-600 border border-rose-200'
+                                ? 'bg-success-bg/70 text-success-text border border-success-border'
+                                : 'bg-danger-bg/70 text-danger-text border border-danger-border'
                             }`}
                           >
                             {item.isAvailable ? <CheckIcon className="w-3.5 h-3.5" /> : <XMarkIcon className="w-3.5 h-3.5" />}
                             <span>{item.isAvailable ? 'Available' : 'Hidden'}</span>
-                          </button>
+                          </Button>
 
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => {
                               setEditItem(item);
                               setEditPrice(String(item.price));
@@ -236,15 +244,17 @@ export const MenuBuilderPage: React.FC = () => {
                             className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
                           >
                             <PencilIcon className="w-4 h-4" />
-                          </button>
+                          </Button>
 
-                          <button
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleRemove(item)}
                             className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
                           >
                             <TrashIcon className="w-4 h-4" />
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}

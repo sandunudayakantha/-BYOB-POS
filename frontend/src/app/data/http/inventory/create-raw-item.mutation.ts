@@ -18,6 +18,7 @@ export interface CreateRawItemMutationInput {
   reorderThreshold: number;
   unitCost: number;
   isActive: boolean;
+  canMakePreps?: boolean;
   packSize?: number;
   dispenseUomId?: number;
   linkedProductId?: number;

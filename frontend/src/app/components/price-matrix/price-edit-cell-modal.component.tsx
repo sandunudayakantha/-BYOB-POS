@@ -1,5 +1,6 @@
 import React from 'react';
-import { Modal } from '@/components/Modal';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 
@@ -42,7 +43,7 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
             </p>
             {basePriceForCell !== undefined && baseMenu?._id !== editingCell.menuId && (
               <p className="text-slate-500">
-                Base Menu Reference Price: <strong className="text-emerald-700">LKR {Number(basePriceForCell).toFixed(2)}</strong>
+                Base Menu Reference Price: <strong className="text-primary">LKR {Number(basePriceForCell).toFixed(2)}</strong>
               </p>
             )}
           </div>
@@ -51,7 +52,7 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Menu Item Price (LKR)
             </label>
-            <input
+            <Input
               type="number"
               step="0.01"
               min="0"
@@ -59,7 +60,7 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
               placeholder="e.g. 1250.00"
               value={editPriceInput}
               onChange={(e) => setEditPriceInput(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-base focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none"
+              className="font-bold text-base"
             />
           </div>
 
@@ -75,14 +76,15 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
             </Button>
 
             {editingCell.menuItemId && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => onRemoveItem(editingCell.menuItemId)}
                 disabled={isRemoving}
-                className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs transition"
+                className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
               >
                 Remove
-              </button>
+              </Button>
             )}
           </div>
         </form>

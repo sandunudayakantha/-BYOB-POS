@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AeroPanel – Bootstrap 5 Admin Dashboard Template</title>
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: "Inter", sans-serif;
+      background-color: #f9fafb;
+      scroll-behavior: smooth;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 260px;
+      height: 100vh;
+      background: #fff;
+      border-right: 1px solid #dee2e6;
+      overflow-y: auto;
+      padding: 1.5rem 1rem;
+    }
+
+    .sidebar .nav-link {
+      color: #333;
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+      transition: all 0.2s ease;
+    }
+
+    .sidebar .nav-link:hover {
+      color: #0d6efd;
+    }
+
+    .sidebar .nav-link.active {
+      color: #0d6efd;
+      font-weight: 600;
+    }
+
+    .content {
+      margin-left: 270px;
+      padding: 2rem;
+    }
+
+    pre {
+      background: #f1f3f5;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    code {
+      color: #d63384;
+    }
+
+    footer {
+      margin-top: 4rem;
+      padding-top: 1rem;
+      border-top: 1px solid #dee2e6;
+    }
+
+    .navbar-brand {
+      font-weight: 600;
+    }
+
+    /* Highlight the active section smoothly */
+    html {
+      scroll-padding-top: 1rem;
+    }
+  </style>
+</head>
+
+<body data-bs-spy="scroll" data-bs-target="#docSidebar" data-bs-offset="70" tabindex="0">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h5 class="mb-4">📘 AeroPanel</h5>
+    <nav id="docSidebar" class="nav flex-column">
+      <a class="nav-link active" href="#introduction">Introduction</a>
+      <a class="nav-link" href="#folder-structure">Folder Structure</a>
+      <a class="nav-link" href="#installation">Installation</a>
+      <a class="nav-link" href="#customization">Customization</a>
+      <a class="nav-link" href="#credits">Credits</a>
+      <a class="nav-link" href="#support">Support</a>
+      <a class="nav-link" href="#changelog">Changelog</a>
+    </nav>
+  </div>
+
+  <!-- Content -->
+  <div class="content">
+    <section id="introduction" class="pt-4 pb-5">
+      <h2>Introduction</h2>
+      <p><strong>AeroPanel HTML</strong> is the static HTML version of our popular AeroPanel Admin Template built with Bootstrap 5. It includes all the UI components, layout variations, and features from the React version but in pure HTML, CSS, and JavaScript format.</p>
+    </section>
+
+    <section id="folder-structure" class="pt-4 pb-5">
+      <h2>Folder Structure</h2>
+      <pre><code>
+AeroPanel/
+│
+├── assets/
+    ├── scss/
+│   ├── css/
+│   ├── js/
+│   ├── images/
+│   ├── plugins/
+│
+├── index.html
+├── pages/
+│   ├── dashboard.html
+│   ├── users.html
+│   └── settings.html
+│
+└── documentation/
+    └── index.html
+      </code></pre>
+    </section>
+
+    <section id="installation" class="pt-4 pb-5">
+      <h2>Installation</h2>
+      <ol>
+        <li>Unzip the downloaded package.</li>
+        <li>Open the <code>index.html</code> file in your browser to view the demo.</li>
+        <li>To customize, open files in your favorite code editor (VS Code recommended).</li>
+      </ol>
+    </section>
+
+    <section id="customization" class="pt-4 pb-5">
+      <h2>Customization</h2>
+      <p>You can easily edit the color schemes, sidebar layouts, and theme settings from the <code>assets/css/style.css</code> file.</p>
+      <pre><code>/* Example: Change theme color */
+:root {
+  --bs-primary: #0d6efd;
+  --bs-secondary: #6c757d;
+}</code></pre>
+    </section>
+
+    <section id="credits" class="pt-4 pb-5">
+      <h2>Credits</h2>
+      <ul>
+        <li><a href="https://getbootstrap.com/" target="_blank">Bootstrap 5</a></li>
+        <li><a href="https://icons.getbootstrap.com/" target="_blank">Bootstrap Icons</a></li>
+        <li><a href="https://apexcharts.com/" target="_blank">ApexCharts</a></li>
+        <li><a href="https://datatables.net/" target="_blank">DataTables</a></li>
+        <li><a href="https://chartjs.org/" target="_blank">Chart.js</a></li>
+      </ul>
+    </section>
+
+    <section id="support" class="pt-4 pb-5">
+      <h2>Support</h2>
+      <p>For support, contact us at <a href="mailto:codervent@gmail.com">codervent@gmail.com</a>. We’ll respond within 24 hours (Mon–Fri).</p>
+    </section>
+
+    <section id="changelog" class="pt-4 pb-5">
+      <h2>Changelog</h2>
+      <pre><code>v1.0.0 – Initial Release (HTML Version)</code></pre>
+    </section>
+
+    <footer>
+      <p class="text-muted small">© 2025 Codervent. All rights reserved.</p>
+    </footer>
+  </div>
+
+  <!-- Bootstrap JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

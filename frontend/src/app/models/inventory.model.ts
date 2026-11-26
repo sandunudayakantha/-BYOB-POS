@@ -38,6 +38,7 @@ export interface InventoryItemModel {
   reorderThreshold: number;
   unitCost: number;
   isActive: boolean;
+  canMakePreps?: boolean;
   uomName?: string;
   uomSymbol?: string;
   supplierName?: string;

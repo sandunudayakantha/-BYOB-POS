@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import Modal from "@/components/Modal";
-import { FormInput, FormSelect } from "@/components/FormFields";
+import Modal from "@/atomic/obj.modal";
+import { Input } from "@/atomic/atm.input";
+import { Select } from "@/atomic/atm.select";
+import { Checkbox } from "@/atomic/atm.checkbox";
 import { Button } from "@/atomic/atm.button";
 import type { InventoryItemModel, UnitOfMeasureModel, SupplierModel } from "@/app/models/inventory.model";
 
@@ -19,6 +21,7 @@ interface EditRawItemModalProps {
     uomId: number;
     reorderThreshold: number;
     isActive: boolean;
+    canMakePreps?: boolean;
     packSize?: number;
     dispenseUomId?: number;
   }) => void;
@@ -41,8 +44,10 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
     item?.reorderThreshold !== undefined ? String(item.reorderThreshold) : "0"
   );
   const [isActive, setIsActive] = useState<boolean>(item?.isActive ?? true);
+  const [canMakePreps, setCanMakePreps] = useState<boolean>(item?.canMakePreps ?? true);
   const [packSize, setPackSize] = useState<string>(item?.packSize ? String(item.packSize) : "1000");
   const [dispenseUomId, setDispenseUomId] = useState<string>(item?.dispenseUomId ? String(item.dispenseUomId) : "");
+  const [enableDualUnit, setEnableDualUnit] = useState<boolean>(Boolean(item?.packSize && Number(item?.packSize) > 0));
 
   React.useEffect(() => {
     if (item) {
@@ -52,8 +57,10 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
       setUomId(item.uomId ? String(item.uomId) : "");
       setReorderThreshold(item.reorderThreshold !== undefined ? String(item.reorderThreshold) : "0");
       setIsActive(item.isActive ?? true);
+      setCanMakePreps(item.canMakePreps ?? true);
       setPackSize(item.packSize ? String(item.packSize) : "1000");
       setDispenseUomId(item.dispenseUomId ? String(item.dispenseUomId) : "");
+      setEnableDualUnit(Boolean(item.packSize && Number(item.packSize) > 0));
     }
   }, [item]);
 
@@ -72,22 +79,29 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
             uomId: Number(uomId),
             reorderThreshold: Number(reorderThreshold),
             isActive,
-            packSize: item.itemType === "BAR_BEVERAGE" ? Number(packSize) || undefined : undefined,
-            dispenseUomId: item.itemType === "BAR_BEVERAGE" && dispenseUomId ? Number(dispenseUomId) : undefined,
+            canMakePreps,
+            packSize:
+              item.itemType === "BAR_BEVERAGE" || (item.itemType === "DIRECT_RESALE" && enableDualUnit)
+                ? Number(packSize) || undefined
+                : undefined,
+            dispenseUomId:
+              (item.itemType === "BAR_BEVERAGE" || (item.itemType === "DIRECT_RESALE" && enableDualUnit)) && dispenseUomId
+                ? Number(dispenseUomId)
+                : undefined,
           });
         }}
         className="space-y-4"
       >
-        <FormInput
+        <Input
           label="Raw Item Name"
           placeholder="e.g. Whole Raw Chicken"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e: any) => setName(e.target.value)}
           required
         />
 
         <div className="grid grid-cols-2 gap-4">
-          <FormSelect
+          <Select
             label="Base Tracking Unit (UOM)"
             value={uomId}
             onChange={(e) => setUomId(e.target.value)}
@@ -95,7 +109,7 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
             required
           />
 
-          <FormSelect
+          <Select
             label="Primary Supplier"
             value={supplierId}
             onChange={(e) => setSupplierId(e.target.value)}
@@ -107,73 +121,89 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
+          <Input
             label="SKU / Barcode"
             placeholder="e.g. CHK-RAW-001"
             value={sku}
-            onChange={(e) => setSku(e.target.value)}
+            onChange={(e: any) => setSku(e.target.value)}
           />
 
-          <FormInput
+          <Input
             label={`Reorder Alert Threshold (${item.uomSymbol || "units"})`}
             type="number"
             step="0.01"
             value={reorderThreshold}
-            onChange={(e) => setReorderThreshold(e.target.value)}
+            onChange={(e: any) => setReorderThreshold(e.target.value)}
             required
           />
         </div>
 
-        {item.itemType === "BAR_BEVERAGE" && (
-          <div className="p-3.5 rounded-2xl bg-cyan-50/60 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-900/40 space-y-3">
-            <span className="text-xs font-bold text-cyan-800 dark:text-cyan-300 block">
-              Dual-Unit Dispensing Configuration
-            </span>
-            <div className="grid grid-cols-2 gap-3">
-              <FormInput
-                label={`Capacity per ${item.uomSymbol || "Bottle"}`}
-                type="number"
-                step="1"
-                min="1"
-                value={packSize}
-                onChange={(e) => setPackSize(e.target.value)}
-                placeholder="1000"
-                required
-              />
-              <FormSelect
-                label="Dispense / Pour Unit"
-                value={dispenseUomId}
-                onChange={(e) => setDispenseUomId(e.target.value)}
-                options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
-                required
-              />
+        {(item.itemType === "BAR_BEVERAGE" || item.itemType === "DIRECT_RESALE") && (
+          <div className="p-3.5 rounded-2xl bg-primary-light/60 border border-primary-border space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-primary block">
+                {item.itemType === "BAR_BEVERAGE"
+                  ? "Dual-Unit Dispensing Configuration"
+                  : "Bar Pour & Mocktail Tracking (Dual-Unit: Bottle/Can ⇄ ml)"}
+              </span>
+              {item.itemType === "DIRECT_RESALE" && (
+                <Checkbox
+                  id="edit-enable-dual-unit"
+                  checked={enableDualUnit}
+                  onChange={(e) => setEnableDualUnit(e.target.checked)}
+                  label="Enable ml Pouring"
+                />
+              )}
             </div>
+            {(item.itemType === "BAR_BEVERAGE" || enableDualUnit) && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <Input
+                  label={`Capacity per ${item.uomSymbol || "Bottle"}`}
+                  type="number"
+                  step="1"
+                  min="1"
+                  value={packSize}
+                  onChange={(e: any) => setPackSize(e.target.value)}
+                  placeholder="1000"
+                  required
+                />
+                <Select
+                  label="Dispense / Pour Unit"
+                  value={dispenseUomId}
+                  onChange={(e) => setDispenseUomId(e.target.value)}
+                  options={uoms.map((u) => ({ value: u.id, label: `${u.name} (${u.symbol})` }))}
+                  required
+                />
+              </div>
+            )}
           </div>
         )}
 
-        <div className="flex items-center gap-2 pt-2">
-          <input
+        <div className="p-3 rounded-2xl bg-surface-muted border border-theme">
+          <Checkbox
+            id="edit-can-make-preps"
+            checked={canMakePreps}
+            onChange={(e) => setCanMakePreps(e.target.checked)}
+            label="Can make Kitchen Preps"
+            description="Allow kitchen staff to use this item as a base ingredient to prepare sub-recipes (e.g. patties, deboned meats, sauces)."
+          />
+        </div>
+
+        <div className="pt-1">
+          <Checkbox
             id="edit-is-active"
-            type="checkbox"
             checked={isActive}
             onChange={(e) => setIsActive(e.target.checked)}
-            className="w-4 h-4 rounded text-amber-500 accent-amber-500 focus:ring-amber-500"
+            label="Item is Active for Kitchen Preps & Catalog Recipes"
           />
-          <label
-            htmlFor="edit-is-active"
-            className="text-xs font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
-          >
-            Item is Active for Kitchen Preps & Catalog Recipes
-          </label>
         </div>
 
         <Button
           type="submit"
           variant="primary"
-          rounded="full"
           disabled={isPending}
           isLoading={isPending}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full py-2.5 font-bold text-sm"
         >
           {isPending ? "Saving Changes..." : "Save Item Changes"}
         </Button>

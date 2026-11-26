@@ -1,6 +1,6 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
 import type { CategoryModel } from '@/app/models/product.model';
 
@@ -33,14 +33,14 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
       title={editingCategory ? 'Edit Category' : 'Create Category'}
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Category Name"
           placeholder="e.g. Italian Pizzas, Gourmet Burgers"
           value={formData.name}
           onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
           required
         />
-        <FormInput
+        <Input
           label="Display Priority Order"
           type="number"
           placeholder="0"

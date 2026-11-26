@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import Modal from "@/components/Modal";
-import { FormInput, FormSelect } from "@/components/FormFields";
+import Modal from "@/atomic/obj.modal";
+import { Input } from "@/atomic/atm.input";
+import { Select } from "@/atomic/atm.select";
 import { Button } from "@/atomic/atm.button";
 import type { InventoryItemModel, SupplierModel } from "@/app/models/inventory.model";
 
@@ -50,7 +51,7 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
       setExpiryDate("");
       setNotes("");
     }
-  }, [item, isOpen]);
+  }, [item, isOpen, todayStr]);
 
   if (!isOpen || !item) return null;
 
@@ -81,48 +82,48 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Info Banner */}
-        <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-700 flex items-center justify-between text-xs">
+        <div className="p-3 rounded-xl bg-surface-muted border border-theme flex items-center justify-between text-xs">
           <div>
-            <span className="text-stone-400">Current In Stock:</span>
-            <span className="ml-1.5 font-bold text-stone-800 dark:text-white">
+            <span className="text-ink-muted">Current In Stock:</span>
+            <span className="ml-1.5 font-bold text-ink">
               {Number(item.currentStock).toFixed(2)} {uomLabel}
             </span>
           </div>
           <div>
-            <span className="text-stone-400">Base Unit:</span>
-            <span className="ml-1.5 font-bold text-amber-600 dark:text-amber-400">
+            <span className="text-ink-muted">Base Unit:</span>
+            <span className="ml-1.5 font-bold text-primary">
               {item.uomName || uomLabel} ({uomLabel})
             </span>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
+          <Input
             label={`Inward Quantity (${uomLabel})`}
             type="number"
             step="0.001"
             min="0.001"
             placeholder="e.g. 50"
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e: any) => setQuantity(e.target.value)}
             required
             autoFocus
           />
 
-          <FormInput
+          <Input
             label={`Purchase Unit Cost (Rs. per ${uomLabel})`}
             type="number"
             step="0.01"
             min="0"
             placeholder="e.g. 250.00"
             value={unitCost}
-            onChange={(e) => setUnitCost(e.target.value)}
+            onChange={(e: any) => setUnitCost(e.target.value)}
             required
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormSelect
+          <Select
             label="Supplier"
             value={supplierId}
             onChange={(e) => setSupplierId(e.target.value)}
@@ -132,52 +133,47 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
             ]}
           />
 
-          <FormInput
+          <Input
             label="Batch / Lot Number (Optional)"
             placeholder="e.g. LOT-2026-A1"
             value={batchNumber}
-            onChange={(e) => setBatchNumber(e.target.value)}
+            onChange={(e: any) => setBatchNumber(e.target.value)}
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <FormInput
+          <Input
             label="Received Date"
             type="date"
             value={receivedDate}
-            onChange={(e) => setReceivedDate(e.target.value)}
+            onChange={(e: any) => setReceivedDate(e.target.value)}
           />
 
-          <FormInput
+          <Input
             label="Expiry Date (Optional)"
             type="date"
             value={expiryDate}
-            onChange={(e) => setExpiryDate(e.target.value)}
+            onChange={(e: any) => setExpiryDate(e.target.value)}
           />
         </div>
 
-        <FormInput
+        <Input
           label="Notes / Delivery Reference (Optional)"
           placeholder="e.g. Delivered via vendor invoice #9812"
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(e: any) => setNotes(e.target.value)}
         />
 
         <div className="flex items-center justify-end gap-3 pt-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-full border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 font-bold text-xs hover:bg-stone-100 dark:hover:bg-stone-800 transition"
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
           <Button
             type="submit"
             variant="primary"
-            rounded="full"
+            size="sm"
             disabled={isPending || !Number(quantity)}
             isLoading={isPending}
-            className="px-5 py-2.5 font-bold text-xs shadow-none"
           >
             {isPending ? "Recording Inward Stock..." : "Record Inward Stock"}
           </Button>

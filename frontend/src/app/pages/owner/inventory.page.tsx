@@ -25,6 +25,7 @@ import { PrepDefinitionModal } from '@/app/components/inventory/prep-definition-
 import { LogPrepBatchModal } from '@/app/components/inventory/log-prep-batch-modal.component';
 import type { InventoryItemModel, KitchenPrepDefinitionModel } from '@/app/models/inventory.model';
 import { useCategoriesUseCase } from '@/app/domain/products/use-categories.use-case';
+import { Button } from '@/atomic/atm.button';
 import { ArchiveBoxIcon, BeakerIcon, CameraIcon } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 
@@ -57,7 +58,7 @@ export const InventoryPage: React.FC = () => {
   });
   const { uoms } = useUomsUseCase();
   const { suppliers } = useSuppliersUseCase(branchId);
-  const { categories } = useCategoriesUseCase({ branchId });
+  const { categories } = useCategoriesUseCase({ branchId: String(branchId) });
   const { createRawItem, isSubmitting: isCreatingItem } = useCreateRawItemUseCase();
   const { deleteRawItem } = useDeleteRawItemUseCase({ branchId });
   const { inwardStockBatch, isSubmitting: isInwardingStock } = useInwardStockBatchUseCase();
@@ -65,6 +66,11 @@ export const InventoryPage: React.FC = () => {
   const { updatePrepDefinition, isSubmitting: isUpdatingPrep } = useUpdatePrepDefinitionUseCase(branchId);
   const { updateRawItem, isSubmitting: isUpdatingItem } = useUpdateRawItemUseCase(branchId);
   const { logPrepBatch, isSubmitting: isLoggingBatch } = useLogPrepBatchUseCase();
+
+  const rawStockItems = React.useMemo(
+    () => items.filter((i) => (i.itemType as string) !== 'PREPARED_ITEM'),
+    [items]
+  );
 
   const selectedItem = items.find((i) => i.id === selectedItemId);
 
@@ -203,64 +209,70 @@ export const InventoryPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-extrabold text-ink flex flex-wrap items-center gap-2.5 tracking-tight">
             <span>Inventory & Kitchen Governance</span>
             {activeBranch?.name && (
-              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary-light text-primary border border-primary-border">
                 {activeBranch.name}
               </span>
             )}
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
             Manage raw materials, chef prep specifications, batch yields, photo evidence, and suppliers.
           </p>
         </div>
 
-        <div className="flex flex-wrap p-1 bg-slate-100 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm self-start sm:self-auto gap-1">
-          <button
+        <div className="inline-flex flex-wrap p-1 bg-surface-subtle/70 rounded-xl border border-theme self-start sm:self-auto gap-1">
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleTabChange('items')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ${
               currentTab === 'items'
-                ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-surface text-primary shadow-card border border-theme/80'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <ArchiveBoxIcon className="w-4 h-4" />
-            <span>Raw Materials ({items.length})</span>
-          </button>
+            <span>Raw Materials ({rawStockItems.length})</span>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleTabChange('preps')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ${
               currentTab === 'preps'
-                ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-surface text-primary shadow-card border border-theme/80'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <BeakerIcon className="w-4 h-4" />
             <span>All Kitchen Preps ({prepDefinitions.length})</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleTabChange('batches')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold ${
               currentTab === 'batches'
-                ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm border border-slate-200 dark:border-slate-700'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-surface text-primary shadow-card border border-theme/80'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             <CameraIcon className="w-4 h-4" />
             <span>Batch & Evidence Logs</span>
-          </button>
+          </Button>
         </div>
       </div>
 
       {currentTab === 'items' && !selectedItemId && (
         <RawMaterialsTab
-          items={items}
+          items={rawStockItems}
           isLoading={itemsLoading || isBranchLoading}
           onSelectItem={handleSelectItem}
           onOpenAddModal={() => setIsCreateModalOpen(true)}
@@ -294,13 +306,15 @@ export const InventoryPage: React.FC = () => {
         ) : (
           <div className="p-8 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-500 text-xs space-y-3">
             <p>Raw inventory item not found or may have been deleted.</p>
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="sm"
               onClick={handleBackFromDetail}
-              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition"
+              className="px-4 py-2 rounded-lg font-bold text-xs"
             >
               Return to Raw Materials
-            </button>
+            </Button>
           </div>
         )
       )}
@@ -321,7 +335,7 @@ export const InventoryPage: React.FC = () => {
       {currentTab === 'batches' && (
         <BatchEvidenceTab
           branchId={branchId}
-          rawItems={items}
+          rawItems={rawStockItems}
           preps={prepDefinitions}
         />
       )}
@@ -358,7 +372,7 @@ export const InventoryPage: React.FC = () => {
       <PrepDefinitionModal
         isOpen={isPrepModalOpen}
         baseItem={prepBaseItem}
-        rawItems={items}
+        rawItems={rawStockItems}
         editingPrep={editingPrep}
         uoms={uoms}
         isPending={isCreatingPrep || isUpdatingPrep}

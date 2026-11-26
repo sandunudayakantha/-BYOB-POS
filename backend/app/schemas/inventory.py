@@ -107,6 +107,7 @@ class InventoryItemCreate(BaseModel):
     reorder_threshold: Decimal = Field(default=Decimal("0.000"), ge=0)
     unit_cost: Decimal = Field(default=Decimal("0.00"), ge=0)
     is_active: bool = True
+    can_make_preps: bool = True
     pack_size: Optional[Decimal] = Field(default=None, gt=0)
     dispense_uom_id: Optional[int] = Field(default=None, gt=0)
     linked_product_id: Optional[int] = None
@@ -127,6 +128,7 @@ class InventoryItemUpdate(BaseModel):
     reorder_threshold: Optional[Decimal] = Field(default=None, ge=0)
     unit_cost: Optional[Decimal] = Field(default=None, ge=0)
     is_active: Optional[bool] = None
+    can_make_preps: Optional[bool] = None
     pack_size: Optional[Decimal] = Field(default=None, gt=0)
     dispense_uom_id: Optional[int] = None
     linked_product_id: Optional[int] = None
@@ -159,6 +161,7 @@ class InventoryItemResponse(BaseModel):
     reorder_threshold: Decimal
     unit_cost: Decimal
     is_active: bool
+    can_make_preps: bool = True
     pack_size: Optional[Decimal] = None
     dispense_uom_id: Optional[int] = None
     dispense_uom_symbol: Optional[str] = None

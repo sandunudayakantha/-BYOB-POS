@@ -1,6 +1,7 @@
 import React from 'react';
 import { type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
+import { Button } from '@/atomic/atm.button';
 import type { CategoryModel } from '@/app/models/product.model';
 import { PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 
@@ -17,12 +18,12 @@ export function buildCategoryColumns({
     {
       key: 'name',
       header: 'Category Name',
-      render: (row) => <span className="font-bold text-slate-900 dark:text-white">{row.name}</span>,
+      render: (row) => <span className="font-bold text-ink">{row.name}</span>,
     },
     {
       key: 'displayOrder',
       header: 'Display Priority Order',
-      render: (row) => <span className="font-semibold text-slate-700 dark:text-slate-300">{row.displayOrder ?? 0}</span>,
+      render: (row) => <span className="font-semibold text-ink-secondary">{row.displayOrder ?? 0}</span>,
     },
     {
       key: 'status',
@@ -39,22 +40,26 @@ export function buildCategoryColumns({
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => onEdit(row)}
-            className="p-1.5 rounded-full border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-stone-900 dark:hover:text-white transition-colors"
+            className="p-1.5"
             title="Edit Category"
           >
             <PencilIcon className="w-4 h-4" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => onDelete(row)}
-            className="p-1.5 rounded-full border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+            className="p-1.5 border-danger-border text-danger hover:bg-danger-bg/40"
             title="Delete Category"
           >
             <TrashIcon className="w-4 h-4" />
-          </button>
+          </Button>
         </div>
       ),
     },

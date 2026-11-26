@@ -1,6 +1,8 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormTextarea, FormSelect } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
+import { Textarea } from '@/atomic/atm.textarea';
 import { Button } from '@/atomic/atm.button';
 import { PlusIcon } from '@heroicons/react/24/outline';
 
@@ -31,7 +33,7 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
   setCreateFormData,
   onSubmit,
   isSubmitting,
-  menusCount,
+  menusCount: _menusCount,
 }) => {
   return (
     <Modal
@@ -40,7 +42,7 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
       title="Create New Menu"
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Menu Name"
           placeholder="e.g. Lunch Specials, Weekend Brunch, UberEats"
           value={createFormData.name}
@@ -48,14 +50,14 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
           required
         />
 
-        <FormTextarea
+        <Textarea
           label="Description (Optional)"
           placeholder="Optional notes or details for this menu"
           value={createFormData.description}
           onChange={(e: any) => setCreateFormData({ ...createFormData, description: e.target.value })}
         />
 
-        <FormSelect
+        <Select
           label="Status"
           value={createFormData.status}
           onChange={(e: any) => setCreateFormData({ ...createFormData, status: e.target.value })}

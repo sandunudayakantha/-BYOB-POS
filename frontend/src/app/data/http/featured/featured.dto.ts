@@ -51,7 +51,7 @@ export function mapFeaturedSectionDtoToModel(dto: FeaturedSectionDto): FeaturedS
     branchId: String(dto.branch_id || dto.branchId || ''),
     title: dto.title,
     description: dto.description ?? undefined,
-    products: normalizedProducts,
+    products: normalizedProducts as (string | number)[],
     startDate: dto.start_date || dto.startDate || undefined,
     endDate: dto.end_date || dto.endDate || undefined,
     isActive: Boolean(dto.is_active ?? dto.isActive ?? true),

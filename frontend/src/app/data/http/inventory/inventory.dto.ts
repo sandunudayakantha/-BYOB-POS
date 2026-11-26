@@ -45,6 +45,7 @@ export interface InventoryItemDto {
   reorder_threshold: number;
   unit_cost: number;
   is_active: boolean;
+  can_make_preps?: boolean;
   uom_name?: string | null;
   uom_symbol?: string | null;
   supplier_name?: string | null;
@@ -129,6 +130,7 @@ export interface CreateRawItemRequestDto {
   reorder_threshold: number;
   unit_cost: number;
   is_active: boolean;
+  can_make_preps?: boolean;
   pack_size?: number;
   dispense_uom_id?: number;
   linked_product_id?: number;
@@ -145,6 +147,7 @@ export interface UpdateRawItemRequestDto {
   reorder_threshold?: number;
   unit_cost?: number;
   is_active?: boolean;
+  can_make_preps?: boolean;
   pack_size?: number;
   dispense_uom_id?: number;
   linked_product_id?: number;
@@ -233,6 +236,7 @@ export function mapInventoryItemDtoToModel(dto: InventoryItemDto): InventoryItem
     reorderThreshold: Number(dto.reorder_threshold || 0),
     unitCost: Number(dto.unit_cost || 0),
     isActive: dto.is_active ?? true,
+    canMakePreps: dto.can_make_preps ?? true,
     uomName: dto.uom_name ?? undefined,
     uomSymbol: dto.uom_symbol ?? undefined,
     supplierName: dto.supplier_name ?? undefined,
@@ -333,6 +337,7 @@ export function mapCreateRawItemInputToDto(input: {
   reorderThreshold: number;
   unitCost: number;
   isActive: boolean;
+  canMakePreps?: boolean;
   packSize?: number;
   dispenseUomId?: number;
   linkedProductId?: number;
@@ -350,6 +355,7 @@ export function mapCreateRawItemInputToDto(input: {
     reorder_threshold: input.reorderThreshold,
     unit_cost: input.unitCost,
     is_active: input.isActive,
+    can_make_preps: input.canMakePreps,
     pack_size: input.packSize,
     dispense_uom_id: input.dispenseUomId,
     linked_product_id: input.linkedProductId,
@@ -367,6 +373,7 @@ export function mapUpdateRawItemInputToDto(input: {
   reorderThreshold?: number;
   unitCost?: number;
   isActive?: boolean;
+  canMakePreps?: boolean;
   packSize?: number;
   dispenseUomId?: number;
   linkedProductId?: number;
@@ -379,6 +386,7 @@ export function mapUpdateRawItemInputToDto(input: {
     reorder_threshold: input.reorderThreshold,
     unit_cost: input.unitCost,
     is_active: input.isActive,
+    can_make_preps: input.canMakePreps,
     pack_size: input.packSize,
     dispense_uom_id: input.dispenseUomId,
     linked_product_id: input.linkedProductId,

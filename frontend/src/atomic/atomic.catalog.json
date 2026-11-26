@@ -1,15 +1,9 @@
 [
   {
-    "folder": "atm.button",
-    "semanticId": "primary-button",
+    "folder": "atm.alert",
+    "semanticId": "status-alert",
     "tier": "atm",
-    "description": "Base interactive button primitive with variants"
-  },
-  {
-    "folder": "atm.input",
-    "semanticId": "text-input",
-    "tier": "atm",
-    "description": "Base HTML input element"
+    "description": "Contextual feedback alert banner"
   },
   {
     "folder": "atm.badge",
@@ -18,10 +12,52 @@
     "description": "Status badge label primitive"
   },
   {
+    "folder": "atm.button",
+    "semanticId": "primary-button",
+    "tier": "atm",
+    "description": "Base interactive button primitive with variants"
+  },
+  {
+    "folder": "atm.card",
+    "semanticId": "surface-card",
+    "tier": "atm",
+    "description": "AeroPanel card surface with header, body, and footer"
+  },
+  {
+    "folder": "atm.checkbox",
+    "semanticId": "checkbox-input",
+    "tier": "atm",
+    "description": "Theme-aware checkbox control with optional label and description"
+  },
+  {
+    "folder": "atm.input",
+    "semanticId": "text-input",
+    "tier": "atm",
+    "description": "Base HTML input element"
+  },
+  {
+    "folder": "atm.select",
+    "semanticId": "select-input",
+    "tier": "atm",
+    "description": "Base HTML select element with chevron"
+  },
+  {
     "folder": "atm.skeleton",
     "semanticId": "loading-skeleton",
     "tier": "atm",
     "description": "Placeholder loading skeleton primitive"
+  },
+  {
+    "folder": "atm.textarea",
+    "semanticId": "textarea-input",
+    "tier": "atm",
+    "description": "Base HTML textarea element"
+  },
+  {
+    "folder": "mol.page-header",
+    "semanticId": "page-header",
+    "tier": "mol",
+    "description": "Standard page title, badge, subtitle, and actions bar"
   },
   {
     "folder": "mol.search-bar",
@@ -34,6 +70,12 @@
     "semanticId": "stat-card",
     "tier": "mol",
     "description": "Metric card paired with icon, value, and label"
+  },
+  {
+    "folder": "mol.tabs",
+    "semanticId": "tab-switcher",
+    "tier": "mol",
+    "description": "Segmented tab switcher with optional counts and icons"
   },
   {
     "folder": "obj.form",
@@ -51,7 +93,13 @@
     "folder": "obj.data-table",
     "semanticId": "data-table",
     "tier": "obj",
-    "description": "Generic data table with search and pagination"
+    "description": "Generic data table"
+  },
+  {
+    "folder": "org.app-shell",
+    "semanticId": "app-shell",
+    "tier": "org",
+    "description": "AeroPanel fixed topbar, collapsible sidebar, and main canvas shell"
   },
   {
     "folder": "org.sidebar",

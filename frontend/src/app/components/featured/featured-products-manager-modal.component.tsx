@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import Modal from '@/components/Modal';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Button } from '@/atomic/atm.button';
 import {
   MagnifyingGlassIcon,
   CheckIcon,
@@ -49,8 +51,8 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
     >
       <div className="space-y-4">
         <div className="relative">
-          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-          <input
+          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-3 text-slate-400 z-10" />
+          <Input
             type="text"
             placeholder="Filter catalog products..."
             value={searchTerm}
@@ -58,13 +60,13 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
               setSearchTerm(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 text-xs text-stone-900 dark:text-white placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            className="w-full pl-9 pr-4 py-2 rounded-xl border border-theme bg-surface text-xs text-ink placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
           />
         </div>
 
         <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
           {paginatedProducts.length === 0 ? (
-            <div className="p-8 text-center text-xs text-stone-400 bg-stone-50 dark:bg-stone-900/40 rounded-2xl">
+            <div className="p-8 text-center text-xs text-ink-muted bg-surface-muted rounded-2xl">
               No products found matching "{searchTerm}".
             </div>
           ) : (
@@ -76,12 +78,12 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
                   onClick={() => onToggleProduct(prod.id, prod.name)}
                   className={`p-3 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
                     isIncluded
-                      ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/40'
-                      : 'bg-white dark:bg-stone-900/60 border-stone-200 dark:border-stone-800 hover:border-stone-300'
+                      ? 'bg-primary-light/60 border-primary-border'
+                      : 'bg-surface border-theme hover:border-primary-border'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 overflow-hidden flex-shrink-0 flex items-center justify-center border border-stone-200 dark:border-stone-700">
+                    <div className="w-10 h-10 rounded-xl bg-surface-muted overflow-hidden flex-shrink-0 flex items-center justify-center border border-theme">
                       {prod.imageUrl || prod.image ? (
                         <img
                           src={prod.imageUrl || prod.image}
@@ -89,14 +91,14 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <PhotoIcon className="w-5 h-5 text-stone-400" />
+                        <PhotoIcon className="w-5 h-5 text-ink-muted" />
                       )}
                     </div>
                     <div>
-                      <span className="font-bold text-xs text-stone-900 dark:text-white block">
+                      <span className="font-bold text-xs text-ink block">
                         {prod.name}
                       </span>
-                      <span className="text-[10px] text-stone-400">
+                      <span className="text-[10px] text-ink-muted">
                         {prod.categoryName || 'General Category'}
                       </span>
                     </div>
@@ -105,8 +107,8 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
                   <span
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
                       isIncluded
-                        ? 'bg-amber-500 text-stone-950 font-extrabold shadow-sm'
-                        : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300'
+                        ? 'bg-primary text-primary-contrast font-extrabold shadow-sm'
+                        : 'bg-surface-subtle text-ink-secondary'
                     }`}
                   >
                     {isIncluded ? <CheckIcon className="w-3 h-3" /> : <PlusIcon className="w-3 h-3" />}
@@ -124,22 +126,26 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
               Page {page} of {totalPages}
             </span>
             <div className="flex items-center gap-1.5">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none"
+                className="p-1 rounded-lg border border-theme disabled:opacity-30 disabled:pointer-events-none"
               >
                 <ChevronLeftIcon className="w-3.5 h-3.5" />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none"
+                className="p-1 rounded-lg border border-theme disabled:opacity-30 disabled:pointer-events-none"
               >
                 <ChevronRightIcon className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             </div>
           </div>
         )}

@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.exceptions import AuthorizationException, BadRequestException, NotFoundException
 from app.models.enums import BatchStatus, InventoryItemType, InventoryTransactionType, PrepBatchStatus
@@ -119,7 +120,87 @@ class InventoryService:
         db.commit()
 
     # ----------------- Inventory Items Operations -----------------
+    def _sync_prep_definitions_output_items(self, db: Session, branch_id: int) -> None:
+        """
+        Ensures all kitchen prep definitions have a corresponding output InventoryItem
+        of type PREPARED_ITEM so they can be selected in recipes and tracked in stock.
+        """
+        preps = db.query(KitchenPrepDefinition).filter(
+            KitchenPrepDefinition.branch_id == branch_id,
+            KitchenPrepDefinition.is_deleted == False
+        ).all()
+        updated = False
+        for p in preps:
+            if p.portion_size_value and p.portion_size_value > Decimal("0"):
+                current_sym = (p.uom.symbol.lower() if p.uom and p.uom.symbol else "")
+                if not p.uom_id or current_sym not in ("portion", "pc", "pcs"):
+                    portion_uom = db.query(UnitOfMeasure).filter(
+                        UnitOfMeasure.restaurant_id == p.restaurant_id,
+                        UnitOfMeasure.is_deleted == False,
+                        (func.lower(UnitOfMeasure.symbol) == "portion") | (func.lower(UnitOfMeasure.name) == "portion")
+                    ).first()
+                    if not portion_uom:
+                        portion_uom = UnitOfMeasure(
+                            restaurant_id=p.restaurant_id,
+                            name="Portion",
+                            symbol="portion",
+                            uom_type=UOMType.PIECE_COUNT.value,
+                            conversion_factor=Decimal("1.0000"),
+                        )
+                        db.add(portion_uom)
+                        db.flush()
+                    p.uom_id = portion_uom.id
+                    updated = True
+
+            out_item = None
+            if p.output_item_id:
+                out_item = db.query(InventoryItem).filter(
+                    InventoryItem.id == p.output_item_id,
+                    InventoryItem.is_deleted == False
+                ).first()
+
+            if not out_item:
+                base_raw = p.base_raw_item
+                clean_name = p.name.strip()
+                sku_base = "".join(c for c in clean_name.upper() if c.isalnum())[:8] or "PREP"
+                out_item = InventoryItem(
+                    restaurant_id=p.restaurant_id,
+                    branch_id=p.branch_id,
+                    supplier_id=base_raw.supplier_id if base_raw else None,
+                    uom_id=p.uom_id or (base_raw.uom_id if base_raw else 1),
+                    name=clean_name,
+                    sku=f"PREP-{sku_base}-{p.id}",
+                    item_type=InventoryItemType.PREPARED_ITEM.value,
+                    current_stock=p.current_stock or Decimal("0.000"),
+                    reorder_threshold=Decimal("0.000"),
+                    unit_cost=p.unit_cost or Decimal("0.00"),
+                    is_active=True,
+                )
+                db.add(out_item)
+                db.flush()
+                p.output_item_id = out_item.id
+                updated = True
+            else:
+                changed = False
+                if out_item.name != p.name:
+                    out_item.name = p.name
+                    changed = True
+                if out_item.current_stock != p.current_stock:
+                    out_item.current_stock = p.current_stock
+                    changed = True
+                if out_item.unit_cost != p.unit_cost:
+                    out_item.unit_cost = p.unit_cost
+                    changed = True
+                if p.uom_id and out_item.uom_id != p.uom_id:
+                    out_item.uom_id = p.uom_id
+                    changed = True
+                if changed:
+                    updated = True
+        if updated:
+            db.commit()
+
     def list_inventory_items(self, db: Session, branch_id: int, item_type: Optional[str] = None) -> list[dict]:
+        self._sync_prep_definitions_output_items(db, branch_id)
         query = db.query(InventoryItem).filter(
             InventoryItem.branch_id == branch_id,
             InventoryItem.is_deleted == False
@@ -153,6 +234,7 @@ class InventoryService:
             "linked_product_id": it.linked_product_id,
             "linked_product_name": it.linked_product.name if it.linked_product else None,
             "bottle_breakdown": it.bottle_breakdown,
+            "can_make_preps": bool(getattr(it, "can_make_preps", True)),
         }
 
     def create_inventory_item(self, db: Session, restaurant_id: int, branch_id: int, payload: InventoryItemCreate) -> InventoryItem:
@@ -168,6 +250,7 @@ class InventoryService:
             reorder_threshold=payload.reorder_threshold,
             unit_cost=payload.unit_cost,
             is_active=payload.is_active,
+            can_make_preps=payload.can_make_preps,
             pack_size=payload.pack_size,
             dispense_uom_id=payload.dispense_uom_id,
             linked_product_id=payload.linked_product_id,
@@ -415,6 +498,7 @@ class InventoryService:
 
         results = []
         for p in preps:
+            uom_sym = p.uom.symbol if p.uom else (p.base_raw_item.uom.symbol if p.base_raw_item and p.base_raw_item.uom else "")
             results.append({
                 "id": p.id,
                 "restaurant_id": p.restaurant_id,
@@ -427,7 +511,7 @@ class InventoryService:
                 "output_item_id": p.output_item_id,
                 "output_item_name": p.output_item.name if p.output_item else p.name,
                 "uom_id": p.uom_id or (p.base_raw_item.uom_id if p.base_raw_item else None),
-                "uom_symbol": p.uom.symbol if p.uom else (p.base_raw_item.uom.symbol if p.base_raw_item and p.base_raw_item.uom else ""),
+                "uom_symbol": uom_sym,
                 "portion_size_value": p.portion_size_value,
                 "portion_size_uom_id": p.portion_size_uom_id,
                 "portion_size_uom_symbol": p.portion_size_uom.symbol if p.portion_size_uom else None,
@@ -449,8 +533,48 @@ class InventoryService:
         ).first()
         if not base_raw:
             raise NotFoundException("Source raw material not found")
+        if not getattr(base_raw, "can_make_preps", True):
+            raise BadRequestException(f"Item '{base_raw.name}' is marked as not eligible for kitchen preps.")
 
         uom_id = payload.uom_id or base_raw.uom_id
+        if payload.portion_size_value and payload.portion_size_value > Decimal("0"):
+            portion_uom = db.query(UnitOfMeasure).filter(
+                UnitOfMeasure.restaurant_id == restaurant_id,
+                UnitOfMeasure.is_deleted == False,
+                (func.lower(UnitOfMeasure.symbol) == "portion") | (func.lower(UnitOfMeasure.name) == "portion")
+            ).first()
+            if not portion_uom:
+                portion_uom = UnitOfMeasure(
+                    restaurant_id=restaurant_id,
+                    name="Portion",
+                    symbol="portion",
+                    uom_type=UOMType.PIECE_COUNT.value,
+                    conversion_factor=Decimal("1.0000"),
+                )
+                db.add(portion_uom)
+                db.flush()
+            uom_id = portion_uom.id
+
+        output_item_id = payload.output_item_id
+        if not output_item_id:
+            clean_name = payload.name.strip()
+            sku_base = "".join(c for c in clean_name.upper() if c.isalnum())[:8] or "PREP"
+            out_item = InventoryItem(
+                restaurant_id=restaurant_id,
+                branch_id=branch_id,
+                supplier_id=base_raw.supplier_id,
+                uom_id=uom_id,
+                name=clean_name,
+                sku=f"PREP-{sku_base}-{branch_id}",
+                item_type=InventoryItemType.PREPARED_ITEM.value,
+                current_stock=Decimal("0.000"),
+                reorder_threshold=Decimal("0.000"),
+                unit_cost=base_raw.unit_cost,
+                is_active=True,
+            )
+            db.add(out_item)
+            db.flush()
+            output_item_id = out_item.id
 
         prep = KitchenPrepDefinition(
             restaurant_id=restaurant_id,
@@ -458,7 +582,7 @@ class InventoryService:
             name=payload.name,
             description=payload.description,
             base_raw_item_id=payload.base_raw_item_id,
-            output_item_id=payload.output_item_id,
+            output_item_id=output_item_id,
             uom_id=uom_id,
             current_stock=Decimal("0.000"),
             unit_cost=base_raw.unit_cost,
@@ -491,6 +615,33 @@ class InventoryService:
             raise AuthorizationException("Not authorized to modify this prep definition")
         for k, v in payload.model_dump(exclude_unset=True).items():
             setattr(prep, k, v)
+        if payload.portion_size_value is not None:
+            if payload.portion_size_value > Decimal("0"):
+                portion_uom = db.query(UnitOfMeasure).filter(
+                    UnitOfMeasure.restaurant_id == prep.restaurant_id,
+                    UnitOfMeasure.is_deleted == False,
+                    (func.lower(UnitOfMeasure.symbol) == "portion") | (func.lower(UnitOfMeasure.name) == "portion")
+                ).first()
+                if not portion_uom:
+                    portion_uom = UnitOfMeasure(
+                        restaurant_id=prep.restaurant_id,
+                        name="Portion",
+                        symbol="portion",
+                        uom_type=UOMType.PIECE_COUNT.value,
+                        conversion_factor=Decimal("1.0000"),
+                    )
+                    db.add(portion_uom)
+                    db.flush()
+                prep.uom_id = portion_uom.id
+            else:
+                prep.portion_size_value = None
+                prep.portion_size_uom_id = None
+        if prep.output_item:
+            if payload.name is not None:
+                prep.output_item.name = payload.name
+            if prep.uom_id is not None:
+                prep.output_item.uom_id = prep.uom_id
+            prep.output_item.unit_cost = prep.unit_cost
         db.commit()
         db.refresh(prep)
         return prep
@@ -510,6 +661,8 @@ class InventoryService:
         if not is_super_admin and restaurant_id is not None and prep.restaurant_id != restaurant_id:
             raise AuthorizationException("Not authorized to delete this prep definition")
         prep.is_deleted = True
+        if prep.output_item:
+            prep.output_item.is_deleted = True
         db.commit()
 
     # ----------------- Kitchen Prep Batch Execution -----------------
@@ -581,6 +734,26 @@ class InventoryService:
                 needed_qty = Decimal("0.000")
 
         # 2. Add output prepared item stock and update its unit cost
+        if not output_item:
+            clean_name = prep_def.name.strip()
+            sku_base = "".join(c for c in clean_name.upper() if c.isalnum())[:8] or "PREP"
+            output_item = InventoryItem(
+                restaurant_id=prep_def.restaurant_id,
+                branch_id=branch_id,
+                supplier_id=raw_item.supplier_id if raw_item else None,
+                uom_id=prep_def.uom_id or (raw_item.uom_id if raw_item else 1),
+                name=clean_name,
+                sku=f"PREP-{sku_base}-{prep_def.id}",
+                item_type=InventoryItemType.PREPARED_ITEM.value,
+                current_stock=Decimal("0.000"),
+                reorder_threshold=Decimal("0.000"),
+                unit_cost=prep_def.unit_cost or Decimal("0.00"),
+                is_active=True,
+            )
+            db.add(output_item)
+            db.flush()
+            prep_def.output_item_id = output_item.id
+
         if output_item:
             output_item.current_stock += payload.actual_yield_quantity
             output_item.unit_cost = round(unit_cost, 2)
@@ -866,6 +1039,13 @@ class InventoryService:
 
                 # Deduct from target item stock
                 target_item.current_stock -= needed_qty
+                if target_item.item_type == InventoryItemType.PREPARED_ITEM.value:
+                    prep_def = db.query(KitchenPrepDefinition).filter(
+                        KitchenPrepDefinition.output_item_id == target_item.id,
+                        KitchenPrepDefinition.is_deleted == False
+                    ).first()
+                    if prep_def:
+                        prep_def.current_stock = target_item.current_stock
 
                 # Deplete FIFO batches
                 active_batches = db.query(RawInventoryBatch).filter(

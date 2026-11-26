@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { FormInput } from "@/components/FormFields";
+import { Input } from '@/atomic/atm.input';
 import toast from "react-hot-toast";
 import { QrCodeIcon, LockClosedIcon } from "@heroicons/react/24/outline";
+import { Button } from "@/atomic/atm.button";
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState("");
@@ -41,28 +42,28 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 p-8 space-y-8">
+    <div className="min-h-screen flex items-center justify-center bg-canvas p-4">
+      <div className="w-full max-w-md bg-surface rounded-2xl shadow-modal border border-theme p-8 space-y-8">
         <div className="text-center space-y-3">
-          <div className="inline-flex w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 items-center justify-center text-white shadow-lg shadow-emerald-500/20 font-bold">
-            <QrCodeIcon className="w-8 h-8 text-white" />
+          <div className="inline-flex w-14 h-14 rounded-2xl bg-primary items-center justify-center text-primary-contrast shadow-card font-bold">
+            <QrCodeIcon className="w-8 h-8 text-primary-contrast" />
           </div>
-          <h2 className="text-2xl font-extrabold text-slate-900">
+          <h2 className="text-2xl font-extrabold text-ink">
             SaaS QR Menu Portal
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-ink-muted">
             Enter your account credentials to access your portal
           </p>
         </div>
 
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-semibold text-center">
+          <div className="p-3.5 rounded-xl bg-danger-bg/60 border border-danger-border text-danger-text text-xs font-semibold text-center">
             {errorMsg}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          <FormInput
+          <Input
             label="Email Address"
             type="email"
             placeholder="Email address"
@@ -71,7 +72,7 @@ export const LoginPage: React.FC = () => {
             required
           />
 
-          <FormInput
+          <Input
             label="Password"
             type="password"
             placeholder="Password"
@@ -80,22 +81,26 @@ export const LoginPage: React.FC = () => {
             required
           />
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
             disabled={loading}
-            className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition disabled:opacity-50 flex items-center justify-center gap-2"
+            isLoading={loading}
+            className="w-full py-3 font-bold text-sm"
           >
             {loading ? (
               <span>Signing in...</span>
             ) : (
               <>
-                <LockClosedIcon className="w-4 h-4 text-white" />
-                Sign In to Dashboard
+                <LockClosedIcon className="w-4 h-4 text-primary-contrast" />
+                <span>Sign In to Dashboard</span>
               </>
             )}
-          </button>
+          </Button>
         </form>
       </div>
     </div>
   );
 };
+
+export default LoginPage;

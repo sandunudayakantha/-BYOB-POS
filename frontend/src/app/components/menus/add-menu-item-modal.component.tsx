@@ -1,7 +1,7 @@
 import React from 'react';
-import { ChevronDownIcon } from '@heroicons/react/24/outline';
-import Modal from '@/components/Modal';
-import { FormInput } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
 import { Button } from '@/atomic/atm.button';
 
 export interface AddMenuItemModalProps {
@@ -36,30 +36,18 @@ export const AddMenuItemModal: React.FC<AddMenuItemModalProps> = ({
           </p>
         ) : (
           <>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
-                Select Product
-              </label>
-              <div className="relative">
-                <select
-                  value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full appearance-none pl-3.5 pr-10 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700/80 bg-white dark:bg-stone-900/90 text-stone-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
-                  required
-                >
-                  {availableProducts.map((p) => (
-                    <option key={p.id || p._id} value={p.id || p._id} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
-                      {p.name} {p.categoryName ? `(${p.categoryName})` : ''}
-                    </option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-stone-400">
-                  <ChevronDownIcon className="w-4 h-4 stroke-[2]" />
-                </div>
-              </div>
-            </div>
+            <Select
+              label="Select Product"
+              value={selectedProductId}
+              onChange={(e) => setSelectedProductId(e.target.value)}
+              options={availableProducts.map((p) => ({
+                value: p.id || p._id,
+                label: `${p.name}${p.categoryName ? ` (${p.categoryName})` : ''}`,
+              }))}
+              required
+            />
 
-            <FormInput
+            <Input
               label="Menu Price (LKR)"
               type="number"
               step="0.01"

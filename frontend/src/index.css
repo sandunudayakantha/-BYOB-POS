@@ -7,7 +7,16 @@
     scrollbar-gutter: stable;
   }
   body {
-    @apply bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-800;
+    font-family: var(--theme-font-sans);
+    font-size: 15px;
+    background-color: rgb(var(--theme-canvas-rgb));
+    color: rgb(var(--theme-ink-rgb));
+    @apply min-h-screen antialiased;
+  }
+
+  ::selection {
+    background-color: rgb(var(--theme-primary-rgb) / 0.2);
+    color: rgb(var(--theme-primary-rgb));
   }
 }
 
@@ -22,26 +31,57 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 rounded-full hover:bg-slate-400 transition-colors;
+  background-color: rgb(var(--theme-border-rgb));
+  @apply rounded-full transition-colors;
 }
 
-/* Clean Single-Mode Card Tokens */
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--theme-ink-muted-rgb));
+}
+
+/* Central Theme Surface & Button Helpers */
 .glass-card {
-  @apply bg-white border border-slate-200 shadow-sm rounded-2xl;
+  background-color: rgb(var(--theme-surface-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  box-shadow: var(--theme-shadow-sm);
+  border-radius: var(--theme-radius-card);
 }
 
 .glass-card-hover {
-  @apply transition-all duration-200 hover:bg-slate-50 hover:border-emerald-500/40 hover:shadow-md hover:-translate-y-0.5;
+  @apply transition-all duration-200 hover:shadow-md hover:-translate-y-0.5;
+}
+
+.glass-card-hover:hover {
+  border-color: rgb(var(--theme-primary-rgb) / 0.4);
 }
 
 .glass-panel {
-  @apply bg-white border border-slate-200 rounded-2xl;
+  background-color: rgb(var(--theme-surface-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  border-radius: var(--theme-radius-card);
 }
 
 .glass-button-primary {
-  @apply bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-full active:scale-95 transition-all shadow-sm;
+  background-color: rgb(var(--theme-primary-rgb));
+  color: var(--theme-primary-contrast);
+  border-radius: var(--theme-radius-control);
+  box-shadow: var(--theme-shadow-sm);
+  @apply font-semibold active:scale-95 transition-all;
+}
+
+.glass-button-primary:hover {
+  background-color: rgb(var(--theme-primary-hover-rgb));
 }
 
 .glass-button-secondary {
-  @apply bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-full active:scale-95 transition-all shadow-sm;
+  background-color: rgb(var(--theme-surface-rgb));
+  color: rgb(var(--theme-ink-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  border-radius: var(--theme-radius-control);
+  box-shadow: var(--theme-shadow-sm);
+  @apply active:scale-95 transition-all;
+}
+
+.glass-button-secondary:hover {
+  background-color: rgb(var(--theme-surface-hover-rgb));
 }

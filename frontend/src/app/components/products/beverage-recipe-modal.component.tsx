@@ -1,8 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import Modal from '@/components/Modal';
+import { Modal } from '@/atomic/obj.modal';
 import { Button } from '@/atomic/atm.button';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/services/api';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
+import { useUomsUseCase } from '@/app/domain/inventory/use-uoms.use-case';
+import {
+  useProductRecipeUseCase,
+  useSaveProductRecipeUseCase,
+} from '@/app/domain/inventory/use-product-recipe.use-case';
 import toast from 'react-hot-toast';
 import type { BarDispenseRuleModel } from '@/app/models/bar-rule.model';
 import type { InventoryItemModel } from '@/app/models/inventory.model';
@@ -11,9 +16,7 @@ import {
   TrashIcon,
   CalculatorIcon,
   SparklesIcon,
-  ChevronDownIcon,
   BeakerIcon,
-  InformationCircleIcon,
 } from '@heroicons/react/24/outline';
 
 export interface BeverageRecipeModalProps {
@@ -29,36 +32,19 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
   isOpen,
   onClose,
   product,
-  branchId,
+  branchId: _branchId,
   inventoryItems,
   barRules,
 }) => {
-  const queryClient = useQueryClient();
   const [ingredients, setIngredients] = useState<any[]>([]);
   const [glassware, setGlassware] = useState<string>('Highball Glass (350ml)');
   const [iceProfile, setIceProfile] = useState<string>('Cubed Ice (75% Fill)');
   const [garnish, setGarnish] = useState<string>('');
 
-  // Fetch standard units of measure
-  const { data: uoms = [] } = useQuery({
-    queryKey: ['inventoryUOMs'],
-    queryFn: async () => {
-      const res = await api.get('/inventory/uoms');
-      return res.data || [];
-    },
-    enabled: isOpen,
-  });
-
-  // Fetch current product recipe
-  const { data: existingRecipe = [] } = useQuery({
-    queryKey: ['productRecipe', product?._id || product?.id],
-    queryFn: async () => {
-      const pId = product?._id || product?.id;
-      const res = await api.get(`/inventory/recipes/products/${pId}`);
-      return res.data || [];
-    },
-    enabled: isOpen && !!product,
-  });
+  const { uoms } = useUomsUseCase();
+  const productId = product?._id || product?.id;
+  const { data: existingRecipe = [] } = useProductRecipeUseCase(productId, isOpen && !!product);
+  const saveRecipeMutation = useSaveProductRecipeUseCase(productId);
 
   useEffect(() => {
     if (existingRecipe.length > 0) {
@@ -75,18 +61,22 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
     }
   }, [existingRecipe, isOpen]);
 
-  const saveRecipeMutation = useMutation({
-    mutationFn: (payload: any) => {
-      const pId = product?._id || product?.id;
-      return api.post(`/inventory/recipes/products/${pId}`, payload);
-    },
-    onSuccess: () => {
+  const handleSave = async () => {
+    try {
+      await saveRecipeMutation.mutateAsync({
+        ingredients: ingredients.map((i) => ({
+          inventory_item_id: Number(i.inventory_item_id),
+          uom_id: Number(i.uom_id),
+          quantity: Number(i.quantity),
+          wastage_factor_percent: Number(i.wastage_factor_percent || 0),
+        })),
+      });
       toast.success('Beverage recipe & pour costing saved!');
-      queryClient.invalidateQueries({ queryKey: ['productRecipe', product?._id || product?.id] });
       onClose();
-    },
-    onError: (err: any) => toast.error(err.message || 'Failed to save beverage recipe'),
-  });
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save beverage recipe');
+    }
+  };
 
   const mlUom = uoms.find((u: any) => u.symbol.toLowerCase() === 'ml') || uoms[0];
 
@@ -122,7 +112,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
     const uom = uoms.find((u: any) => u.id === Number(ing.uom_id));
     if (!item) return sum;
 
-    let effectiveUnitCost = Number(item.unitCost || item.unit_cost || 0);
+    let effectiveUnitCost = Number(item.unitCost || 0);
 
     // Check if item has a global bar rule
     const rule = barRules.find(
@@ -141,7 +131,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
       effectiveUnitCost = Number(ruledItem.unitCost || (ruledItem as any).unit_cost || 0) / Number(packSize);
     }
 
-    const factor = Number(uom?.conversion_factor || 1);
+    const factor = Number((uom as any)?.conversionFactor ?? (uom as any)?.conversion_factor ?? 1);
     const wasteFactor = 1 + Number(ing.wastage_factor_percent || 0) / 100;
     const itemCost = Number(ing.quantity || 0) * factor * effectiveUnitCost * wasteFactor;
     return sum + itemCost;
@@ -163,7 +153,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
         {/* Costing & Pour Metric Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center border border-primary-border shrink-0">
               <CalculatorIcon className="w-5 h-5" />
             </div>
             <div>
@@ -173,7 +163,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
           </div>
 
           <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center border border-primary-border shrink-0">
               <BeakerIcon className="w-5 h-5" />
             </div>
             <div>
@@ -188,14 +178,14 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
               pourCostPercent > 35
                 ? 'bg-rose-50 text-rose-600 border-rose-200'
-                : 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                : 'bg-success-bg/70 text-success-text border-success-border'
             }`}>
               <SparklesIcon className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Pour Cost %</span>
+              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider block">Pour Cost %</span>
               <span className={`text-lg font-black ${
-                pourCostPercent > 35 ? 'text-rose-600' : 'text-emerald-600'
+                pourCostPercent > 35 ? 'text-danger' : 'text-success'
               }`}>
                 {pourCostPercent.toFixed(1)}%
               </span>
@@ -209,48 +199,44 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
             Bar Service Specifications
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600 block mb-1">Recommended Glassware</label>
-              <select
-                value={glassware}
-                onChange={(e) => setGlassware(e.target.value)}
-                className="w-full text-xs font-semibold p-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              >
-                <option value="Highball Glass (350ml)">Highball Glass (350ml)</option>
-                <option value="Rocks / Old Fashioned Glass (300ml)">Rocks Glass (300ml)</option>
-                <option value="Coupe / Martini Glass (200ml)">Coupe / Martini (200ml)</option>
-                <option value="Collins Glass (400ml)">Collins Glass (400ml)</option>
-                <option value="Shot Glass (30ml / 60ml)">Shot Glass (30ml / 60ml)</option>
-                <option value="Hurricane Glass (450ml)">Hurricane Glass (450ml)</option>
-                <option value="Mug / Hot Cup">Mug / Hot Cup</option>
-              </select>
-            </div>
+            <Select
+              label="Recommended Glassware"
+              value={glassware}
+              onChange={(e) => setGlassware(e.target.value)}
+              className="text-xs font-semibold p-2 rounded-xl"
+              options={[
+                { value: 'Highball Glass (350ml)', label: 'Highball Glass (350ml)' },
+                { value: 'Rocks / Old Fashioned Glass (300ml)', label: 'Rocks Glass (300ml)' },
+                { value: 'Coupe / Martini Glass (200ml)', label: 'Coupe / Martini (200ml)' },
+                { value: 'Collins Glass (400ml)', label: 'Collins Glass (400ml)' },
+                { value: 'Shot Glass (30ml / 60ml)', label: 'Shot Glass (30ml / 60ml)' },
+                { value: 'Hurricane Glass (450ml)', label: 'Hurricane Glass (450ml)' },
+                { value: 'Mug / Hot Cup', label: 'Mug / Hot Cup' },
+              ]}
+            />
 
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600 block mb-1">Ice Profile</label>
-              <select
-                value={iceProfile}
-                onChange={(e) => setIceProfile(e.target.value)}
-                className="w-full text-xs font-semibold p-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              >
-                <option value="Cubed Ice (75% Fill)">Cubed Ice (75% Fill)</option>
-                <option value="Crushed Ice (Full Fill)">Crushed Ice (Full Fill)</option>
-                <option value="Large Clear Sphere / Cube">Large Clear Sphere / Cube</option>
-                <option value="Neat (No Ice)">Neat (No Ice)</option>
-                <option value="Chilled (Strained)">Chilled (Strained)</option>
-              </select>
-            </div>
+            <Select
+              label="Ice Profile"
+              value={iceProfile}
+              onChange={(e) => setIceProfile(e.target.value)}
+              className="text-xs font-semibold p-2 rounded-xl"
+              options={[
+                { value: 'Cubed Ice (75% Fill)', label: 'Cubed Ice (75% Fill)' },
+                { value: 'Crushed Ice (Full Fill)', label: 'Crushed Ice (Full Fill)' },
+                { value: 'Large Clear Sphere / Cube', label: 'Large Clear Sphere / Cube' },
+                { value: 'Neat (No Ice)', label: 'Neat (No Ice)' },
+                { value: 'Chilled (Strained)', label: 'Chilled (Strained)' },
+              ]}
+            />
 
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600 block mb-1">Garnish & Serving Notes</label>
-              <input
-                type="text"
-                placeholder="e.g. Mint sprig & lime wheel"
-                value={garnish}
-                onChange={(e) => setGarnish(e.target.value)}
-                className="w-full text-xs font-semibold p-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
-              />
-            </div>
+            <Input
+              label="Garnish & Serving Notes"
+              type="text"
+              placeholder="e.g. Mint sprig & lime wheel"
+              value={garnish}
+              onChange={(e) => setGarnish(e.target.value)}
+              className="text-xs font-semibold p-2 rounded-xl"
+            />
           </div>
         </div>
 
@@ -303,7 +289,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
 
                 const estimatedCost =
                   Number(ing.quantity || 0) *
-                  Number(selectedUom?.conversion_factor || 1) *
+                  Number((selectedUom as any)?.conversionFactor ?? (selectedUom as any)?.conversion_factor ?? 1) *
                   effectiveCostPerMl *
                   (1 + Number(ing.wastage_factor_percent || 0) / 100);
 
@@ -314,8 +300,8 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                   >
                     <div className="grid grid-cols-12 gap-2 items-center">
                       {/* Item Selector */}
-                      <div className="col-span-5 relative">
-                        <select
+                      <div className="col-span-5">
+                        <Select
                           value={ing.inventory_item_id}
                           onChange={(e) => {
                             const newId = Number(e.target.value);
@@ -333,68 +319,59 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                               handleUpdateIngredient(idx, 'inventory_item_id', newId);
                             }
                           }}
-                          className="w-full appearance-none text-xs font-semibold pl-2.5 pr-7 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                        >
-                          {inventoryItems.map((item: any) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}
-                              {item.packSize ? ` (${item.packSize} ${item.dispenseUomSymbol || 'ml'})` : ''}
-                            </option>
-                          ))}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400">
-                          <ChevronDownIcon className="w-3.5 h-3.5 stroke-[2]" />
-                        </div>
+                          className="text-xs font-semibold py-2 rounded-xl"
+                          options={inventoryItems.map((item: any) => ({
+                            value: item.id,
+                            label: `${item.name}${item.packSize ? ` (${item.packSize} ${item.dispenseUomSymbol || 'ml'})` : ''}`,
+                          }))}
+                        />
                       </div>
 
                       {/* Quantity */}
                       <div className="col-span-2">
-                        <input
+                        <Input
                           type="number"
                           step="1"
                           placeholder="Qty"
                           value={ing.quantity}
                           onChange={(e) => handleUpdateIngredient(idx, 'quantity', Number(e.target.value))}
-                          className="w-full text-xs font-semibold p-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="text-xs font-semibold p-2 rounded-xl"
                         />
                       </div>
 
                       {/* UOM */}
-                      <div className="col-span-3 relative">
-                        <select
+                      <div className="col-span-3">
+                        <Select
                           value={ing.uom_id}
                           onChange={(e) => handleUpdateIngredient(idx, 'uom_id', Number(e.target.value))}
-                          className="w-full appearance-none text-xs font-semibold pl-2.5 pr-7 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 cursor-pointer focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                        >
-                          {uoms.map((u: any) => (
-                            <option key={u.id} value={u.id}>
-                              {u.symbol} ({u.name})
-                            </option>
-                          ))}
-                        </select>
-                        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400">
-                          <ChevronDownIcon className="w-3.5 h-3.5 stroke-[2]" />
-                        </div>
+                          className="text-xs font-semibold py-2 rounded-xl"
+                          options={uoms.map((u: any) => ({
+                            value: u.id,
+                            label: `${u.symbol} (${u.name})`,
+                          }))}
+                        />
                       </div>
 
                       {/* Delete */}
                       <div className="col-span-2 flex items-center justify-end">
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => handleRemoveIngredient(idx)}
-                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg transition"
+                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg"
                           title="Remove ingredient"
                         >
                           <TrashIcon className="w-4 h-4" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
 
                     {/* Active Bar Rule & Cost Preview Banner */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-200 gap-1.5">
                       {matchedRule ? (
-                        <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
-                          <SparklesIcon className="w-3.5 h-3.5 text-emerald-600" />
+                        <div className="flex items-center gap-1.5 text-primary font-medium">
+                          <SparklesIcon className="w-3.5 h-3.5 text-primary" />
                           <span>
                             Global Rule: Prioritizes <strong>{matchedRule.primaryItemName}</strong>
                             {matchedRule.primaryBottleBreakdown?.hasOpenUnit && (
@@ -408,7 +385,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                         </span>
                       )}
 
-                      <span className="font-extrabold text-emerald-700 self-end sm:self-auto">
+                      <span className="font-extrabold text-primary self-end sm:self-auto">
                         Subtotal: Rs. {estimatedCost.toFixed(2)}
                       </span>
                     </div>
@@ -421,20 +398,22 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            rounded="full"
             onClick={onClose}
-            className="px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            className="px-4 py-2 text-xs font-bold shadow-none"
           >
             Cancel
-          </button>
+          </Button>
           <Button
             type="button"
             variant="primary"
             rounded="full"
             disabled={saveRecipeMutation.isPending}
             isLoading={saveRecipeMutation.isPending}
-            onClick={() => saveRecipeMutation.mutate({ ingredients })}
+            onClick={handleSave}
             className="px-5 py-2 text-xs font-bold shadow-none"
           >
             Save Mixology Recipe

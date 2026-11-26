@@ -169,27 +169,26 @@ export const FeaturedPage: React.FC = () => {
       onDelete: handleDelete,
       onToggleStatus: handleToggleStatus,
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sections]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold text-ink tracking-tight">
             Promotional & Featured Banners
-          </h2>
-          <p className="text-sm text-slate-500">
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">
             Create promotional banners highlighted at the top of customer QR digital menus.
           </p>
         </div>
         <Button
           type="button"
           variant="primary"
-          rounded="full"
           onClick={() => handleOpenEdit(null)}
-          className="flex items-center gap-2 px-5 py-2.5 font-bold text-sm shadow-none"
         >
-          <PlusIcon className="w-5 h-5" />
+          <PlusIcon className="w-4 h-4 stroke-[2.5]" />
           <span>Create Banner</span>
         </Button>
       </div>

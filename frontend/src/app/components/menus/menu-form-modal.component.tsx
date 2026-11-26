@@ -1,7 +1,10 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormTextarea, FormSelect } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
+import { Textarea } from '@/atomic/atm.textarea';
 import { Button } from '@/atomic/atm.button';
+import { Checkbox } from '@/atomic/atm.checkbox';
 import type { MenuModel } from '@/app/models/menu.model';
 
 export interface MenuFormModalProps {
@@ -35,20 +38,20 @@ export const MenuFormModal: React.FC<MenuFormModalProps> = ({
       title={editingMenu ? 'Edit Menu' : 'Create Menu Variant'}
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Menu Name"
           placeholder="e.g. Dine-In Standard, UberEats Peak, Happy Hour"
           value={formData.name}
           onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
           required
         />
-        <FormTextarea
+        <Textarea
           label="Description"
           placeholder="Optional notes or operational schedule for this menu..."
           value={formData.description}
           onChange={(e: any) => setFormData({ ...formData, description: e.target.value })}
         />
-        <FormSelect
+        <Select
           label="Status"
           value={formData.status}
           onChange={(e: any) => setFormData({ ...formData, status: e.target.value })}
@@ -57,17 +60,13 @@ export const MenuFormModal: React.FC<MenuFormModalProps> = ({
             { value: 'INACTIVE', label: 'Inactive' },
           ]}
         />
-        <label className="flex items-center gap-3 cursor-pointer pt-2">
-          <input
-            type="checkbox"
+        <div className="pt-2">
+          <Checkbox
             checked={formData.isBaseMenu}
             onChange={(e) => setFormData({ ...formData, isBaseMenu: e.target.checked })}
-            className="w-4 h-4 rounded text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
+            label="Set as Default Base Menu for this Branch"
           />
-          <span className="text-xs font-semibold text-slate-700">
-            Set as Default Base Menu for this Branch
-          </span>
-        </label>
+        </div>
         <Button
           type="submit"
           variant="primary"
