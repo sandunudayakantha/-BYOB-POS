@@ -1,14 +1,15 @@
 import { apiClient } from "@/app/core/http/api-client";
 import { mapProductDtoToModel, type ProductDto } from "./products.dto";
-import type { ProductModel } from "@/app/models/product.model";
+import type { ProductModel, ProductType } from "@/app/models/product.model";
 
 export interface UpdateProductMutationInput {
   productId: string;
   name: string;
-  categoryId: string;
+  categoryId?: string;
   description?: string;
   prepTime?: string;
   available: boolean;
+  productType?: ProductType;
   imageFile?: File;
   imageUrl?: string;
 }
@@ -16,8 +17,9 @@ export interface UpdateProductMutationInput {
 export async function updateProductMutation(input: UpdateProductMutationInput): Promise<ProductModel> {
   const formData = new FormData();
   formData.append("name", input.name);
-  formData.append("categoryId", input.categoryId);
+  if (input.categoryId) formData.append("categoryId", input.categoryId);
   formData.append("available", String(input.available));
+  if (input.productType) formData.append("productType", input.productType);
   if (input.description) formData.append("description", input.description);
   if (input.prepTime) formData.append("prepTime", input.prepTime);
 

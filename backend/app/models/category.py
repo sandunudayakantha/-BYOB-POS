@@ -17,6 +17,7 @@ class Category(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True)
     branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    category_type: Mapped[str] = mapped_column(String(20), default="BOTH", nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default=GeneralStatus.ACTIVE.value, nullable=False)

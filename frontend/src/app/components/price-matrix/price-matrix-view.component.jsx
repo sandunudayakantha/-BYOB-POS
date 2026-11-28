@@ -369,7 +369,7 @@ const PriceMatrixView = ({ branchId }) => {
             size="sm"
             rounded="full"
             onClick={downloadCSVReport}
-            className="py-2 px-4 font-bold text-xs flex items-center justify-center gap-2 shadow-card"
+            className="font-bold flex items-center justify-center gap-2 shadow-card"
           >
             <ArrowDownTrayIcon className="w-4 h-4 text-ink-muted" />
             Export CSV
@@ -382,14 +382,14 @@ const PriceMatrixView = ({ branchId }) => {
         {isLoading ? (
           <div className="p-12 text-center space-y-4">
             <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-sm font-semibold text-slate-400">Fetching Paginated Price Matrix...</p>
+            <p className="text-sm font-semibold text-ink-muted">Fetching Paginated Price Matrix...</p>
           </div>
         ) : menus.length === 0 ? (
-          <div className="p-12 text-center text-slate-500">
+          <div className="p-12 text-center text-ink-muted">
             No menus created yet for this branch. Please create a menu first!
           </div>
         ) : products.length === 0 ? (
-          <div className="p-12 text-center text-slate-500">
+          <div className="p-12 text-center text-ink-muted">
             No catalog products matched your query.
           </div>
         ) : (
@@ -413,7 +413,7 @@ const PriceMatrixView = ({ branchId }) => {
               }}
             />
 
-            <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <div className="px-6 py-4 border-t border-theme flex items-center justify-between text-xs text-ink-muted">
               <span>
                 Showing {(currentPage - 1) * pageSize + 1} to{' '}
                 {Math.min(currentPage * pageSize, meta.total || products.length)} of {meta.total || products.length} products
@@ -425,11 +425,11 @@ const PriceMatrixView = ({ branchId }) => {
                   size="sm"
                   onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                   disabled={currentPage === 1}
-                  className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 text-slate-700"
+                  className="p-1.5 rounded-lg border border-theme disabled:opacity-40 hover:bg-surface-muted text-ink-secondary"
                 >
                   <ChevronLeftIcon className="w-4 h-4" />
                 </Button>
-                <span className="font-semibold text-slate-700">
+                <span className="font-semibold text-ink-secondary">
                   Page {currentPage} of {meta.totalPages || 1}
                 </span>
                 <Button
@@ -438,7 +438,7 @@ const PriceMatrixView = ({ branchId }) => {
                   size="sm"
                   onClick={() => setCurrentPage((p) => Math.min(p + 1, meta.totalPages || 1))}
                   disabled={currentPage >= (meta.totalPages || 1)}
-                  className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50 text-slate-700"
+                  className="p-1.5 rounded-lg border border-theme disabled:opacity-40 hover:bg-surface-muted text-ink-secondary"
                 >
                   <ChevronRightIcon className="w-4 h-4" />
                 </Button>

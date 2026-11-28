@@ -45,7 +45,7 @@ export const EditMenuItemModal: React.FC<EditMenuItemModalProps> = ({
           rounded="full"
           disabled={isSubmitting}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           Update Price
         </Button>

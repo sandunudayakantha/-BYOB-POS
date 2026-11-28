@@ -1,4 +1,10 @@
-import type { ProductModel, CategoryModel, RecipeItemModel } from "@/app/models/product.model";
+import type {
+  ProductModel,
+  CategoryModel,
+  RecipeItemModel,
+  ProductType,
+  CategoryType,
+} from "@/app/models/product.model";
 
 export interface ProductDto {
   id?: string;
@@ -17,6 +23,8 @@ export interface ProductDto {
   branchId?: string | null;
   available?: boolean;
   is_available?: boolean;
+  product_type?: ProductType | string | null;
+  productType?: ProductType | string | null;
   prep_time?: string | null;
   prepTime?: string | null;
   recipe_item_count?: number;
@@ -33,6 +41,8 @@ export interface CategoryDto {
   branchId?: string | null;
   is_active?: boolean;
   isActive?: boolean;
+  category_type?: CategoryType | string | null;
+  categoryType?: CategoryType | string | null;
   display_order?: number;
 }
 
@@ -48,10 +58,11 @@ export interface RecipeItemDto {
 
 export interface CreateProductRequestDto {
   name: string;
-  categoryId: string;
+  categoryId?: string;
   description?: string;
   prepTime?: string;
   available: boolean;
+  productType?: ProductType;
   branchId: string;
   image?: string | File;
 }
@@ -62,6 +73,7 @@ export interface UpdateProductRequestDto {
   description?: string;
   prepTime?: string;
   available?: boolean;
+  productType?: ProductType;
   image?: string | File;
 }
 
@@ -69,32 +81,38 @@ export interface CreateCategoryRequestDto {
   name: string;
   branchId: string;
   sortOrder?: number;
+  categoryType?: CategoryType;
 }
 
 export interface UpdateCategoryRequestDto {
   name: string;
   sortOrder?: number;
+  categoryType?: CategoryType;
 }
 
 export function mapCreateCategoryInputToDto(input: {
   name: string;
   branchId: string;
   sortOrder?: number;
-}): { name: string; branchId: string; sortOrder?: number } {
+  categoryType?: CategoryType;
+}): { name: string; branchId: string; sortOrder?: number; categoryType?: CategoryType } {
   return {
     name: input.name.trim(),
     branchId: input.branchId,
     sortOrder: input.sortOrder ?? 0,
+    categoryType: input.categoryType ?? 'BOTH',
   };
 }
 
 export function mapUpdateCategoryInputToDto(input: {
   name: string;
   sortOrder?: number;
-}): { name: string; sortOrder?: number } {
+  categoryType?: CategoryType;
+}): { name: string; sortOrder?: number; categoryType?: CategoryType } {
   return {
     name: input.name.trim(),
     sortOrder: input.sortOrder ?? 0,
+    ...(input.categoryType ? { categoryType: input.categoryType } : {}),
   };
 }
 
@@ -119,6 +137,7 @@ export function mapProductDtoToModel(dto: ProductDto): ProductModel {
     categoryName: resolvedCategoryName,
     branchId: String(dto.branch_id || dto.branchId || ''),
     available: dto.available ?? dto.is_available ?? true,
+    productType: (dto.product_type || dto.productType || 'FOOD') as ProductType,
     prepTime: dto.prep_time || dto.prepTime || undefined,
     recipeItemCount: dto.recipe_item_count ?? 0,
     createdAt: dto.created_at ?? undefined,
@@ -135,6 +154,7 @@ export function mapCategoryDtoToModel(dto: CategoryDto): CategoryModel {
     description: dto.description ?? undefined,
     branchId: String(dto.branch_id || dto.branchId || ''),
     isActive: dto.is_active ?? dto.isActive ?? true,
+    categoryType: (dto.category_type || dto.categoryType || 'BOTH') as CategoryType,
     displayOrder: dto.display_order ?? 0,
   };
 }

@@ -190,7 +190,7 @@ export const AdminRestaurantsPage: React.FC = () => {
             type="submit"
             variant="primary"
             disabled={isCreating}
-            className="w-full py-2.5 text-sm"
+            className="w-full"
           >
             {isCreating ? 'Provisioning...' : 'Provision Restaurant'}
           </Button>
@@ -211,7 +211,7 @@ export const AdminRestaurantsPage: React.FC = () => {
             type="submit"
             variant="primary"
             disabled={isUpdatingLimit}
-            className="w-full py-2.5 text-sm"
+            className="w-full"
           >
             {isUpdatingLimit ? 'Saving...' : 'Update Quota'}
           </Button>
@@ -233,7 +233,7 @@ export const AdminRestaurantsPage: React.FC = () => {
             type="submit"
             variant="primary"
             disabled={isResetting}
-            className="w-full py-2.5 text-sm"
+            className="w-full"
           >
             {isResetting ? 'Resetting...' : 'Set New Password'}
           </Button>

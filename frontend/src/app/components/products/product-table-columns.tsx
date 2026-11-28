@@ -36,7 +36,7 @@ export function buildProductColumns({
             {row.imageUrl || row.image ? (
               <img src={row.imageUrl || row.image} alt={row.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-slate-400">
+              <div className="w-full h-full flex items-center justify-center text-ink-muted">
                 <PhotoIcon className="w-6 h-6" />
               </div>
             )}
@@ -45,7 +45,7 @@ export function buildProductColumns({
             <div className="font-bold text-ink flex items-center gap-2 group-hover:text-primary transition-colors">
               <span>{row.name}</span>
             </div>
-            <div className="text-xs text-slate-400 line-clamp-1">{row.description || 'No description'}</div>
+            <div className="text-xs text-ink-muted line-clamp-1">{row.description || 'No description'}</div>
           </div>
         </div>
       ),
@@ -54,7 +54,7 @@ export function buildProductColumns({
       key: 'category',
       header: 'Category',
       render: (row) => (
-        <span className="font-semibold text-slate-700 dark:text-slate-300">
+        <span className="font-semibold text-ink-secondary">
           {row.categoryName || 'Unassigned'}
         </span>
       ),
@@ -62,7 +62,7 @@ export function buildProductColumns({
     {
       key: 'prepTime',
       header: 'Prep Time',
-      render: (row) => <span className="text-slate-500 dark:text-slate-400 font-medium">{row.prepTime || '15-20 mins'}</span>,
+      render: (row) => <span className="text-ink-muted font-medium">{row.prepTime || '15-20 mins'}</span>,
     },
     {
       key: 'available',
@@ -86,11 +86,11 @@ export function buildProductColumns({
           <div className="flex items-center justify-end gap-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
             <Button
               type="button"
-              variant="ghost"
+              variant="soft-primary"
               size="sm"
-              rounded="full"
+              rounded="lg"
               onClick={() => onRecipe(row)}
-              className="h-7 px-3 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap bg-primary-light text-primary border border-primary-border hover:bg-primary-border/40 shrink-0"
+              className="h-8 px-3 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               title="Configure Ingredients, Kitchen Preps and Food Cost"
             >
               <BeakerIcon className="w-3.5 h-3.5" />
@@ -100,9 +100,9 @@ export function buildProductColumns({
               type="button"
               variant="ghost"
               size="sm"
-              rounded="full"
+              rounded="lg"
               onClick={() => onFeature(row)}
-              className={`h-7 px-3 font-bold text-xs inline-flex items-center justify-center whitespace-nowrap shrink-0 border ${
+              className={`h-8 px-3 font-bold text-xs inline-flex items-center justify-center whitespace-nowrap shrink-0 border ${
                 featuredInCount > 0
                   ? 'bg-primary text-primary-contrast border-primary font-extrabold shadow-card'
                   : 'bg-surface-subtle text-ink-secondary hover:bg-surface-hover border-theme'
@@ -115,9 +115,9 @@ export function buildProductColumns({
               type="button"
               variant="ghost"
               size="sm"
-              rounded="full"
+              rounded="lg"
               onClick={() => onEdit(row)}
-              className="w-7 h-7 p-0 flex items-center justify-center border border-slate-200 text-slate-600 hover:bg-slate-100 shrink-0"
+              className="w-8 h-8 p-0 flex items-center justify-center border border-theme text-ink-secondary hover:bg-surface-hover hover:text-ink shrink-0"
               title="Edit Product"
             >
               <PencilIcon className="w-4 h-4" />
@@ -126,9 +126,9 @@ export function buildProductColumns({
               type="button"
               variant="ghost"
               size="sm"
-              rounded="full"
+              rounded="lg"
               onClick={() => onDelete(row)}
-              className="w-7 h-7 p-0 flex items-center justify-center border border-rose-200 text-rose-600 hover:bg-rose-50 shrink-0"
+              className="w-8 h-8 p-0 flex items-center justify-center border border-danger-border text-danger hover:bg-danger-bg shrink-0"
               title="Delete Product"
             >
               <TrashIcon className="w-4 h-4" />

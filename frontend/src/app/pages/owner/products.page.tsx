@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBranch } from '@/contexts/BranchContext';
 import { useProductsUseCase } from '@/app/domain/products/use-products.use-case';
@@ -61,6 +61,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
   });
 
   const { categories } = useCategoriesUseCase({ branchId });
+  const foodCategories = useMemo(
+    () => categories.filter((c) => c.categoryType !== 'BEVERAGE'),
+    [categories]
+  );
   const { sections: featuredSections } = useFeaturedSectionsUseCase({ branchId });
 
   const { products, meta, isLoading } = useProductsUseCase({
@@ -68,6 +72,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     page: currentPage,
     limit: pageSize,
     search: searchTerm,
+    productType: 'FOOD',
   });
 
   const { createProduct, isSubmitting: isCreating } = useCreateProductUseCase(branchId);
@@ -93,7 +98,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       setEditingProduct(null);
       setFormData({
         name: '',
-        categoryId: categories[0]?._id || '',
+        categoryId: foodCategories[0]?.id || foodCategories[0]?._id || '',
         description: '',
         prepTime: '15-20 mins',
         image: '',
@@ -140,6 +145,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          productType: editingProduct.productType || 'FOOD',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
         });
@@ -152,6 +158,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          productType: 'FOOD',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
         });
@@ -206,20 +213,19 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       {!embedded && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            <h2 className="text-2xl font-extrabold text-ink">
               Menu Products ({activeBranch?.name})
             </h2>
-            <p className="text-sm text-slate-500">Manage dishes, pricing, preparation standards, and recipes.</p>
+            <p className="text-sm text-ink-muted">Manage dishes, pricing, preparation standards, and recipes.</p>
           </div>
           <Button
             type="button"
             variant="primary"
             size="md"
-            rounded="full"
+            rounded="lg"
             onClick={() => handleOpenEdit(null)}
-            className="flex items-center justify-center gap-2 py-2.5 px-5 font-bold text-sm shadow-none transition active:scale-95"
           >
-            <PlusIcon className="w-5 h-5 stroke-[2.5]" />
+            <PlusIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Add Product</span>
           </Button>
         </div>
@@ -227,23 +233,22 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
 
       {embedded && (
         <div className="flex justify-between items-center gap-4">
-          <p className="text-xs font-semibold text-slate-400">Catalog inventory items for {activeBranch?.name}.</p>
+          <p className="text-xs font-semibold text-ink-muted">Catalog inventory items for {activeBranch?.name}.</p>
           <Button
             type="button"
             variant="primary"
             size="md"
-            rounded="full"
+            rounded="lg"
             onClick={() => handleOpenEdit(null)}
-            className="flex items-center justify-center gap-2 py-2.5 px-5 font-bold text-sm shadow-sm transition active:scale-95"
           >
-            <PlusIcon className="w-5 h-5 stroke-[2.5]" />
+            <PlusIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Add Product</span>
           </Button>
         </div>
       )}
 
       <div className="relative max-w-sm w-full">
-        <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" />
+        <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none z-10" />
         <Input
           type="text"
           placeholder="Search products by name..."
@@ -269,7 +274,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       />
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-slate-500 pt-2">
+        <div className="flex items-center justify-between text-xs text-ink-muted pt-2">
           <span>
             Showing {(currentPage - 1) * pageSize + 1} - {Math.min(currentPage * pageSize, meta.total)} of {meta.total} products
           </span>
@@ -280,11 +285,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
               size="sm"
               disabled={currentPage <= 1}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 disabled:pointer-events-none"
+              className="p-1.5 rounded-lg border border-theme disabled:opacity-30 disabled:pointer-events-none"
             >
               <ChevronLeftIcon className="w-4 h-4" />
             </Button>
-            <span className="font-bold text-slate-700 dark:text-slate-300">
+            <span className="font-bold text-ink-secondary">
               {currentPage} / {meta.totalPages}
             </span>
             <Button
@@ -293,7 +298,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
               size="sm"
               disabled={currentPage >= meta.totalPages}
               onClick={() => setCurrentPage((p) => Math.min(meta.totalPages, p + 1))}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 disabled:pointer-events-none"
+              className="p-1.5 rounded-lg border border-theme disabled:opacity-30 disabled:pointer-events-none"
             >
               <ChevronRightIcon className="w-4 h-4" />
             </Button>
@@ -308,7 +313,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
         editingProduct={editingProduct}
         formData={formData}
         setFormData={setFormData}
-        categories={categories}
+        categories={foodCategories}
         imageFile={imageFile}
         setImageFile={setImageFile}
         imagePreview={imagePreview}

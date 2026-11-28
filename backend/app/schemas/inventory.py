@@ -344,6 +344,13 @@ class RawInventoryBatchResponse(BaseModel):
 
 
 # ----------------- Bar Dispense Rule Schemas -----------------
+class CustomShotSchema(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., min_length=1, max_length=60, description="Custom shot label (e.g. Large, Pitcher)")
+    volume_ml: Decimal = Field(..., gt=0, description="Pour volume in ml")
+
+
 class BarDispenseRuleBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -353,6 +360,7 @@ class BarDispenseRuleBase(BaseModel):
     fallback_inventory_item_id: Optional[int] = Field(default=None, description="Optional secondary packaging bottle if primary is out of stock")
     shot_single_ml: Decimal = Field(default=Decimal("25.00"), ge=0, description="Standard single shot volume in ml")
     shot_double_ml: Decimal = Field(default=Decimal("50.00"), ge=0, description="Standard double shot volume in ml")
+    custom_shots: list[CustomShotSchema] = Field(default_factory=list, description="Custom named shot volumes in ml")
     notes: Optional[str] = Field(default="", max_length=300)
     is_active: bool = Field(default=True)
 
@@ -370,6 +378,7 @@ class BarDispenseRuleUpdate(BaseModel):
     fallback_inventory_item_id: Optional[int] = Field(default=None)
     shot_single_ml: Optional[Decimal] = Field(default=None, ge=0)
     shot_double_ml: Optional[Decimal] = Field(default=None, ge=0)
+    custom_shots: Optional[list[CustomShotSchema]] = None
     notes: Optional[str] = Field(default=None, max_length=300)
     is_active: Optional[bool] = None
 

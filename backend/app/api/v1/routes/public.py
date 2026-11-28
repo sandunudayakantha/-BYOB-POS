@@ -23,6 +23,7 @@ def get_public_menu(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
     categoryId: Optional[str] = Query(default=None),
+    productType: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
@@ -62,6 +63,10 @@ def get_public_menu(
         )
     )
 
+    # Filter by product type (FOOD / BEVERAGE) if specified and not 'ALL'
+    if productType and productType.upper() in ("FOOD", "BEVERAGE"):
+        query = query.filter(Product.product_type == productType.upper())
+
     # Filter by category if specified and not 'ALL'
     if categoryId and categoryId != "ALL":
         try:
@@ -90,9 +95,14 @@ def get_public_menu(
         .all()
     )
 
-    # Active featured sections (only on page 1 and without active search/category filter)
+    # Active featured sections (only on page 1 and without active search/category/productType filter)
     featured_sections_data = []
-    if page == 1 and not search and (not categoryId or categoryId == "ALL"):
+    if (
+        page == 1
+        and not search
+        and (not categoryId or categoryId == "ALL")
+        and (not productType or productType.upper() == "ALL")
+    ):
         now = datetime.now(timezone.utc)
         featured_sections = (
             db.query(FeaturedSection)
@@ -155,6 +165,7 @@ def get_public_menu(
                 {
                     "_id": c.id,
                     "name": c.name,
+                    "categoryType": c.category_type,
                     "sortOrder": c.sort_order,
                 }
                 for c in categories
@@ -168,6 +179,7 @@ def get_public_menu(
                     "product": {
                         "_id": item.product.id,
                         "name": item.product.name,
+                        "productType": item.product.product_type,
                         "description": item.product.description or "",
                         "image": item.product.image or "",
                         "prepTime": item.product.prep_time or "15-20 mins",

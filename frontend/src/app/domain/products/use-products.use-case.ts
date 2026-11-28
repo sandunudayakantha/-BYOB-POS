@@ -3,7 +3,7 @@ import { productsQuery, type ProductsQueryParams, type ProductsQueryResult } fro
 
 export function useProductsUseCase(params: ProductsQueryParams) {
   const query = useQuery<ProductsQueryResult, Error>({
-    queryKey: ["products", params.branchId, params.page, params.limit, params.search, params.categoryId],
+    queryKey: ["products", params.branchId, params.page, params.limit, params.search, params.categoryId, params.productType],
     queryFn: () => productsQuery(params),
     enabled: Boolean(params.branchId),
   });

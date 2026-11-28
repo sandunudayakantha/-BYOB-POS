@@ -113,7 +113,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {mobileOpen && (
         <div
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 top-[70px] z-20 bg-ink/40 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 top-[70px] z-20 bg-black/60 backdrop-blur-sm md:hidden"
         />
       )}
 

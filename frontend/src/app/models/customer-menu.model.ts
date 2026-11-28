@@ -16,6 +16,7 @@ export interface CustomerCategoryModel {
   _id: string;
   id?: string;
   name: string;
+  categoryType?: "FOOD" | "BEVERAGE" | "BOTH";
   icon?: string | null;
 }
 
@@ -23,6 +24,7 @@ export interface CustomerProductModel {
   _id: string;
   id?: string;
   name: string;
+  productType?: "FOOD" | "BEVERAGE";
   description?: string | null;
   price?: number;
   image?: string | null;

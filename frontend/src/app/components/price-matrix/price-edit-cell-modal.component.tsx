@@ -37,19 +37,19 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
     >
       {editingCell && (
         <form onSubmit={onSavePrice} className="space-y-4">
-          <div className="p-3 bg-slate-50 rounded-xl text-xs space-y-1 border border-slate-200">
-            <p className="text-slate-500">
-              Menu Column: <strong className="text-slate-900">{editingCell.menuName}</strong>
+          <div className="p-3 bg-surface-muted rounded-xl text-xs space-y-1 border border-theme">
+            <p className="text-ink-muted">
+              Menu Column: <strong className="text-ink">{editingCell.menuName}</strong>
             </p>
             {basePriceForCell !== undefined && baseMenu?._id !== editingCell.menuId && (
-              <p className="text-slate-500">
+              <p className="text-ink-muted">
                 Base Menu Reference Price: <strong className="text-primary">LKR {Number(basePriceForCell).toFixed(2)}</strong>
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-ink-secondary uppercase tracking-wider mb-1">
               Menu Item Price (LKR)
             </label>
             <Input
@@ -69,7 +69,7 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
               type="submit"
               variant="primary"
               disabled={isSaving}
-              className="flex-1 py-2.5 text-sm"
+              className="flex-1"
               icon={PencilSquareIcon}
             >
               {isSaving ? 'Saving...' : editingCell.menuItemId ? 'Update Price' : 'Add to Menu'}

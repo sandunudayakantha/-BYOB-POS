@@ -222,7 +222,13 @@ export const RawMaterialsTab: React.FC<RawMaterialsTabProps> = ({
             Kitchen ingredients, direct resale products, and bar beverages with dual-unit bottle & liquid tracking.
           </p>
         </div>
-        <Button type="button" variant="primary" size="sm" onClick={onOpenAddModal}>
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          rounded="lg"
+          onClick={onOpenAddModal}
+        >
           <PlusIcon className="w-4 h-4 stroke-[2.5]" />
           <span>Add Item</span>
         </Button>

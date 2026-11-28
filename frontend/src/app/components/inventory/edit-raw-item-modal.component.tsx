@@ -81,11 +81,13 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
             isActive,
             canMakePreps,
             packSize:
-              item.itemType === "BAR_BEVERAGE" || (item.itemType === "DIRECT_RESALE" && enableDualUnit)
+              (item.itemType === "BAR_BEVERAGE" || item.itemType === "DIRECT_RESALE") && enableDualUnit
                 ? Number(packSize) || undefined
                 : undefined,
             dispenseUomId:
-              (item.itemType === "BAR_BEVERAGE" || (item.itemType === "DIRECT_RESALE" && enableDualUnit)) && dispenseUomId
+              (item.itemType === "BAR_BEVERAGE" || item.itemType === "DIRECT_RESALE") &&
+              enableDualUnit &&
+              dispenseUomId
                 ? Number(dispenseUomId)
                 : undefined,
           });
@@ -142,20 +144,16 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-primary-light/60 border border-primary-border space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-primary block">
-                {item.itemType === "BAR_BEVERAGE"
-                  ? "Dual-Unit Dispensing Configuration"
-                  : "Bar Pour & Mocktail Tracking (Dual-Unit: Bottle/Can ⇄ ml)"}
+                Bar Pour & Mocktail Tracking (Dual-Unit: Bottle/Can ⇄ ml)
               </span>
-              {item.itemType === "DIRECT_RESALE" && (
-                <Checkbox
-                  id="edit-enable-dual-unit"
-                  checked={enableDualUnit}
-                  onChange={(e) => setEnableDualUnit(e.target.checked)}
-                  label="Enable ml Pouring"
-                />
-              )}
+              <Checkbox
+                id="edit-enable-dual-unit"
+                checked={enableDualUnit}
+                onChange={(e) => setEnableDualUnit(e.target.checked)}
+                label="Enable ml Pouring"
+              />
             </div>
-            {(item.itemType === "BAR_BEVERAGE" || enableDualUnit) && (
+            {enableDualUnit && (
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <Input
                   label={`Capacity per ${item.uomSymbol || "Bottle"}`}
@@ -203,7 +201,7 @@ export const EditRawItemModal: React.FC<EditRawItemModalProps> = ({
           variant="primary"
           disabled={isPending}
           isLoading={isPending}
-          className="w-full py-2.5 font-bold text-sm"
+          className="w-full font-bold"
         >
           {isPending ? "Saving Changes..." : "Save Item Changes"}
         </Button>

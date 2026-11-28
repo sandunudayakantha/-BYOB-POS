@@ -97,7 +97,7 @@ export const BranchImportModal: React.FC<BranchImportModalProps> = ({
           variant="primary"
           disabled={isSubmitting || !importData.sourceBranchId || !importData.targetBranchId}
           isLoading={isSubmitting}
-          className="w-full py-2.5 font-bold text-sm"
+          className="w-full font-bold"
         >
           {isSubmitting ? 'Importing Catalog...' : 'Start Catalog Copy'}
         </Button>

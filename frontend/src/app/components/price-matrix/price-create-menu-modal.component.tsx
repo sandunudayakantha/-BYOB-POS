@@ -67,9 +67,9 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
           ]}
         />
 
-        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+        <div className="pt-2 border-t border-theme text-xs text-ink-muted">
           <p>
-            ★ <span className="font-semibold text-slate-700 dark:text-slate-300">Note:</span> New menus are created as standard menus. You can designate this menu as the branch Base Menu anytime using the star (★) action button.
+            ★ <span className="font-semibold text-ink-secondary">Note:</span> New menus are created as standard menus. You can designate this menu as the branch Base Menu anytime using the star (★) action button.
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
           rounded="full"
           disabled={isSubmitting}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none flex items-center justify-center gap-2"
+          className="w-full font-bold shadow-none flex items-center justify-center gap-2"
         >
           <PlusIcon className="w-4 h-4 stroke-[2.5]" />
           <span>{isSubmitting ? 'Creating Menu...' : 'Create Menu'}</span>

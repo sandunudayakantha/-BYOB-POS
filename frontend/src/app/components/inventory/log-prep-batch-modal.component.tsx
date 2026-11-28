@@ -268,7 +268,7 @@ export const LogPrepBatchModal: React.FC<LogPrepBatchModalProps> = ({
           rounded="full"
           disabled={isPending}
           isLoading={isPending}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           {isPending ? "Processing Batch..." : "Confirm Batch & Update Stock"}
         </Button>

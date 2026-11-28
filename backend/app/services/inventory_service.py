@@ -260,14 +260,28 @@ class InventoryService:
         db.refresh(item)
 
         # Auto-create menu product if requested (e.g. for DIRECT_RESALE cans/bottles)
-        if payload.auto_create_menu_product and payload.category_id:
+        if payload.auto_create_menu_product:
             from app.models.product import Product
             from app.models.inventory import ProductRecipeItem
+            from app.services.product_service import ProductService
+
+            target_cat_id = payload.category_id
+            if not target_cat_id:
+                target_cat_id = ProductService.resolve_or_create_beverage_category(
+                    db, restaurant_id=restaurant_id, branch_id=branch_id
+                )
+
+            prod_type = (
+                "BEVERAGE"
+                if payload.item_type in ("DIRECT_RESALE", "BAR_BEVERAGE")
+                else "FOOD"
+            )
             prod = Product(
                 restaurant_id=restaurant_id,
                 branch_id=branch_id,
-                category_id=payload.category_id,
+                category_id=target_cat_id,
                 name=payload.name,
+                product_type=prod_type,
                 description=f"Direct consumption item: {payload.name}",
                 available=True,
             )
@@ -1105,6 +1119,7 @@ class InventoryService:
             "fallback_inventory_item_id": rule.fallback_inventory_item_id,
             "shot_single_ml": float(rule.shot_single_ml),
             "shot_double_ml": float(rule.shot_double_ml),
+            "custom_shots": rule.custom_shots or [],
             "notes": rule.notes or "",
             "is_active": rule.is_active,
             "primary_item_name": p_item.name if p_item else None,
@@ -1152,6 +1167,10 @@ class InventoryService:
             fallback_inventory_item_id=payload.fallback_inventory_item_id,
             shot_single_ml=payload.shot_single_ml,
             shot_double_ml=payload.shot_double_ml,
+            custom_shots=[
+                {"name": s.name.strip(), "volume_ml": float(s.volume_ml)}
+                for s in (payload.custom_shots or [])
+            ],
             notes=payload.notes or "",
             is_active=payload.is_active,
         )
@@ -1203,6 +1222,11 @@ class InventoryService:
             rule.shot_single_ml = payload.shot_single_ml
         if payload.shot_double_ml is not None:
             rule.shot_double_ml = payload.shot_double_ml
+        if payload.custom_shots is not None:
+            rule.custom_shots = [
+                {"name": s.name.strip(), "volume_ml": float(s.volume_ml)}
+                for s in payload.custom_shots
+            ]
         if payload.notes is not None:
             rule.notes = payload.notes
         if payload.is_active is not None:

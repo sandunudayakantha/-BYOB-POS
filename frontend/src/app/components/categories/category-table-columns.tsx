@@ -21,6 +21,16 @@ export function buildCategoryColumns({
       render: (row) => <span className="font-bold text-ink">{row.name}</span>,
     },
     {
+      key: 'categoryType',
+      header: 'Type',
+      render: (row) => {
+        const type = row.categoryType || 'BOTH';
+        const variant = type === 'BEVERAGE' ? 'info' : type === 'FOOD' ? 'warning' : 'default';
+        const label = type === 'BEVERAGE' ? 'Beverage' : type === 'FOOD' ? 'Food' : 'Both';
+        return <Badge variant={variant}>{label}</Badge>;
+      },
+    },
+    {
       key: 'displayOrder',
       header: 'Display Priority Order',
       render: (row) => <span className="font-semibold text-ink-secondary">{row.displayOrder ?? 0}</span>,
@@ -42,20 +52,22 @@ export function buildCategoryColumns({
         <div className="flex items-center justify-end gap-2">
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             size="sm"
+            rounded="lg"
             onClick={() => onEdit(row)}
-            className="p-1.5"
+            className="w-8 h-8 p-0 flex items-center justify-center border border-theme text-ink-secondary hover:bg-surface-hover hover:text-ink"
             title="Edit Category"
           >
             <PencilIcon className="w-4 h-4" />
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
+            rounded="lg"
             onClick={() => onDelete(row)}
-            className="p-1.5 border-danger-border text-danger hover:bg-danger-bg/40"
+            className="w-8 h-8 p-0 flex items-center justify-center border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete Category"
           >
             <TrashIcon className="w-4 h-4" />

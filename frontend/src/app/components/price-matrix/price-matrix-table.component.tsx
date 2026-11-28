@@ -29,17 +29,17 @@ export const PriceMatrixTable: React.FC<PriceMatrixTableProps> = ({
       {/* eslint-disable-next-line react/forbid-elements -- 2D sticky-column price matrix */}
       <table className="w-full text-left border-collapse">
         <thead>
-          <tr className="border-b border-slate-200 text-xs font-extrabold text-slate-500 uppercase tracking-wider">
-            <th className="px-6 py-4 sticky top-0 left-0 z-30 bg-slate-50/95 backdrop-blur-sm border-r border-b border-slate-200 min-w-[260px] shadow-sm">
+          <tr className="border-b border-theme text-xs font-extrabold text-ink-muted uppercase tracking-wider">
+            <th className="px-6 py-4 sticky top-0 left-0 z-30 bg-surface-muted backdrop-blur-sm border-r border-b border-theme min-w-[260px] shadow-sm">
               Product Details
             </th>
             {menus.map((m) => (
               <th
                 key={m._id}
-                className="px-6 py-3 text-center min-w-[170px] sticky top-0 z-20 bg-slate-50/95 backdrop-blur-sm border-b border-slate-200 shadow-sm"
+                className="px-6 py-3 text-center min-w-[170px] sticky top-0 z-20 bg-surface-muted backdrop-blur-sm border-b border-theme shadow-sm"
               >
                 <div className="flex flex-col items-center gap-1">
-                  <span className="font-extrabold text-slate-900 text-sm block">
+                  <span className="font-extrabold text-ink text-sm block">
                     {m.name}
                   </span>
                   {m.isBaseMenu ? (
@@ -89,18 +89,18 @@ export const PriceMatrixTable: React.FC<PriceMatrixTableProps> = ({
             const hasVariance = new Set(prices).size > 1;
 
             return (
-              <tr key={pId} className="hover:bg-slate-50/70 transition">
-                <td className="px-6 py-4 sticky left-0 z-10 bg-white border-r border-slate-200 shadow-sm">
+              <tr key={pId} className="hover:bg-surface-muted transition">
+                <td className="px-6 py-4 sticky left-0 z-10 bg-surface border-r border-theme shadow-sm">
                   <div className="flex items-center gap-3">
                     {prod.image ? (
-                      <img src={prod.image} alt={prod.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200" />
+                      <img src={prod.image} alt={prod.name} className="w-10 h-10 rounded-xl object-cover border border-theme" />
                     ) : (
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 font-bold">
+                      <div className="w-10 h-10 rounded-xl bg-surface-subtle flex items-center justify-center text-ink-muted font-bold">
                         <PhotoIcon className="w-5 h-5" />
                       </div>
                     )}
                     <div>
-                      <div className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                      <div className="font-bold text-ink text-sm flex items-center gap-2">
                         <span>{prod.name}</span>
                         {hasVariance && (
                           <span className="px-2 py-0.5 text-[9px] font-extrabold rounded-full bg-primary-light text-primary border border-primary-border">
@@ -108,7 +108,7 @@ export const PriceMatrixTable: React.FC<PriceMatrixTableProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
+                      <div className="text-xs text-ink-muted flex items-center gap-2 mt-0.5">
                         <span>{prod.category?.name || 'General'}</span>
                         <span>•</span>
                         <span>{prod.prepTime || '15 mins'}</span>

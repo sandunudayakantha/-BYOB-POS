@@ -86,7 +86,7 @@ export const LoginPage: React.FC = () => {
             variant="primary"
             disabled={loading}
             isLoading={loading}
-            className="w-full py-3 font-bold text-sm"
+            className="w-full font-bold"
           >
             {loading ? (
               <span>Signing in...</span>

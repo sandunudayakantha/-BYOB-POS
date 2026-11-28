@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { apiClient } from "@/app/core/http/api-client";
 import { CustomerMenuHeader } from "@/app/components/customer-menu/customer-menu-header.component";
-import { CustomerSearchBar } from "@/app/components/customer-menu/customer-search-bar.component";
+import { CustomerSearchBar, type CustomerProductTypeFilter } from "@/app/components/customer-menu/customer-search-bar.component";
 import { CustomerFeaturedSections } from "@/app/components/customer-menu/customer-featured-sections.component";
 import { CustomerProductDetailDrawer } from "@/app/components/customer-menu/customer-product-detail-drawer.component";
 import { Button } from "@/atomic/atm.button";
@@ -18,6 +18,7 @@ import { mapCustomerMenuDtoToModel, type CustomerMenuDto } from "@/app/data/http
 export const CustomerMenuPage: React.FC = () => {
   const { token } = useParams<{ token: string }>();
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProductType, setSelectedProductType] = useState<CustomerProductTypeFilter>("ALL");
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
   const [selectedProduct, setSelectedProduct] = useState<(CustomerProductModel & { price?: number }) | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -85,23 +86,36 @@ export const CustomerMenuPage: React.FC = () => {
   const [error, setError] = useState<any>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
+  const handleProductTypeSelect = (type: CustomerProductTypeFilter) => {
+    if (type === selectedProductType && selectedCategoryId === "ALL") return;
+    setSelectedProductType(type);
+    setSelectedCategoryId("ALL");
+    setPage(1);
+    setHasMore(false);
+    setInitialLoading(true);
+  };
+
   const handleCategorySelect = (catId: string) => {
+    if (catId === selectedCategoryId) return;
     setSelectedCategoryId(catId);
     setPage(1);
-    setMenuItemsList([]);
+    setHasMore(false);
+    setInitialLoading(true);
   };
 
   const handleSearchChange = (val: string) => {
+    if (val === searchQuery) return;
     setSearchQuery(val);
     setPage(1);
-    setMenuItemsList([]);
+    setHasMore(false);
+    setInitialLoading(true);
   };
 
   useEffect(() => {
     let isCancelled = false;
 
     const fetchMenuPage = async () => {
-      if (page === 1 && menuItemsList.length === 0) {
+      if (page === 1) {
         setInitialLoading(true);
       } else {
         setIsFetchingNextPage(true);
@@ -109,7 +123,13 @@ export const CustomerMenuPage: React.FC = () => {
 
       try {
         const res = await apiClient.get<any>(`/public/menu/${token}`, {
-          params: { page, limit: 10, categoryId: selectedCategoryId, search: searchQuery },
+          params: {
+            page,
+            limit: 10,
+            categoryId: selectedCategoryId,
+            productType: selectedProductType !== "ALL" ? selectedProductType : undefined,
+            search: searchQuery,
+          },
         });
 
         if (!isCancelled) {
@@ -155,8 +175,7 @@ export const CustomerMenuPage: React.FC = () => {
     return () => {
       isCancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, page, selectedCategoryId, searchQuery]);
+  }, [token, page, selectedProductType, selectedCategoryId, searchQuery]);
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
@@ -164,7 +183,13 @@ export const CustomerMenuPage: React.FC = () => {
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !isFetchingNextPage && !initialLoading) {
+        if (
+          entries[0].isIntersecting &&
+          hasMore &&
+          !isFetchingNextPage &&
+          !initialLoading &&
+          menuItemsList.length > 0
+        ) {
           setPage((prev) => prev + 1);
         }
       },
@@ -175,7 +200,7 @@ export const CustomerMenuPage: React.FC = () => {
     return () => {
       if (sentinel) observer.unobserve(sentinel);
     };
-  }, [hasMore, isFetchingNextPage, initialLoading]);
+  }, [hasMore, isFetchingNextPage, initialLoading, menuItemsList.length]);
 
   if (initialLoading && !menuData) {
     return (
@@ -202,40 +227,66 @@ export const CustomerMenuPage: React.FC = () => {
 
   const { restaurant, branch, tableName, categories, featuredSections, meta } = menuData;
 
+  const activeCategoryName =
+    selectedCategoryId !== "ALL"
+      ? categories.find((c) => c._id === selectedCategoryId)?.name
+      : undefined;
+
+  const sectionHeading =
+    activeCategoryName ||
+    (selectedProductType === "FOOD"
+      ? "Food Menu"
+      : selectedProductType === "BEVERAGE"
+      ? "Bar & Beverages"
+      : "Premium A la carte");
+
   return (
     <div className="min-h-screen bg-customer-bg text-white pb-4 font-sans selection:bg-orange-500 selection:text-white">
       <CustomerMenuHeader restaurant={restaurant} branch={branch} tableName={tableName} />
       <CustomerSearchBar
         searchQuery={searchQuery}
+        selectedProductType={selectedProductType}
         selectedCategoryId={selectedCategoryId}
         categories={categories}
         onSearchChange={handleSearchChange}
+        onProductTypeSelect={handleProductTypeSelect}
         onCategorySelect={handleCategorySelect}
       />
 
       <div className="max-w-md mx-auto px-4 pt-5 pb-2 space-y-6">
-        {featuredSections.length > 0 && !searchQuery && (
-          <CustomerFeaturedSections
-            featuredSections={featuredSections}
-            menuItemsList={menuItemsList}
-            onOpenProductDetail={handleOpenProductDetail}
-          />
-        )}
+        {featuredSections.length > 0 &&
+          !searchQuery &&
+          selectedProductType === "ALL" &&
+          selectedCategoryId === "ALL" && (
+            <CustomerFeaturedSections
+              featuredSections={featuredSections}
+              menuItemsList={menuItemsList}
+              onOpenProductDetail={handleOpenProductDetail}
+            />
+          )}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-sm font-black text-white tracking-wide">Premium A la carte</h3>
+            <h3 className="text-sm font-black text-white tracking-wide">{sectionHeading}</h3>
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
               {meta.total !== undefined ? `${meta.total} Total` : `${menuItemsList.length} Items`}
             </span>
           </div>
 
-          {menuItemsList.length === 0 && !isFetchingNextPage ? (
+          {initialLoading ? (
+            <div className="p-10 flex flex-col items-center justify-center gap-3 bg-customer-surface rounded-3xl border border-slate-800 text-orange-400 text-xs font-bold">
+              <div className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+              <span>Loading menu items...</span>
+            </div>
+          ) : menuItemsList.length === 0 && !isFetchingNextPage ? (
             <div className="p-10 text-center bg-customer-surface rounded-3xl border border-slate-800 text-slate-500 text-xs">
               No gourmet items match your search.
             </div>
           ) : (
-            <div className="space-y-3">
+            <div
+              key={`${selectedProductType}-${selectedCategoryId}`}
+              className="space-y-3 animate-apple-enter"
+            >
               {menuItemsList.map((item) => {
                 const prod = item.product;
                 if (!prod || !prod.name) return null;

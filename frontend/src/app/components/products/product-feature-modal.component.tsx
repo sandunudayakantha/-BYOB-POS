@@ -23,12 +23,12 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Feature "${product.name}" on Banners`}>
       <div className="space-y-4">
-        <p className="text-xs text-slate-500">
-          Select which promotional banners should feature <span className="font-bold text-slate-900">{product.name}</span> on the customer QR menu:
+        <p className="text-xs text-ink-muted">
+          Select which promotional banners should feature <span className="font-bold text-ink">{product.name}</span> on the customer QR menu:
         </p>
 
         {featuredSections.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+          <div className="p-8 text-center text-xs text-ink-muted bg-surface-muted rounded-2xl border border-dashed border-theme">
             No featured banners created yet for this branch. Please create a banner first under the Featured Banners menu.
           </div>
         ) : (
@@ -67,8 +67,8 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                       <FireIcon className="w-5 h-5" />
                     </div>
                     <div>
-                      <h4 className="font-bold text-xs text-slate-900">{section.title}</h4>
-                      <p className="text-[10px] text-slate-400">{section.description || 'Promotional section'}</p>
+                      <h4 className="font-bold text-xs text-ink">{section.title}</h4>
+                      <p className="text-[10px] text-ink-muted">{section.description || 'Promotional section'}</p>
                     </div>
                   </div>
 
@@ -79,7 +79,7 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 ${
                       isIncluded
                         ? 'bg-primary text-primary-contrast shadow-sm hover:bg-primary-hover'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        : 'bg-surface-subtle text-ink-secondary hover:bg-surface-hover'
                     }`}
                   >
                     {isIncluded ? (
@@ -103,7 +103,7 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
             type="button"
             variant="primary"
             onClick={onClose}
-            className="py-2 px-4 rounded-xl font-bold text-xs"
+            className="rounded-xl font-bold"
           >
             Done
           </Button>

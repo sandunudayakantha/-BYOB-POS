@@ -10,6 +10,8 @@ export interface CustomerProductDto {
   _id?: string;
   id?: string;
   name: string;
+  product_type?: string | null;
+  productType?: string | null;
   description?: string | null;
   price?: number;
   image?: string | null;
@@ -29,6 +31,8 @@ export interface CustomerCategoryDto {
   _id?: string;
   id?: string;
   name: string;
+  category_type?: string | null;
+  categoryType?: string | null;
   icon?: string | null;
 }
 
@@ -83,6 +87,7 @@ export function mapCustomerProductDtoToModel(dto: CustomerProductDto): CustomerP
     _id: resolvedId,
     id: resolvedId,
     name: dto.name || "",
+    productType: (dto.productType || dto.product_type || undefined) as "FOOD" | "BEVERAGE" | undefined,
     description: dto.description || null,
     price: dto.price !== undefined ? Number(dto.price) : undefined,
     image: dto.image || null,
@@ -115,6 +120,7 @@ export function mapCustomerCategoryDtoToModel(dto: CustomerCategoryDto): Custome
     _id: resolvedId,
     id: resolvedId,
     name: dto.name || "",
+    categoryType: (dto.categoryType || dto.category_type || "BOTH") as "FOOD" | "BEVERAGE" | "BOTH",
     icon: dto.icon || null,
   };
 }

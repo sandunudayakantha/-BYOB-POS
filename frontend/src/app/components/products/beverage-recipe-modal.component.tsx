@@ -78,18 +78,30 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
     }
   };
 
+  const beverageInventoryItems = React.useMemo(() => {
+    const usedIds = new Set(ingredients.map((ing) => Number(ing.inventory_item_id)));
+    return inventoryItems.filter(
+      (item) =>
+        item.itemType === 'BAR_BEVERAGE' ||
+        item.itemType === 'DIRECT_RESALE' ||
+        Boolean(item.packSize && Number(item.packSize) > 0) ||
+        usedIds.has(item.id)
+    );
+  }, [inventoryItems, ingredients]);
+
   const mlUom = uoms.find((u: any) => u.symbol.toLowerCase() === 'ml') || uoms[0];
 
   const handleAddIngredient = () => {
-    if (inventoryItems.length === 0 || uoms.length === 0) {
-      toast.error('Please configure inventory items first.');
+    if (beverageInventoryItems.length === 0 || uoms.length === 0) {
+      toast.error('Please add a Retail / Bar Beverage item in Inventory first.');
       return;
     }
+    const defaultItem = beverageInventoryItems[0];
     setIngredients([
       ...ingredients,
       {
-        inventory_item_id: inventoryItems[0].id,
-        uom_id: mlUom?.id || uoms[0].id,
+        inventory_item_id: defaultItem.id,
+        uom_id: defaultItem.dispenseUomId || (defaultItem as any).dispense_uom_id || mlUom?.id || uoms[0].id,
         quantity: 100, // 100 ml default for beverage mixes
         wastage_factor_percent: 0,
       },
@@ -152,29 +164,29 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
       <div className="space-y-5">
         {/* Costing & Pour Metric Banner */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <div className="p-3.5 rounded-2xl bg-surface-muted border border-theme flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center border border-primary-border shrink-0">
               <CalculatorIcon className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Pour Cost (COGS)</span>
-              <span className="text-lg font-black text-slate-900">Rs. {totalCost.toFixed(2)}</span>
+              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider block">Pour Cost (COGS)</span>
+              <span className="text-lg font-black text-ink">Rs. {totalCost.toFixed(2)}</span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <div className="p-3.5 rounded-2xl bg-surface-muted border border-theme flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center border border-primary-border shrink-0">
               <BeakerIcon className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Menu Selling Price</span>
-              <span className="text-lg font-black text-slate-900">
+              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider block">Menu Selling Price</span>
+              <span className="text-lg font-black text-ink">
                 Rs. {sellingPrice.toFixed(2)}
               </span>
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <div className="p-3.5 rounded-2xl bg-surface-muted border border-theme flex items-center gap-3">
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
               pourCostPercent > 35
                 ? 'bg-rose-50 text-rose-600 border-rose-200'
@@ -194,8 +206,8 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
         </div>
 
         {/* Bar Specs / Glassware & Ice */}
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+        <div className="p-4 rounded-2xl bg-surface-muted border border-theme space-y-3">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
             Bar Service Specifications
           </span>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -243,7 +255,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
         {/* Liquid Ingredients List */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
               Pour Ingredients & Mixers ({ingredients.length})
             </span>
             <Button
@@ -252,7 +264,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
               size="sm"
               rounded="full"
               onClick={handleAddIngredient}
-              className="flex items-center gap-1.5 px-3 py-1.5 font-bold text-xs shadow-none"
+              className="flex items-center gap-1.5 font-bold shadow-none"
             >
               <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Add Liquid Ingredient</span>
@@ -260,7 +272,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
           </div>
 
           {ingredients.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs">
+            <div className="p-8 text-center bg-surface-muted rounded-2xl border border-dashed border-theme text-ink-muted text-xs">
               No pour ingredients added yet. Click "Add Liquid Ingredient" to link stocked bottles (e.g. Coca-Cola, Rum, Vodka, Tonic, Syrups).
             </div>
           ) : (
@@ -296,7 +308,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                 return (
                   <div
                     key={idx}
-                    className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5"
+                    className="p-3 bg-surface-muted rounded-2xl border border-theme space-y-2.5"
                   >
                     <div className="grid grid-cols-12 gap-2 items-center">
                       {/* Item Selector */}
@@ -320,7 +332,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                             }
                           }}
                           className="text-xs font-semibold py-2 rounded-xl"
-                          options={inventoryItems.map((item: any) => ({
+                          options={beverageInventoryItems.map((item: any) => ({
                             value: item.id,
                             label: `${item.name}${item.packSize ? ` (${item.packSize} ${item.dispenseUomSymbol || 'ml'})` : ''}`,
                           }))}
@@ -368,7 +380,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                     </div>
 
                     {/* Active Bar Rule & Cost Preview Banner */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-200 gap-1.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-ink-muted pt-1.5 border-t border-theme gap-1.5">
                       {matchedRule ? (
                         <div className="flex items-center gap-1.5 text-primary font-medium">
                           <SparklesIcon className="w-3.5 h-3.5 text-primary" />
@@ -380,7 +392,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
                           </span>
                         </div>
                       ) : (
-                        <span className="text-slate-400">
+                        <span className="text-ink-muted">
                           Cost: Rs. {effectiveCostPerMl.toFixed(3)} / {selectedUom?.symbol || 'unit'}
                         </span>
                       )}
@@ -397,13 +409,13 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-slate-200">
+        <div className="flex justify-end gap-3 pt-3 border-t border-theme">
           <Button
             type="button"
             variant="secondary"
             rounded="full"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold shadow-none"
+            className="font-bold shadow-none"
           >
             Cancel
           </Button>
@@ -414,7 +426,7 @@ export const BeverageRecipeModal: React.FC<BeverageRecipeModalProps> = ({
             disabled={saveRecipeMutation.isPending}
             isLoading={saveRecipeMutation.isPending}
             onClick={handleSave}
-            className="px-5 py-2 text-xs font-bold shadow-none"
+            className="font-bold shadow-none"
           >
             Save Mixology Recipe
           </Button>

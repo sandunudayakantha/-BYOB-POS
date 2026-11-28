@@ -69,10 +69,11 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
   const { updateProduct, isSubmitting: isUpdatingProduct } = useUpdateProductUseCase(branchId);
   const { deleteProduct } = useDeleteProductUseCase(branchId);
 
-  // Fetch products
+  // Fetch products (explicitly filtered to BEVERAGE)
   const { products, isLoading: isProductsLoading } = useProductsUseCase({
     branchId: String(branchId || ''),
     limit: 100,
+    productType: 'BEVERAGE',
   });
 
   // Fetch inventory items for recipe modal & bar rules
@@ -80,58 +81,37 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
     branchId: Number(branchId) || 0,
   });
 
-  // Identify beverage categories (categories named Beverage, Drinks, Cocktails, Mocktails, Bar, Coffee, Tea, Beer, Wine, Brews)
-  const beverageCategoryIds = useMemo(() => {
-    return new Set(
-      categories
-        .filter((c) => {
-          const name = c.name.toLowerCase();
-          return (
-            name.includes('beverage') ||
-            name.includes('drink') ||
-            name.includes('cocktail') ||
-            name.includes('mocktail') ||
-            name.includes('bar') ||
-            name.includes('juice') ||
-            name.includes('coffee') ||
-            name.includes('tea') ||
-            name.includes('spirit') ||
-            name.includes('liquor') ||
-            name.includes('soda') ||
-            name.includes('brew') ||
-            name.includes('wine') ||
-            name.includes('beer') ||
-            name.includes('shake') ||
-            name.includes('smoothie')
-          );
-        })
-        .map((c) => String(c.id || (c as any)._id))
-    );
+  // Categories eligible for beverages (explicitly BEVERAGE or BOTH)
+  const beverageCategories = useMemo(() => {
+    return categories.filter((c) => c.categoryType === 'BEVERAGE' || c.categoryType === 'BOTH');
   }, [categories]);
 
-  // Filter products that are beverages
+  // Category filter pills: show dedicated BEVERAGE categories or categories that currently contain beverage items
+  const beverageFilterPills = useMemo(() => {
+    const productCatIds = new Set(
+      products.map((p) => String(p.categoryId || (p as any).category_id || ''))
+    );
+    return categories.filter(
+      (c) => c.categoryType === 'BEVERAGE' || productCatIds.has(String(c.id || (c as any)._id))
+    );
+  }, [categories, products]);
+
+  // Filter beverage products by selected category pill and search term
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const catId = String(p.categoryId || (p as any).category_id || '');
-
-      // Search match
       const matchesSearch =
         !searchTerm.trim() ||
         p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      // Category filter:
-      // If user selected a specific category tab, match that category directly.
       if (selectedCategory !== 'ALL') {
         return catId === selectedCategory && matchesSearch;
       }
 
-      // If viewing ALL, show items belonging to detected beverage categories,
-      // or if no beverage categories exist in system, show all.
-      const isBeverageCategory = beverageCategoryIds.size === 0 || beverageCategoryIds.has(catId);
-      return isBeverageCategory && matchesSearch;
+      return matchesSearch;
     });
-  }, [products, beverageCategoryIds, searchTerm, selectedCategory]);
+  }, [products, searchTerm, selectedCategory]);
 
   const handleOpenAddBeverage = (prod: ProductModel | null = null) => {
     setImageFile(null);
@@ -149,14 +129,14 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
       setImagePreview(prod.imageUrl || prod.image || '');
     } else {
       setEditingProduct(null);
-      // Pre-select category: if a specific category is selected, use it.
-      // Else find the first beverage category, or fallback to first category.
+      // Pre-select category: if a specific category pill is selected, use it.
+      // Else find the first dedicated BEVERAGE category, or leave empty ('') so backend auto-creates "Beverages".
       let initialCat: string;
       if (selectedCategory !== 'ALL') {
         initialCat = selectedCategory;
       } else {
-        const firstBevCat = categories.find((c) => beverageCategoryIds.has(String(c.id || (c as any)._id)));
-        initialCat = String(firstBevCat?.id || (firstBevCat as any)?._id || categories[0]?.id || (categories[0] as any)?._id || '');
+        const firstBevCat = categories.find((c) => c.categoryType === 'BEVERAGE');
+        initialCat = firstBevCat ? String(firstBevCat.id || (firstBevCat as any)._id) : '';
       }
 
       setFormData({
@@ -204,6 +184,7 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          productType: 'BEVERAGE',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
         });
@@ -212,10 +193,11 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
         await createProduct({
           branchId,
           name: formData.name,
-          categoryId: formData.categoryId,
+          categoryId: formData.categoryId || undefined,
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          productType: 'BEVERAGE',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
         });
@@ -224,6 +206,7 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
       queryClient.invalidateQueries({ queryKey: ['branchProductsAll', branchId] });
       queryClient.invalidateQueries({ queryKey: ['products'] });
       queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       handleCloseModal();
     } catch (err: any) {
       const valErrors = extractValidationErrors(err);
@@ -271,9 +254,9 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           <Button
             type="button"
             variant="secondary"
-            rounded="full"
+            size="md"
+            rounded="lg"
             onClick={() => setIsBarRulesModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 font-bold text-xs"
           >
             <AdjustmentsHorizontalIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Global Bottle Opening Rules ({barRules.length})</span>
@@ -282,9 +265,9 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           <Button
             type="button"
             variant="primary"
-            rounded="full"
+            size="md"
+            rounded="lg"
             onClick={() => handleOpenAddBeverage(null)}
-            className="flex items-center gap-2 px-4 py-2.5 font-bold text-xs shadow-none"
           >
             <PlusIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Add Beverage / Drink</span>
@@ -305,14 +288,12 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
             className={`px-3.5 py-1.5 text-xs font-bold whitespace-nowrap ${
               selectedCategory === 'ALL'
                 ? 'bg-slate-900 text-white shadow-sm hover:bg-slate-800'
-                : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900 hover:bg-slate-50'
+                : 'bg-surface text-ink-secondary border border-theme hover:text-ink hover:bg-surface-muted'
             }`}
           >
             All Beverages ({filteredProducts.length})
           </Button>
-          {categories
-            .filter((c) => beverageCategoryIds.size === 0 || beverageCategoryIds.has(String(c.id || (c as any)._id)))
-            .map((cat) => {
+          {beverageFilterPills.map((cat) => {
               const catId = String(cat.id || (cat as any)._id);
               const isSelected = selectedCategory === catId;
               return (
@@ -432,21 +413,23 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
                     type="button"
                     variant="ghost"
                     size="sm"
+                    rounded="lg"
                     onClick={() => handleOpenAddBeverage(product)}
-                    className="w-7 h-7 p-0 flex items-center justify-center rounded-lg border border-theme text-ink-secondary hover:bg-surface-hover shrink-0"
+                    className="w-8 h-8 p-0 flex items-center justify-center border border-theme text-ink-secondary hover:bg-surface-hover hover:text-ink shrink-0"
                     title="Edit Beverage Details"
                   >
-                    <PencilIcon className="w-3.5 h-3.5" />
+                    <PencilIcon className="w-4 h-4" />
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
+                    rounded="lg"
                     onClick={() => handleDeleteProduct(product)}
-                    className="w-7 h-7 p-0 flex items-center justify-center rounded-lg border border-danger-border text-danger hover:bg-danger-bg/40 shrink-0"
+                    className="w-8 h-8 p-0 flex items-center justify-center border border-danger-border text-danger hover:bg-danger-bg shrink-0"
                     title="Delete Beverage"
                   >
-                    <TrashIcon className="w-3.5 h-3.5" />
+                    <TrashIcon className="w-4 h-4" />
                   </Button>
                 </div>
               ),
@@ -492,12 +475,14 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
         <ProductFormModal
           title={editingProduct ? 'Edit Beverage' : 'Add New Beverage / Drink'}
           namePlaceholder="e.g. Classic Mojito, Old Fashioned, Iced Americano"
+          allowAutoCategory={!editingProduct}
+          autoCategoryLabel='Auto-create "Beverages" Category'
           isOpen={isBeverageModalOpen}
           onClose={handleCloseModal}
           editingProduct={editingProduct}
           formData={formData}
           setFormData={setFormData}
-          categories={categories}
+          categories={beverageCategories}
           imageFile={imageFile}
           setImageFile={setImageFile}
           imagePreview={imagePreview}

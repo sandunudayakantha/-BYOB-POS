@@ -104,7 +104,6 @@ export const RawItemDetail: React.FC<RawItemDetailProps> = ({
             variant="secondary"
             size="sm"
             onClick={onBack}
-            className="p-2.5"
             title="Back to all raw items"
           >
             <ArrowLeftIcon className="w-4 h-4" />

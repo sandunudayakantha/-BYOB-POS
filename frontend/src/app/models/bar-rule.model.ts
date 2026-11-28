@@ -1,5 +1,10 @@
 import type { BottleBreakdownModel } from './inventory.model';
 
+export interface CustomShotModel {
+  name: string;
+  volumeMl: number;
+}
+
 export interface BarDispenseRuleModel {
   id: number;
   restaurantId: number;
@@ -10,6 +15,7 @@ export interface BarDispenseRuleModel {
   fallbackInventoryItemId?: number;
   shotSingleMl: number;
   shotDoubleMl: number;
+  customShots?: CustomShotModel[];
   notes?: string;
   isActive: boolean;
   primaryItemName?: string;

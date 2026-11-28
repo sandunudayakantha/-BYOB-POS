@@ -2,7 +2,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, JSON, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.enums import BatchStatus, InventoryItemType, InventoryTransactionType, PrepBatchStatus, UOMType
@@ -230,6 +230,7 @@ class BarDispenseRule(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, B
 
     shot_single_ml: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("25.00"), nullable=False)
     shot_double_ml: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=Decimal("50.00"), nullable=False)
+    custom_shots: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     notes: Mapped[str | None] = mapped_column(String(300), default="", nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

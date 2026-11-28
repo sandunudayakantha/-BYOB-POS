@@ -10,6 +10,8 @@ import { PhotoIcon } from '@heroicons/react/24/outline';
 interface ProductFormModalProps {
   title?: string;
   namePlaceholder?: string;
+  allowAutoCategory?: boolean;
+  autoCategoryLabel?: string;
   isOpen: boolean;
   onClose: () => void;
   editingProduct: any;
@@ -37,6 +39,8 @@ interface ProductFormModalProps {
 export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   title,
   namePlaceholder,
+  allowAutoCategory = false,
+  autoCategoryLabel = 'Auto-create "Beverages" Category',
   isOpen,
   onClose,
   editingProduct,
@@ -82,8 +86,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               setErrors((prev) => ({ ...prev, categoryId: '', category_id: '' }));
             }
           }}
-          options={categories.map((c) => ({ value: String(c.id || c._id), label: c.name }))}
-          required
+          options={[
+            ...(allowAutoCategory ? [{ value: '', label: autoCategoryLabel }] : []),
+            ...categories.map((c) => ({ value: String(c.id || c._id), label: c.name })),
+          ]}
+          required={!allowAutoCategory}
         />
 
         <Textarea
@@ -98,11 +105,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         />
 
         <div className="space-y-2">
-          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <label className="block text-xs font-bold text-ink-secondary uppercase tracking-wider">
             Product Image (Cloudinary)
           </label>
 
-          <div className="p-4 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 space-y-3">
+          <div className="p-4 rounded-2xl border-2 border-dashed border-theme bg-surface-muted space-y-3">
             {imagePreview ? (
               <div className="flex items-center gap-4">
                 <img
@@ -111,10 +118,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   className="w-20 h-20 rounded-2xl object-cover ring-2 ring-primary/40 shadow-md flex-shrink-0"
                 />
                 <div className="flex-1 space-y-1 min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">
+                  <p className="text-xs font-bold text-ink truncate">
                     {imageFile ? imageFile.name : 'Current Image'}
                   </p>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-ink-muted">
                     {imageFile ? `${(imageFile.size / (1024 * 1024)).toFixed(2)} MB` : 'Cloudinary Hosted Image'}
                   </p>
                   <div className="flex items-center gap-2 pt-1">
@@ -144,10 +151,10 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 <div className="w-12 h-12 rounded-2xl bg-primary-light text-primary mx-auto flex items-center justify-center mb-2 border border-primary-border">
                   <PhotoIcon className="w-6 h-6" />
                 </div>
-                <p className="text-xs font-bold text-slate-700">
+                <p className="text-xs font-bold text-ink-secondary">
                   Upload image file via Cloudinary
                 </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">PNG, JPG or WEBP (Max 5MB)</p>
+                <p className="text-[10px] text-ink-muted mt-0.5">PNG, JPG or WEBP (Max 5MB)</p>
                 <label className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary hover:bg-primary-hover text-primary-contrast text-xs font-bold cursor-pointer transition shadow-sm active:scale-95">
                   <PhotoIcon className="w-4 h-4" /> Browse Image File
                   <Input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
@@ -155,8 +162,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
             )}
 
-            <div className="pt-2 border-t border-slate-200">
-              <p className="text-[10px] text-slate-400 font-medium mb-1">Or paste direct image URL:</p>
+            <div className="pt-2 border-t border-theme">
+              <p className="text-[10px] text-ink-muted font-medium mb-1">Or paste direct image URL:</p>
               <Input
                 type="text"
                 placeholder="https://images.unsplash.com/..."
@@ -193,7 +200,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           rounded="full"
           disabled={isSubmitting}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           {editingProduct ? 'Update Product' : 'Add to Catalog'}
         </Button>

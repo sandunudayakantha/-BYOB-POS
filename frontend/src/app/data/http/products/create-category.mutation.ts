@@ -4,12 +4,13 @@ import {
   mapCategoryDtoToModel,
   type CategoryDto,
 } from "./products.dto";
-import type { CategoryModel } from "@/app/models/product.model";
+import type { CategoryModel, CategoryType } from "@/app/models/product.model";
 
 export interface CreateCategoryMutationInput {
   name: string;
   branchId: string;
   sortOrder?: number;
+  categoryType?: CategoryType;
 }
 
 export async function createCategoryMutation(input: CreateCategoryMutationInput): Promise<CategoryModel> {

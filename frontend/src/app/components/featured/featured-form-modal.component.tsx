@@ -82,7 +82,7 @@ export const FeaturedFormModal: React.FC<FeaturedFormModalProps> = ({
           rounded="full"
           disabled={isSubmitting}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           {editingSection ? 'Save Banner Changes' : 'Create Banner'}
         </Button>

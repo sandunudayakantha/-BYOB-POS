@@ -1,4 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.models.enums import ProductType
 from app.schemas.category import CategoryResponse
 from app.utils.validators import validate_safe_url
 
@@ -6,6 +7,7 @@ class ProductBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(..., min_length=1, max_length=200)
+    product_type: ProductType = ProductType.FOOD
     description: str | None = Field(default="", max_length=2000)
     image: str | None = Field(default="", max_length=500)
     prep_time: str | None = Field(default="15-20 mins", max_length=50)
@@ -31,6 +33,8 @@ class ProductBase(BaseModel):
                 data["branch_id"] = data["branchId"]
             if "restaurantId" in data and "restaurant_id" not in data:
                 data["restaurant_id"] = data["restaurantId"]
+            if "productType" in data and "product_type" not in data:
+                data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
         return data
@@ -38,22 +42,26 @@ class ProductBase(BaseModel):
 class ProductCreate(ProductBase):
     restaurant_id: int | None = Field(default=None, gt=0)
     branch_id: int = Field(..., gt=0)
-    category_id: int = Field(..., gt=0)
+    category_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="before")
     @classmethod
     def map_create_fields(cls, data: any) -> any:
         if isinstance(data, dict):
             if "categoryId" in data and "category_id" not in data:
-                data["category_id"] = data["categoryId"]
+                data["category_id"] = data["categoryId"] or None
             if "branchId" in data and "branch_id" not in data:
                 data["branch_id"] = data["branchId"]
             if "restaurantId" in data and "restaurant_id" not in data:
                 data["restaurant_id"] = data["restaurantId"]
+            if "productType" in data and "product_type" not in data:
+                data["product_type"] = data["productType"]
             if "prepTime" in data and "prep_time" not in data:
                 data["prep_time"] = data["prepTime"]
             if "featuredImage" in data and "featured_image" not in data:
                 data["featured_image"] = data["featuredImage"]
+            if "productType" in data and "product_type" not in data:
+                data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
         return data
@@ -62,6 +70,7 @@ class ProductUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    product_type: ProductType | None = None
     description: str | None = Field(default=None, max_length=2000)
     image: str | None = Field(default=None, max_length=500)
     prep_time: str | None = Field(default=None, max_length=50)
@@ -84,6 +93,8 @@ class ProductUpdate(BaseModel):
                 data["prep_time"] = data["prepTime"]
             if "featuredImage" in data and "featured_image" not in data:
                 data["featured_image"] = data["featuredImage"]
+            if "productType" in data and "product_type" not in data:
+                data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
         return data
@@ -100,6 +111,8 @@ class ProductResponse(BaseModel):
     category_id: int
     categoryId: int | None = None
     name: str
+    product_type: str = "FOOD"
+    productType: str | None = None
     description: str | None = ""
     image: str | None = ""
     prep_time: str | None = "15-20 mins"
@@ -119,6 +132,7 @@ class ProductResponse(BaseModel):
         self.categoryId = self.category_id
         self.prepTime = self.prep_time
         self.featuredImage = self.featured_image
+        self.productType = self.product_type
         if self.category:
             self.category_name = self.category.name
             self.categoryName = self.category.name

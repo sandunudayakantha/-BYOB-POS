@@ -43,7 +43,7 @@ export const QRFormModal: React.FC<QRFormModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Generate Permanent QR Code">
       <form onSubmit={onSubmit} className="space-y-4">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-muted">
           Generate high-resolution printable QR codes linking guests to their digital live menu.
         </p>
         <Select
@@ -70,7 +70,7 @@ export const QRFormModal: React.FC<QRFormModalProps> = ({
           rounded="full"
           disabled={isSubmitting || availableMenus.length === 0 || !formData.menuId}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           Generate QR Code
         </Button>

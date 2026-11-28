@@ -133,20 +133,20 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
               <span className="text-xl font-black text-primary">Rs. {totalCost.toFixed(2)}</span>
             </div>
           </div>
-          <span className="text-xs text-slate-500 font-semibold">{ingredients.length} Ingredients</span>
+          <span className="text-xs text-ink-muted font-semibold">{ingredients.length} Ingredients</span>
         </div>
 
         {/* Recipe Ingredients List */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Ingredients & Prepped Items</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">Ingredients & Prepped Items</span>
             <Button
               type="button"
               variant="primary"
               size="sm"
               rounded="full"
               onClick={handleAddIngredient}
-              className="flex items-center gap-1.5 px-3 py-1.5 font-bold text-xs shadow-none"
+              className="flex items-center gap-1.5 font-bold shadow-none"
             >
               <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Add Ingredient</span>
@@ -154,7 +154,7 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
           </div>
 
           {ingredients.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs">
+            <div className="p-8 text-center bg-surface-muted rounded-2xl border border-dashed border-theme text-ink-muted text-xs">
               No recipe ingredients defined yet. Click "Add Ingredient" to connect raw stock or kitchen preps (e.g. Diced Chicken, Eggs, Rice).
             </div>
           ) : (
@@ -179,7 +179,7 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
                   (1 + Number(ing.wastage_factor_percent || 0) / 100);
 
                 return (
-                  <div key={idx} className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                  <div key={idx} className="p-3 bg-surface-muted rounded-2xl border border-theme space-y-2">
                     <div className="grid grid-cols-12 gap-2 items-center">
                       {/* Item Selector */}
                       <div className="col-span-5">
@@ -261,7 +261,7 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200">
+                    <div className="flex items-center justify-between text-[11px] text-ink-muted pt-1 border-t border-theme">
                       <span>
                         Cost Rate: Rs. {itemEffectiveCost.toFixed(3)} / {selectedUom?.symbol || 'unit'}
                       </span>
@@ -281,7 +281,7 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
             variant="secondary"
             rounded="full"
             onClick={onClose}
-            className="flex-1 py-2.5 font-bold text-xs"
+            className="flex-1 font-bold"
           >
             Cancel
           </Button>
@@ -292,7 +292,7 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
             disabled={saveRecipeMutation.isPending}
             isLoading={saveRecipeMutation.isPending}
             onClick={handleSave}
-            className="flex-1 py-2.5 font-bold text-xs shadow-none"
+            className="flex-1 font-bold shadow-none"
           >
             Save Recipe & Cost
           </Button>

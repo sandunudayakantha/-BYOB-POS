@@ -2,12 +2,15 @@ import { apiClient } from "@/app/core/http/api-client";
 import { mapProductDtoToModel, type ProductDto } from "./products.dto";
 import type { ProductModel } from "@/app/models/product.model";
 
+import type { ProductType } from "@/app/models/product.model";
+
 export interface ProductsQueryParams {
   branchId: string;
   page?: number;
   limit?: number;
   search?: string;
   categoryId?: string;
+  productType?: ProductType;
 }
 
 export interface ProductsQueryResult {
@@ -28,6 +31,7 @@ export async function productsQuery(params: ProductsQueryParams): Promise<Produc
       limit: params.limit || 10,
       search: params.search || undefined,
       categoryId: params.categoryId || undefined,
+      productType: params.productType || undefined,
     },
   });
 

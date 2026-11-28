@@ -461,7 +461,7 @@ export const PrepDefinitionModal: React.FC<PrepDefinitionModalProps> = ({
             variant="secondary"
             rounded="full"
             onClick={onClose}
-            className="px-4 py-2.5 font-bold text-xs shadow-none cursor-pointer"
+            className="font-bold shadow-none cursor-pointer"
           >
             Cancel
           </Button>
@@ -471,7 +471,7 @@ export const PrepDefinitionModal: React.FC<PrepDefinitionModalProps> = ({
             rounded="full"
             disabled={isPending || !name.trim()}
             isLoading={isPending}
-            className="px-5 py-2.5 font-bold text-xs shadow-none cursor-pointer"
+            className="font-bold shadow-none cursor-pointer"
           >
             {isPending
               ? "Saving Kitchen Prep..."

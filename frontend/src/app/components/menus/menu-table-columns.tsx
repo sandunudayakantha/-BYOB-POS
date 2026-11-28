@@ -36,7 +36,7 @@ export function buildMenuColumns({
       header: 'Menu Title',
       render: (row) => (
         <div>
-          <div className="font-bold text-slate-900 flex items-center gap-2">
+          <div className="font-bold text-ink flex items-center gap-2">
             <span>{row.name}</span>
             {row.isBaseMenu && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-primary-light border border-primary-border text-primary">
@@ -45,7 +45,7 @@ export function buildMenuColumns({
               </span>
             )}
           </div>
-          <div className="text-xs text-slate-400">{row.description || 'No description'}</div>
+          <div className="text-xs text-ink-muted">{row.description || 'No description'}</div>
         </div>
       ),
     },
@@ -53,7 +53,7 @@ export function buildMenuColumns({
       key: 'itemCount',
       header: 'Items Count',
       render: (row) => (
-        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+        <span className="px-2.5 py-1 rounded-full bg-surface-subtle text-xs font-semibold text-ink-secondary">
           {row.itemCount || 0} Products
         </span>
       ),
@@ -109,7 +109,7 @@ export function buildMenuColumns({
             variant="ghost"
             size="sm"
             onClick={() => onOpenAdjust(row)}
-            className="py-1.5 px-2.5 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1 hover:bg-slate-200 border border-slate-200"
+            className="py-1.5 px-2.5 rounded-lg bg-surface-subtle text-ink-secondary font-bold text-xs flex items-center gap-1 hover:bg-surface-hover border border-theme"
             title="Adjust Prices by Percentage (%)"
           >
             <CalculatorIcon className="w-4 h-4" />

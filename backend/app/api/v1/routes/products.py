@@ -14,6 +14,7 @@ service = ProductService()
 def list_products(
     branch_id: int | None = Query(None, alias="branchId"),
     category_id: int | None = Query(None, alias="categoryId"),
+    product_type: str | None = Query(None, alias="productType"),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=1000),
@@ -26,6 +27,7 @@ def list_products(
         current_user,
         branch_id=branch_id,
         category_id=category_id,
+        product_type=product_type,
         search=search,
         skip=skip,
         limit=limit,

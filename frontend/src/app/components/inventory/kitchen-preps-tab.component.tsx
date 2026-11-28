@@ -152,7 +152,13 @@ export const KitchenPrepsTab: React.FC<KitchenPrepsTabProps> = ({
           </p>
         </div>
         {onOpenAddPrep && (
-          <Button type="button" variant="primary" size="sm" onClick={onOpenAddPrep}>
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            rounded="lg"
+            onClick={onOpenAddPrep}
+          >
             <PlusIcon className="w-4 h-4 stroke-[2.5]" />
             <span>Define Prep</span>
           </Button>

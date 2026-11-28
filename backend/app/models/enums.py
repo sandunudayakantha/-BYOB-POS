@@ -14,6 +14,15 @@ class GeneralStatus(str, Enum):
     ACTIVE = "ACTIVE"
     INACTIVE = "INACTIVE"
 
+class ProductType(str, Enum):
+    FOOD = "FOOD"
+    BEVERAGE = "BEVERAGE"
+
+class CategoryType(str, Enum):
+    FOOD = "FOOD"
+    BEVERAGE = "BEVERAGE"
+    BOTH = "BOTH"
+
 class UOMType(str, Enum):
     WEIGHT = "WEIGHT"
     VOLUME = "VOLUME"

@@ -24,8 +24,8 @@ export function buildFeaturedColumns({
       header: 'Banner Title',
       render: (row) => (
         <div>
-          <span className="font-bold text-slate-900 dark:text-white block">{row.title}</span>
-          <span className="text-xs text-slate-400">{row.description || 'No description'}</span>
+          <span className="font-bold text-ink block">{row.title}</span>
+          <span className="text-xs text-ink-muted">{row.description || 'No description'}</span>
         </div>
       ),
     },

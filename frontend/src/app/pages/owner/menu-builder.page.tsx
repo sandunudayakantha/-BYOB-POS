@@ -135,15 +135,15 @@ export const MenuBuilderPage: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => navigate('/menus')}
-            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100"
+            className="p-2 rounded-xl border border-theme hover:bg-surface-subtle"
           >
-            <ArrowLeftIcon className="w-5 h-5 text-slate-600" />
+            <ArrowLeftIcon className="w-5 h-5 text-ink-secondary" />
           </Button>
           <div>
-            <h2 className="text-2xl font-extrabold text-slate-900">
+            <h2 className="text-2xl font-extrabold text-ink">
               Menu Builder: {menu?.name || 'Loading...'}
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-ink-muted">
               Drag and drop items to reorder, set custom menu prices, and toggle availability.
             </p>
           </div>
@@ -171,9 +171,9 @@ export const MenuBuilderPage: React.FC = () => {
           {(provided) => (
             <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-3">
               {isLoading ? (
-                <div className="p-8 text-center text-slate-400">Loading menu layout...</div>
+                <div className="p-8 text-center text-ink-muted">Loading menu layout...</div>
               ) : menuItems.length === 0 ? (
-                <div className="p-12 text-center bg-white rounded-2xl border border-dashed border-slate-200 text-slate-500">
+                <div className="p-12 text-center bg-surface rounded-2xl border border-dashed border-theme text-ink-muted">
                   No products in this menu yet. Click "Add Product to Menu" above to begin.
                 </div>
               ) : (
@@ -237,11 +237,12 @@ export const MenuBuilderPage: React.FC = () => {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            rounded="lg"
                             onClick={() => {
                               setEditItem(item);
                               setEditPrice(String(item.price));
                             }}
-                            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                            className="w-8 h-8 p-0 flex items-center justify-center border border-theme text-ink-secondary hover:bg-surface-hover hover:text-ink"
                           >
                             <PencilIcon className="w-4 h-4" />
                           </Button>
@@ -250,8 +251,9 @@ export const MenuBuilderPage: React.FC = () => {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            rounded="lg"
                             onClick={() => handleRemove(item)}
-                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                            className="w-8 h-8 p-0 flex items-center justify-center border border-danger-border text-danger hover:bg-danger-bg"
                           >
                             <TrashIcon className="w-4 h-4" />
                           </Button>

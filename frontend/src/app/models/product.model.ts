@@ -1,3 +1,6 @@
+export type ProductType = 'FOOD' | 'BEVERAGE';
+export type CategoryType = 'FOOD' | 'BEVERAGE' | 'BOTH';
+
 export interface ProductModel {
   id: string;
   _id?: string;
@@ -10,6 +13,7 @@ export interface ProductModel {
   categoryName?: string;
   branchId: string;
   available: boolean;
+  productType: ProductType;
   prepTime?: string;
   recipeItemCount?: number;
   featuredSectionIds?: string[];
@@ -24,6 +28,7 @@ export interface CategoryModel {
   description?: string;
   branchId: string;
   isActive: boolean;
+  categoryType: CategoryType;
   displayOrder?: number;
 }
 

@@ -51,7 +51,7 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
     >
       <div className="space-y-4">
         <div className="relative">
-          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-3 text-slate-400 z-10" />
+          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-3 text-ink-muted z-10" />
           <Input
             type="text"
             placeholder="Filter catalog products..."
@@ -121,7 +121,7 @@ export const FeaturedProductsManagerModal: React.FC<FeaturedProductsManagerModal
         </div>
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+          <div className="flex items-center justify-between pt-2 border-t border-theme text-xs text-ink-muted">
             <span>
               Page {page} of {totalPages}
             </span>

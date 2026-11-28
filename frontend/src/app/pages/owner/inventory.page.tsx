@@ -283,7 +283,7 @@ export const InventoryPage: React.FC = () => {
 
       {currentTab === 'items' && selectedItemId && (
         itemsLoading || isBranchLoading ? (
-          <div className="p-12 text-center text-xs text-slate-400">Loading raw material details...</div>
+          <div className="p-12 text-center text-xs text-ink-muted">Loading raw material details...</div>
         ) : selectedItem ? (
           <RawItemDetail
             branchId={branchId}
@@ -304,14 +304,14 @@ export const InventoryPage: React.FC = () => {
             onDeleteItem={handleDeleteRawItem}
           />
         ) : (
-          <div className="p-8 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-500 text-xs space-y-3">
+          <div className="p-8 text-center bg-surface border border-theme rounded-2xl text-ink-muted text-xs space-y-3">
             <p>Raw inventory item not found or may have been deleted.</p>
             <Button
               type="button"
               variant="primary"
               size="sm"
               onClick={handleBackFromDetail}
-              className="px-4 py-2 rounded-lg font-bold text-xs"
+              className="rounded-lg font-bold"
             >
               Return to Raw Materials
             </Button>

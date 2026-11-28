@@ -28,8 +28,8 @@ export function buildRestaurantColumns({
             {row.name.charAt(0)}
           </div>
           <div>
-            <div className="font-bold text-slate-900">{row.name}</div>
-            <div className="text-xs text-slate-400">Created {row.createdAt ? new Date(row.createdAt).toLocaleDateString() : 'Recently'}</div>
+            <div className="font-bold text-ink">{row.name}</div>
+            <div className="text-xs text-ink-muted">Created {row.createdAt ? new Date(row.createdAt).toLocaleDateString() : 'Recently'}</div>
           </div>
         </div>
       ),
@@ -39,8 +39,8 @@ export function buildRestaurantColumns({
       header: 'Owner Details',
       render: (row) => (
         <div>
-          <div className="font-semibold text-slate-900">{row.ownerName || '—'}</div>
-          <div className="text-xs text-slate-400">{row.ownerEmail || '—'}</div>
+          <div className="font-semibold text-ink">{row.ownerName || '—'}</div>
+          <div className="text-xs text-ink-muted">{row.ownerEmail || '—'}</div>
         </div>
       ),
     },
@@ -49,7 +49,7 @@ export function buildRestaurantColumns({
       header: 'Branches Allocation',
       render: (row) => (
         <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-800">
+          <span className="font-bold text-ink">
             {row.branchesCount ?? 0} / {row.maxBranches ?? 3}
           </span>
           <Button
@@ -85,7 +85,7 @@ export function buildRestaurantColumns({
             variant="ghost"
             size="sm"
             onClick={() => onOpenResetPass(row)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+            className="p-1.5 rounded-lg border border-theme text-ink-secondary hover:bg-surface-muted"
             title="Reset Owner Password"
           >
             <KeyIcon className="w-4 h-4" />
@@ -108,8 +108,9 @@ export function buildRestaurantColumns({
             type="button"
             variant="ghost"
             size="sm"
+            rounded="lg"
             onClick={() => onDelete(row)}
-            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+            className="w-8 h-8 p-0 flex items-center justify-center border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete Tenant Restaurant"
           >
             <TrashIcon className="w-4 h-4" />

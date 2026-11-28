@@ -3,6 +3,11 @@ import type { ApiResponseEnvelope } from "../dto/api-response.dto";
 import type { BottleBreakdownDto } from "./inventory.dto";
 import type { BarDispenseRuleModel } from "@/app/models/bar-rule.model";
 
+export interface CustomShotDto {
+  name: string;
+  volume_ml: number;
+}
+
 export interface BarDispenseRuleDto {
   id: number;
   restaurant_id: number;
@@ -13,6 +18,7 @@ export interface BarDispenseRuleDto {
   fallback_inventory_item_id?: number | null;
   shot_single_ml: number;
   shot_double_ml: number;
+  custom_shots?: CustomShotDto[] | null;
   notes?: string | null;
   is_active: boolean;
   primary_item_name?: string | null;
@@ -34,6 +40,7 @@ export interface CreateBarDispenseRuleRequestDto {
   fallback_inventory_item_id?: number;
   shot_single_ml: number;
   shot_double_ml: number;
+  custom_shots?: CustomShotDto[];
   notes?: string;
   is_active: boolean;
 }
@@ -45,6 +52,7 @@ export interface UpdateBarDispenseRuleRequestDto {
   fallback_inventory_item_id?: number;
   shot_single_ml?: number;
   shot_double_ml?: number;
+  custom_shots?: CustomShotDto[];
   notes?: string;
   is_active?: boolean;
 }
@@ -60,6 +68,12 @@ export function mapBarDispenseRuleDtoToModel(dto: BarDispenseRuleDto): BarDispen
     fallbackInventoryItemId: dto.fallback_inventory_item_id ?? undefined,
     shotSingleMl: Number(dto.shot_single_ml || 25),
     shotDoubleMl: Number(dto.shot_double_ml || 50),
+    customShots: Array.isArray(dto.custom_shots)
+      ? dto.custom_shots.map((s) => ({
+          name: String(s.name || ""),
+          volumeMl: Number(s.volume_ml || 0),
+        }))
+      : [],
     notes: dto.notes || undefined,
     isActive: dto.is_active ?? true,
     primaryItemName: dto.primary_item_name ?? undefined,

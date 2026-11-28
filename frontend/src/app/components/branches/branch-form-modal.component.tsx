@@ -98,45 +98,53 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
 
         {/* Logo upload */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+          <label className="block text-xs font-bold uppercase tracking-wider text-ink-secondary mb-2">
             Branch / Brand Logo (Circular)
           </label>
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full bg-surface-subtle border border-theme overflow-hidden flex items-center justify-center">
               {logoPreview ? (
                 <img src={logoPreview} alt="Logo" className="w-full h-full object-cover" />
               ) : (
-                <PhotoIcon className="w-6 h-6 text-slate-400" />
+                <PhotoIcon className="w-6 h-6 text-ink-muted" />
               )}
             </div>
-            <Input
-              type="file"
-              accept="image/*"
-              onChange={handleLogoChange}
-              className="text-xs text-ink-muted border-0 p-0 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-primary-border file:text-xs file:font-semibold file:bg-primary-light file:text-primary cursor-pointer"
-            />
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-subtle hover:bg-surface-hover text-ink border border-theme text-xs font-semibold cursor-pointer transition">
+              <PhotoIcon className="w-4 h-4 text-primary" />
+              <span>{logoPreview ? 'Change Logo' : 'Upload Logo'}</span>
+              <Input
+                type="file"
+                accept="image/*"
+                onChange={handleLogoChange}
+                className="hidden"
+              />
+            </label>
           </div>
         </div>
 
         {/* Cover banner upload */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+          <label className="block text-xs font-bold uppercase tracking-wider text-ink-secondary mb-2">
             Header Banner Image (Wide Landscape)
           </label>
           <div className="flex flex-col gap-2">
-            <div className="w-full h-24 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
+            <div className="w-full h-24 rounded-2xl bg-surface-subtle border border-theme overflow-hidden flex items-center justify-center">
               {coverPreview ? (
                 <img src={coverPreview} alt="Cover" className="w-full h-full object-cover" />
               ) : (
-                <PhotoIcon className="w-8 h-8 text-slate-400" />
+                <PhotoIcon className="w-8 h-8 text-ink-muted" />
               )}
             </div>
-            <Input
-              type="file"
-              accept="image/*"
-              onChange={handleCoverChange}
-              className="text-xs text-ink-muted border-0 p-0 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-primary-border file:text-xs file:font-semibold file:bg-primary-light file:text-primary cursor-pointer"
-            />
+            <label className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-surface-subtle hover:bg-surface-hover text-ink border border-theme text-xs font-semibold cursor-pointer transition w-fit">
+              <PhotoIcon className="w-4 h-4 text-primary" />
+              <span>{coverPreview ? 'Change Banner Image' : 'Upload Banner Image'}</span>
+              <Input
+                type="file"
+                accept="image/*"
+                onChange={handleCoverChange}
+                className="hidden"
+              />
+            </label>
           </div>
         </div>
 
@@ -146,7 +154,7 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
           rounded="full"
           disabled={isSubmitting}
           isLoading={isSubmitting}
-          className="w-full py-3 font-bold text-sm shadow-none"
+          className="w-full font-bold shadow-none"
         >
           {editingBranch ? 'Save Branch Changes' : 'Create Branch'}
         </Button>

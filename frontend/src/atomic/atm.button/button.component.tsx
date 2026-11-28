@@ -17,7 +17,7 @@ export type ButtonVariant =
   | 'ghost'
   | 'outline';
 
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon';
 export type ButtonRounded = 'full' | 'pill' | 'xl' | 'lg' | 'md' | 'sm' | 'none';
 
 export interface ButtonProps {
@@ -48,7 +48,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...props
 }) => {
   const baseStyles =
-    'inline-flex items-center justify-center font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]';
+    'inline-flex items-center justify-center font-semibold transition-all duration-200 outline-none focus:outline-none focus-visible:outline-none focus:ring-0 focus-visible:ring-0 disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.98]';
 
   const roundness: Record<ButtonRounded, string> = {
     full: 'rounded-full',
@@ -62,37 +62,39 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants: Record<ButtonVariant, string> = {
     primary:
-      'bg-primary hover:bg-primary-hover text-primary-contrast shadow-card focus:ring-primary/40',
+      'bg-primary hover:bg-primary-hover text-primary-contrast shadow-card',
     secondary:
-      'bg-surface hover:bg-surface-muted text-ink border border-theme focus:ring-primary/25 shadow-card',
+      'bg-surface hover:bg-surface-muted text-ink border border-theme shadow-card',
     glass:
-      'bg-surface hover:bg-surface-muted text-ink border border-theme focus:ring-primary/25 shadow-card',
+      'bg-surface hover:bg-surface-muted text-ink border border-theme shadow-card',
     'soft-primary':
-      'bg-primary-light hover:bg-primary-border/40 text-primary border border-primary-border focus:ring-primary/30',
+      'bg-primary-light hover:bg-primary-border/40 text-primary border border-primary-border',
     'outline-primary':
-      'border border-primary bg-transparent hover:bg-primary text-primary hover:text-primary-contrast focus:ring-primary/30',
+      'border border-primary bg-transparent hover:bg-primary text-primary hover:text-primary-contrast',
     success:
-      'bg-success hover:bg-success-hover text-primary-contrast shadow-card focus:ring-success/40',
+      'bg-success hover:bg-success-hover text-primary-contrast shadow-card',
     emerald:
-      'bg-success-bg/70 hover:bg-success-bg text-success-text border border-success-border focus:ring-success/30',
+      'bg-success-bg/70 hover:bg-success-bg text-success-text border border-success-border',
     amber:
-      'bg-warning-bg/80 hover:bg-warning-bg text-warning-text border border-warning-border focus:ring-warning/30',
+      'bg-warning-bg/80 hover:bg-warning-bg text-warning-text border border-warning-border',
     warning:
-      'bg-warning hover:bg-warning-hover text-primary-contrast shadow-card focus:ring-warning/40',
+      'bg-warning hover:bg-warning-hover text-primary-contrast shadow-card',
     danger:
-      'bg-danger hover:bg-danger-hover text-primary-contrast shadow-card focus:ring-danger/40',
+      'bg-danger hover:bg-danger-hover text-primary-contrast shadow-card',
     info:
-      'bg-info hover:bg-info-hover text-primary-contrast shadow-card focus:ring-info/40',
+      'bg-info hover:bg-info-hover text-primary-contrast shadow-card',
     ghost:
-      'bg-transparent hover:bg-surface-subtle/70 text-ink-secondary focus:ring-primary/20',
+      'bg-transparent hover:bg-surface-subtle/70 text-ink-secondary',
     outline:
-      'border border-theme bg-surface hover:bg-surface-muted text-ink-secondary focus:ring-primary/25',
+      'border border-theme bg-surface hover:bg-surface-muted text-ink-secondary',
   };
 
   const sizes: Record<ButtonSize, string> = {
+    xs: 'text-[11px] px-2.5 py-1 gap-1',
     sm: 'text-xs px-3 py-1.5 gap-1.5',
-    md: 'text-[14px] px-4 py-2 gap-2',
-    lg: 'text-[15px] px-5 py-2.5 gap-2.5',
+    md: 'text-sm px-4 py-2 gap-2',
+    lg: 'text-sm px-5 py-2.5 gap-2',
+    icon: 'w-8 h-8 p-0',
   };
 
   const resolvedRound = roundness[rounded] || roundness.lg;

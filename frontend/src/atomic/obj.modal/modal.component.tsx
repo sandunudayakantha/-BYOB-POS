@@ -53,7 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
   const resolvedWidth = widthClasses[maxWidth] || maxWidth;
 
   const modalNode = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/50 backdrop-blur-[2px] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
       <div
         className="fixed inset-0"
         onClick={onClose}

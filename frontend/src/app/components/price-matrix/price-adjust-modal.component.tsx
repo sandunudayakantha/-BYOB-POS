@@ -68,7 +68,7 @@ export const PriceAdjustModal: React.FC<PriceAdjustModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-bold text-ink-secondary uppercase tracking-wider mb-1.5">
               Adjustment Percentage (%)
             </label>
             <Input
@@ -132,7 +132,7 @@ export const PriceAdjustModal: React.FC<PriceAdjustModalProps> = ({
             variant="primary"
             disabled={loading}
             isLoading={loading}
-            className="w-full py-2.5 font-bold text-sm"
+            className="w-full font-bold"
           >
             <CalculatorIcon className="w-4 h-4" />
             <span>{loading ? 'Calculating & Updating Prices...' : `Apply ${Number(adjustPercentage) >= 0 ? '+' : ''}${adjustPercentage}% Price Change`}</span>

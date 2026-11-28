@@ -93,7 +93,7 @@ export const ProfilePage: React.FC = () => {
             variant="primary"
             disabled={isSubmitting}
             isLoading={isSubmitting}
-            className="w-full py-2.5 font-bold text-sm"
+            className="w-full font-bold"
           >
             Update Password
           </Button>

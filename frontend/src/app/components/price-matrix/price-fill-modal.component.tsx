@@ -68,7 +68,7 @@ export const PriceFillModal: React.FC<PriceFillModalProps> = ({
             />
           )}
 
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-ink-muted leading-relaxed">
             Instantly populate missing catalog products from the <strong>Base Menu</strong> into <strong>"{activeMenu.name}"</strong> with an optional percentage markup.
           </p>
 
@@ -110,7 +110,7 @@ export const PriceFillModal: React.FC<PriceFillModalProps> = ({
             rounded="full"
             disabled={loading}
             isLoading={loading}
-            className="w-full py-3 font-bold text-sm shadow-none flex items-center justify-center gap-2"
+            className="w-full font-bold shadow-none flex items-center justify-center gap-2"
           >
             <SparklesIcon className="w-4 h-4 stroke-[2.5]" />
             <span>{loading ? 'Populating Menu Products...' : `Populate "${activeMenu.name}" (+${fillPercentage}%)`}</span>

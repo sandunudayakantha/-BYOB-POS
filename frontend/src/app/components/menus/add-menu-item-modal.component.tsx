@@ -31,7 +31,7 @@ export const AddMenuItemModal: React.FC<AddMenuItemModalProps> = ({
     <Modal isOpen={isOpen} onClose={onClose} title="Add Product to Menu">
       <form onSubmit={onSubmit} className="space-y-4">
         {availableProducts.length === 0 ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-ink-muted">
             All available branch catalog products are already added to this menu.
           </p>
         ) : (
@@ -63,7 +63,7 @@ export const AddMenuItemModal: React.FC<AddMenuItemModalProps> = ({
               rounded="full"
               disabled={isSubmitting}
               isLoading={isSubmitting}
-              className="w-full py-3 font-bold text-sm shadow-none"
+              className="w-full font-bold shadow-none"
             >
               Add to Menu
             </Button>

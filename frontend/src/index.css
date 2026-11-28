@@ -18,6 +18,27 @@
     background-color: rgb(var(--theme-primary-rgb) / 0.2);
     color: rgb(var(--theme-primary-rgb));
   }
+
+  button,
+  button:focus,
+  button:focus-visible,
+  button:active,
+  [role="button"],
+  [role="button"]:focus,
+  [role="button"]:focus-visible,
+  [role="button"]:active {
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs/selects/textareas (<16px) */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
 /* Custom Scrollbars */
@@ -84,4 +105,28 @@
 
 .glass-button-secondary:hover {
   background-color: rgb(var(--theme-surface-hover-rgb));
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes appleEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-apple-enter {
+  animation: appleEnter 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }

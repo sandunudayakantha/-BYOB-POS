@@ -33,11 +33,11 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Product Showcase & Specs">
       <div className="space-y-5">
-        <div className="w-full h-52 rounded-2xl bg-slate-100 overflow-hidden relative border border-slate-200">
+        <div className="w-full h-52 rounded-2xl bg-surface-subtle overflow-hidden relative border border-theme">
           {product.image ? (
             <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-2">
+            <div className="w-full h-full flex flex-col items-center justify-center text-ink-muted gap-2">
               <PhotoIcon className="w-10 h-10" />
               <span className="text-xs font-semibold">No Image Uploaded</span>
             </div>
@@ -50,28 +50,28 @@ export const ProductViewModal: React.FC<ProductViewModalProps> = ({
         </div>
 
         <div className="space-y-2">
-          <h3 className="text-xl font-extrabold text-slate-900">{product.name}</h3>
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <h3 className="text-xl font-extrabold text-ink">{product.name}</h3>
+          <p className="text-xs text-ink-secondary leading-relaxed">
             {product.description || 'No detailed description added for this product.'}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 pt-2">
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <div className="p-3 rounded-xl bg-surface-muted border border-theme flex items-center gap-3">
             <TagIcon className="w-5 h-5 text-primary" />
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400">Category</p>
-              <p className="text-xs font-bold text-slate-800">
+              <p className="text-[10px] uppercase font-bold text-ink-muted">Category</p>
+              <p className="text-xs font-bold text-ink">
                 {categoryDisplayName}
               </p>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
+          <div className="p-3 rounded-xl bg-surface-muted border border-theme flex items-center gap-3">
             <ClockIcon className="w-5 h-5 text-primary" />
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400">Prep Time</p>
-              <p className="text-xs font-bold text-slate-800">
+              <p className="text-[10px] uppercase font-bold text-ink-muted">Prep Time</p>
+              <p className="text-xs font-bold text-ink">
                 {product.prepTime || '15-20 mins'}
               </p>
             </div>

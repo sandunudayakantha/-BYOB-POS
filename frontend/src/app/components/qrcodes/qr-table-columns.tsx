@@ -40,15 +40,15 @@ export function buildQRColumns({
               QR
             </div>
             <div>
-              <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <div className="font-bold text-ink flex items-center gap-2">
                 <span>Token: {row.token}</span>
                 {row.tableName && (
-                  <span className="text-xs bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-normal text-slate-600 dark:text-slate-300">
+                  <span className="text-xs bg-surface-subtle px-2 py-0.5 rounded font-normal text-ink-secondary">
                     {row.tableName}
                   </span>
                 )}
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-ink-muted">
                 Assigned Menu: {assignedMenuName}
               </div>
             </div>
@@ -91,7 +91,7 @@ export function buildQRColumns({
             variant="ghost"
             size="sm"
             onClick={() => onView(row)}
-            className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+            className="p-1.5 rounded-lg border border-theme text-ink-secondary hover:bg-surface-muted"
             title="Preview & Print QR Code"
           >
             <QrCodeIcon className="w-4 h-4" />

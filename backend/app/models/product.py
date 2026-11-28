@@ -21,6 +21,7 @@ class Product(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), nullable=False, index=True)
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    product_type: Mapped[str] = mapped_column(String(20), default="FOOD", nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text, default="", nullable=True)
     image: Mapped[str | None] = mapped_column(String(500), default="", nullable=True)
     prep_time: Mapped[str | None] = mapped_column(String(50), default="15-20 mins", nullable=True)

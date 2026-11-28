@@ -27,8 +27,8 @@ function App() {
               duration: 4000,
               style: {
                 borderRadius: '16px',
-                background: 'rgb(var(--theme-ink-rgb))',
-                color: 'var(--theme-primary-contrast)',
+                background: 'rgb(var(--theme-surface-muted-rgb))',
+                color: 'rgb(var(--theme-ink-rgb))',
                 border: '1px solid rgb(var(--theme-border-rgb))',
                 fontSize: '13px',
                 fontWeight: 600

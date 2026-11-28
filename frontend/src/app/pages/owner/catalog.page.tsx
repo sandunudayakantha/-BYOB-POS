@@ -31,9 +31,11 @@ export const CatalogPage: React.FC = () => {
   };
 
   const { categories } = useCategoriesUseCase({ branchId });
-  const { meta } = useProductsUseCase({ branchId, page: 1, limit: 1 });
+  const { meta: foodMeta } = useProductsUseCase({ branchId, page: 1, limit: 1, productType: 'FOOD' });
+  const { meta: beveragesMeta } = useProductsUseCase({ branchId, page: 1, limit: 1, productType: 'BEVERAGE' });
 
-  const productsTotal = useMemo(() => meta?.total ?? undefined, [meta]);
+  const productsTotal = useMemo(() => foodMeta?.total ?? undefined, [foodMeta]);
+  const beveragesTotal = useMemo(() => beveragesMeta?.total ?? undefined, [beveragesMeta]);
 
   return (
     <div className="space-y-6">
@@ -47,7 +49,7 @@ export const CatalogPage: React.FC = () => {
             onChange={handleTabChange}
             items={[
               { key: 'products', label: 'Food Dishes', count: productsTotal, icon: ShoppingBagIcon },
-              { key: 'beverages', label: 'Bar & Beverages', icon: BeakerIcon },
+              { key: 'beverages', label: 'Bar & Beverages', count: beveragesTotal, icon: BeakerIcon },
               { key: 'categories', label: 'Categories', count: categories.length || undefined, icon: TagIcon },
             ]}
           />

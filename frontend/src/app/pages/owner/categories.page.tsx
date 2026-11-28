@@ -10,7 +10,7 @@ import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
 import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
-import type { CategoryModel } from '@/app/models/product.model';
+import type { CategoryModel, CategoryType } from '@/app/models/product.model';
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 
 export interface CategoriesPageProps {
@@ -23,8 +23,13 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryModel | null>(null);
-  const [formData, setFormData] = useState({ name: '', sortOrder: 0 });
+  const [formData, setFormData] = useState<{
+    name: string;
+    sortOrder: number;
+    categoryType: CategoryType;
+  }>({ name: '', sortOrder: 0, categoryType: 'FOOD' });
   const [searchTerm, setSearchTerm] = useState('');
+  const [typeFilter, setTypeFilter] = useState<'ALL' | 'FOOD' | 'BEVERAGE'>('ALL');
 
   const { categories, isLoading } = useCategoriesUseCase({ branchId });
   const { createCategory, isSubmitting: isCreating } = useCreateCategoryUseCase();
@@ -34,10 +39,18 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
   const handleOpen = (cat: CategoryModel | null = null) => {
     if (cat) {
       setEditingCategory(cat);
-      setFormData({ name: cat.name, sortOrder: cat.displayOrder ?? 0 });
+      setFormData({
+        name: cat.name,
+        sortOrder: cat.displayOrder ?? 0,
+        categoryType: cat.categoryType || 'BOTH',
+      });
     } else {
       setEditingCategory(null);
-      setFormData({ name: '', sortOrder: 0 });
+      setFormData({
+        name: '',
+        sortOrder: 0,
+        categoryType: typeFilter === 'BEVERAGE' ? 'BEVERAGE' : 'FOOD',
+      });
     }
     setModalOpen(true);
   };
@@ -55,6 +68,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
           categoryId: editingCategory.id,
           name: formData.name,
           sortOrder: formData.sortOrder,
+          categoryType: formData.categoryType,
         });
         toast.success('Category updated!');
       } else {
@@ -62,6 +76,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
           branchId,
           name: formData.name,
           sortOrder: formData.sortOrder,
+          categoryType: formData.categoryType,
         });
         toast.success('Category created!');
       }
@@ -82,9 +97,19 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
   };
 
   const filteredCategories = useMemo(() => {
-    if (!searchTerm.trim()) return categories;
-    return categories.filter((c) => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
-  }, [categories, searchTerm]);
+    return categories.filter((c) => {
+      const matchesSearch =
+        !searchTerm.trim() || c.name.toLowerCase().includes(searchTerm.toLowerCase());
+      if (!matchesSearch) return false;
+      if (typeFilter === 'FOOD') {
+        return c.categoryType === 'FOOD' || c.categoryType === 'BOTH';
+      }
+      if (typeFilter === 'BEVERAGE') {
+        return c.categoryType === 'BEVERAGE' || c.categoryType === 'BOTH';
+      }
+      return true;
+    });
+  }, [categories, searchTerm, typeFilter]);
 
   const columns = buildCategoryColumns({
     onEdit: (cat) => handleOpen(cat),
@@ -97,16 +122,16 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
         <div>
           {!embedded && (
             <>
-              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-2xl font-extrabold text-ink">
                 Menu Categories ({activeBranch?.name})
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-ink-muted">
                 Organize products into groups for customer navigation.
               </p>
             </>
           )}
           {embedded && (
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs font-semibold text-ink-muted">
               Customer navigation groups (e.g. Appetizers, Mains, Drinks) for {activeBranch?.name}.
             </p>
           )}
@@ -115,24 +140,55 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
           type="button"
           variant="primary"
           size="md"
-          rounded="full"
+          rounded="lg"
           onClick={() => handleOpen()}
-          className="flex items-center justify-center gap-2 py-2.5 px-5 font-bold text-sm shadow-none transition active:scale-95"
         >
-          <PlusIcon className="w-5 h-5 stroke-[2.5]" />
+          <PlusIcon className="w-4 h-4 stroke-[2.5]" />
           <span>Add Category</span>
         </Button>
       </div>
 
-      <div className="relative max-w-sm w-full">
-        <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" />
-        <Input
-          type="text"
-          placeholder="Search categories by name..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-9 pr-4 py-2 rounded-full text-xs"
-        />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant={typeFilter === 'ALL' ? 'primary' : 'outline'}
+            size="sm"
+            rounded="full"
+            onClick={() => setTypeFilter('ALL')}
+          >
+            All ({categories.length})
+          </Button>
+          <Button
+            type="button"
+            variant={typeFilter === 'FOOD' ? 'primary' : 'outline'}
+            size="sm"
+            rounded="full"
+            onClick={() => setTypeFilter('FOOD')}
+          >
+            Food ({categories.filter((c) => c.categoryType === 'FOOD' || c.categoryType === 'BOTH').length})
+          </Button>
+          <Button
+            type="button"
+            variant={typeFilter === 'BEVERAGE' ? 'primary' : 'outline'}
+            size="sm"
+            rounded="full"
+            onClick={() => setTypeFilter('BEVERAGE')}
+          >
+            Beverages ({categories.filter((c) => c.categoryType === 'BEVERAGE' || c.categoryType === 'BOTH').length})
+          </Button>
+        </div>
+
+        <div className="relative max-w-sm w-full">
+          <MagnifyingGlassIcon className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted pointer-events-none z-10" />
+          <Input
+            type="text"
+            placeholder="Search categories by name..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-9 pr-4 py-2 rounded-full text-xs"
+          />
+        </div>
       </div>
 
       <DataTable

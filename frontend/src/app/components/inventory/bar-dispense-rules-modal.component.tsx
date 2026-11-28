@@ -49,6 +49,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
   const [fallbackItemId, setFallbackItemId] = useState<string>('');
   const [shotSingleMl, setShotSingleMl] = useState<string>('25');
   const [shotDoubleMl, setShotDoubleMl] = useState<string>('50');
+  const [customShots, setCustomShots] = useState<Array<{ name: string; volumeMl: string }>>([]);
   const [notes, setNotes] = useState('');
 
   // Candidates for liquid dispensing (items with pack size or beverage type)
@@ -65,6 +66,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
     setFallbackItemId('');
     setShotSingleMl('25');
     setShotDoubleMl('50');
+    setCustomShots([]);
     setNotes('');
   };
 
@@ -77,7 +79,31 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
     setFallbackItemId(rule.fallbackInventoryItemId ? String(rule.fallbackInventoryItemId) : '');
     setShotSingleMl(String(rule.shotSingleMl || 25));
     setShotDoubleMl(String(rule.shotDoubleMl || 50));
+    setCustomShots(
+      (rule.customShots || []).map((s) => ({
+        name: s.name,
+        volumeMl: String(s.volumeMl),
+      }))
+    );
     setNotes(rule.notes || '');
+  };
+
+  const handleAddCustomShot = () => {
+    setCustomShots((prev) => [...prev, { name: '', volumeMl: '30' }]);
+  };
+
+  const handleUpdateCustomShot = (
+    index: number,
+    field: 'name' | 'volumeMl',
+    value: string
+  ) => {
+    setCustomShots((prev) =>
+      prev.map((shot, i) => (i === index ? { ...shot, [field]: value } : shot))
+    );
+  };
+
+  const handleRemoveCustomShot = (index: number) => {
+    setCustomShots((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -86,6 +112,19 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
       toast.error('Please provide a beverage name and select a primary bottle size.');
       return;
     }
+
+    const hasInvalidCustomShot = customShots.some(
+      (s) => !s.name.trim() || !s.volumeMl || Number(s.volumeMl) <= 0
+    );
+    if (hasInvalidCustomShot) {
+      toast.error('Each custom shot must have a name and a volume greater than 0 ml.');
+      return;
+    }
+
+    const formattedCustomShots = customShots.map((s) => ({
+      name: s.name.trim(),
+      volume_ml: Number(s.volumeMl),
+    }));
 
     try {
       if (editingRuleId) {
@@ -98,6 +137,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
             fallback_inventory_item_id: fallbackItemId ? Number(fallbackItemId) : undefined,
             shot_single_ml: Number(shotSingleMl) || 25,
             shot_double_ml: Number(shotDoubleMl) || 50,
+            custom_shots: formattedCustomShots,
             notes: notes.trim() || undefined,
           },
         });
@@ -110,6 +150,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
           fallback_inventory_item_id: fallbackItemId ? Number(fallbackItemId) : undefined,
           shot_single_ml: Number(shotSingleMl) || 25,
           shot_double_ml: Number(shotDoubleMl) || 50,
+          custom_shots: formattedCustomShots,
           notes: notes.trim() || undefined,
           is_active: true,
         });
@@ -193,7 +234,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={resetForm}
-                className="text-xs text-ink-muted hover:text-ink"
+                className="text-ink-muted hover:text-ink"
               >
                 Cancel
               </Button>
@@ -269,6 +310,72 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
               />
             </div>
 
+            {/* Custom Shots Section */}
+            <div className="p-3.5 rounded-xl bg-surface border border-theme space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-ink block">
+                    Custom Shots &amp; Pour Volumes
+                  </span>
+                  <span className="text-[11px] text-ink-muted">
+                    Add extra pour sizes like Large (60ml), Neat (30ml), or Carafe (500ml).
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  rounded="full"
+                  onClick={handleAddCustomShot}
+                >
+                  <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Add Custom Shot</span>
+                </Button>
+              </div>
+
+              {customShots.length > 0 && (
+                <div className="space-y-2">
+                  {customShots.map((shot, idx) => (
+                    <div key={idx} className="grid grid-cols-12 gap-2 items-end">
+                      <div className="col-span-7">
+                        <Input
+                          label={idx === 0 ? 'Shot Name' : undefined}
+                          placeholder="e.g. Large, Neat, Pitcher"
+                          value={shot.name}
+                          onChange={(e) => handleUpdateCustomShot(idx, 'name', e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="col-span-4">
+                        <Input
+                          label={idx === 0 ? 'Volume (ml)' : undefined}
+                          type="number"
+                          step="1"
+                          min="1"
+                          placeholder="60"
+                          value={shot.volumeMl}
+                          onChange={(e) => handleUpdateCustomShot(idx, 'volumeMl', e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="col-span-1 flex justify-end pb-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveCustomShot(idx)}
+                          className="text-danger hover:bg-danger-bg"
+                          title="Remove custom shot"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <Input
               label="Bar Operation Notes"
               placeholder="e.g. Keep open bottle on speed rail at under 5°C"
@@ -283,7 +390,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                 size="sm"
                 rounded="full"
                 onClick={resetForm}
-                className="px-4 py-2 text-xs font-bold shadow-none"
+                className="font-bold shadow-none"
               >
                 Cancel
               </Button>
@@ -293,7 +400,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                 rounded="full"
                 disabled={isCreating || isUpdating}
                 isLoading={isCreating || isUpdating}
-                className="px-5 py-2 text-xs font-bold shadow-none"
+                className="font-bold shadow-none"
               >
                 {editingRuleId ? 'Save Changes' : 'Create Rule'}
               </Button>
@@ -344,6 +451,14 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                       )}
                       <span>
                         Shots: <strong>{rule.shotSingleMl}ml / {rule.shotDoubleMl}ml</strong>
+                        {rule.customShots && rule.customShots.length > 0 && (
+                          <>
+                            {' • '}
+                            {rule.customShots
+                              .map((s) => `${s.name}: ${s.volumeMl}ml`)
+                              .join(' • ')}
+                          </>
+                        )}
                       </span>
                     </div>
 
