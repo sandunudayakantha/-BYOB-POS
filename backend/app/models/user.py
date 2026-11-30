@@ -16,6 +16,7 @@ class User(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
 
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(50), default=UserRole.RESTAURANT_OWNER.value, nullable=False)
     status: Mapped[str] = mapped_column(String(50), default=UserStatus.ACTIVE.value, nullable=False)

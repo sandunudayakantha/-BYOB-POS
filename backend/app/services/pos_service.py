@@ -1,0 +1,1048 @@
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+import hashlib
+import secrets
+from uuid import uuid4
+
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import (
+    AuthorizationException,
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+)
+from app.core.security import get_password_hash
+from app.models.branch import Branch
+from app.models.category import Category
+from app.models.enums import UserRole, UserStatus
+from app.models.menu import Menu, MenuItem
+from app.models.pos import (
+    Customer,
+    DiscountApprovalRequest,
+    PosOrder,
+    PosOrderItem,
+    PrintStation,
+)
+from app.models.product import Product
+from app.models.user import User
+from app.schemas.pos import (
+    CustomerCreate,
+    CustomerUpdate,
+    DiscountOtpRequest,
+    DiscountOtpVerifyRequest,
+    PosCheckoutRequest,
+    PosHoldOrderRequest,
+    PrintStationCreate,
+    PrintStationUpdate,
+    StaffUserCreate,
+    StaffUserUpdate,
+)
+from app.services.inventory_service import InventoryService
+from app.services.sms_service import SmsService
+
+inventory_service = InventoryService()
+sms_service = SmsService()
+
+
+def _hash_otp(otp: str) -> str:
+    return hashlib.sha256(otp.encode("utf-8")).hexdigest()
+
+
+def _mask_phone(phone: str) -> str:
+    cleaned = phone.strip()
+    if len(cleaned) <= 4:
+        return "****"
+    return f"{'*' * (len(cleaned) - 4)}{cleaned[-4:]}"
+
+
+def resolve_print_stations(product: Product, category: Category | None) -> list[str]:
+    if product.print_stations:
+        return list(product.print_stations)
+    if product.print_station:
+        return [product.print_station]
+    if category and category.print_stations:
+        return list(category.print_stations)
+    if category and category.print_station:
+        return [category.print_station]
+    return []
+
+
+class PosService:
+    def _verify_branch_access(self, db: Session, branch_id: int, current_user: User) -> Branch:
+        branch = (
+            db.query(Branch)
+            .filter(Branch.id == branch_id, Branch.is_deleted == False)
+            .first()
+        )
+        if not branch:
+            raise NotFoundException("Branch not found")
+        if (
+            current_user.role != UserRole.SUPER_ADMIN.value
+            and branch.restaurant_id != current_user.restaurant_id
+        ):
+            raise AuthorizationException("Access denied for this branch")
+        return branch
+
+    def _get_restaurant_id(self, current_user: User) -> int:
+        if not current_user.restaurant_id:
+            raise BadRequestException("User is not associated with a restaurant")
+        return current_user.restaurant_id
+
+    # ----------------- Catalog for POS -----------------
+    def get_pos_catalog(
+        self, db: Session, current_user: User, branch_id: int, menu_id: int | None = None
+    ) -> dict:
+        branch = self._verify_branch_access(db, branch_id, current_user)
+        menus = (
+            db.query(Menu)
+            .filter(
+                Menu.branch_id == branch_id,
+                Menu.status == "ACTIVE",
+                Menu.is_deleted == False,
+            )
+            .order_by(Menu.is_base_menu.desc(), Menu.created_at.asc())
+            .all()
+        )
+        selected_menu = None
+        if menu_id:
+            selected_menu = next((m for m in menus if m.id == menu_id), None)
+        if not selected_menu and menus:
+            selected_menu = menus[0]
+
+        categories = (
+            db.query(Category)
+            .filter(
+                Category.branch_id == branch_id,
+                Category.status == "ACTIVE",
+                Category.is_deleted == False,
+            )
+            .order_by(Category.sort_order.asc(), Category.created_at.asc())
+            .all()
+        )
+
+        items_data = []
+        if selected_menu:
+            menu_items = (
+                db.query(MenuItem)
+                .join(Product, MenuItem.product_id == Product.id)
+                .filter(
+                    MenuItem.menu_id == selected_menu.id,
+                    MenuItem.available == True,
+                    MenuItem.is_deleted == False,
+                    Product.available == True,
+                    Product.is_deleted == False,
+                )
+                .order_by(MenuItem.sort_order.asc(), Product.name.asc())
+                .all()
+            )
+            for mi in menu_items:
+                prod = mi.product
+                cat = prod.category
+                items_data.append(
+                    {
+                        "menu_item_id": mi.id,
+                        "product_id": prod.id,
+                        "name": prod.name,
+                        "product_type": prod.product_type,
+                        "category_id": prod.category_id,
+                        "category_name": cat.name if cat else "",
+                        "price": float(mi.price),
+                        "image": prod.image or "",
+                        "resolved_print_stations": resolve_print_stations(prod, cat),
+                    }
+                )
+
+        stations = self.list_print_stations(db, current_user, branch_id)
+        return {
+            "branch": {"id": branch.id, "name": branch.name},
+            "menus": [{"id": m.id, "name": m.name, "is_base_menu": m.is_base_menu} for m in menus],
+            "active_menu_id": selected_menu.id if selected_menu else None,
+            "categories": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "category_type": c.category_type,
+                    "print_stations": c.print_stations or [],
+                }
+                for c in categories
+            ],
+            "print_stations": stations,
+            "items": items_data,
+        }
+
+    # ----------------- Customers -----------------
+    def list_customers(
+        self, db: Session, current_user: User, search: str | None = None
+    ) -> list[Customer]:
+        rest_id = self._get_restaurant_id(current_user)
+        q = db.query(Customer).filter(
+            Customer.restaurant_id == rest_id, Customer.is_deleted == False
+        )
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            q = q.filter(or_(Customer.name.ilike(term), Customer.phone.ilike(term)))
+        return q.order_by(Customer.created_at.desc()).all()
+
+    def create_customer(
+        self, db: Session, current_user: User, payload: CustomerCreate
+    ) -> Customer:
+        rest_id = self._get_restaurant_id(current_user)
+        if payload.branch_id:
+            self._verify_branch_access(db, payload.branch_id, current_user)
+
+        existing = (
+            db.query(Customer)
+            .filter(
+                Customer.restaurant_id == rest_id,
+                Customer.phone == payload.phone.strip(),
+                Customer.is_deleted == False,
+            )
+            .first()
+        )
+        if existing:
+            # Update name if changed on quick POS registration
+            existing.name = payload.name.strip()
+            existing.sms_opt_in = payload.sms_opt_in
+            db.commit()
+            db.refresh(existing)
+            return existing
+
+        cust = Customer(
+            restaurant_id=rest_id,
+            branch_id=payload.branch_id,
+            name=payload.name.strip(),
+            phone=payload.phone.strip(),
+            notes=payload.notes or "",
+            sms_opt_in=payload.sms_opt_in,
+            is_active=True,
+        )
+        db.add(cust)
+        db.commit()
+        db.refresh(cust)
+        return cust
+
+    def update_customer(
+        self, db: Session, current_user: User, customer_id: int, payload: CustomerUpdate
+    ) -> Customer:
+        rest_id = self._get_restaurant_id(current_user)
+        cust = (
+            db.query(Customer)
+            .filter(
+                Customer.id == customer_id,
+                Customer.restaurant_id == rest_id,
+                Customer.is_deleted == False,
+            )
+            .first()
+        )
+        if not cust:
+            raise NotFoundException("Customer not found")
+
+        if payload.name is not None:
+            cust.name = payload.name.strip()
+        if payload.phone is not None:
+            cust.phone = payload.phone.strip()
+        if payload.notes is not None:
+            cust.notes = payload.notes
+        if payload.sms_opt_in is not None:
+            cust.sms_opt_in = payload.sms_opt_in
+        if payload.is_active is not None:
+            cust.is_active = payload.is_active
+
+        db.commit()
+        db.refresh(cust)
+        return cust
+
+    def delete_customer(self, db: Session, current_user: User, customer_id: int) -> None:
+        rest_id = self._get_restaurant_id(current_user)
+        cust = (
+            db.query(Customer)
+            .filter(
+                Customer.id == customer_id,
+                Customer.restaurant_id == rest_id,
+                Customer.is_deleted == False,
+            )
+            .first()
+        )
+        if not cust:
+            raise NotFoundException("Customer not found")
+        cust.is_deleted = True
+        db.commit()
+
+    # ----------------- Staff / Users Management -----------------
+    def list_staff_users(self, db: Session, current_user: User) -> list[User]:
+        rest_id = self._get_restaurant_id(current_user)
+        return (
+            db.query(User)
+            .filter(User.restaurant_id == rest_id, User.is_deleted == False)
+            .order_by(User.created_at.desc())
+            .all()
+        )
+
+    def create_staff_user(
+        self, db: Session, current_user: User, payload: StaffUserCreate
+    ) -> User:
+        rest_id = self._get_restaurant_id(current_user)
+        existing = db.query(User).filter(User.email == payload.email.lower()).first()
+        if existing and not existing.is_deleted:
+            raise ConflictException("A user with this email already exists")
+
+        user = User(
+            name=payload.name.strip(),
+            email=payload.email.lower(),
+            phone=payload.phone.strip() if payload.phone else None,
+            password_hash=get_password_hash(payload.password),
+            role=payload.role,
+            status=UserStatus.ACTIVE.value,
+            restaurant_id=rest_id,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+
+    def update_staff_user(
+        self, db: Session, current_user: User, user_id: int, payload: StaffUserUpdate
+    ) -> User:
+        rest_id = self._get_restaurant_id(current_user)
+        user = (
+            db.query(User)
+            .filter(
+                User.id == user_id,
+                User.restaurant_id == rest_id,
+                User.is_deleted == False,
+            )
+            .first()
+        )
+        if not user:
+            raise NotFoundException("User not found")
+
+        if payload.name is not None:
+            user.name = payload.name.strip()
+        if payload.email is not None:
+            user.email = payload.email.lower()
+        if payload.phone is not None:
+            user.phone = payload.phone.strip() or None
+        if payload.password:
+            user.password_hash = get_password_hash(payload.password)
+        if payload.role is not None:
+            user.role = payload.role
+        if payload.status is not None:
+            user.status = payload.status
+
+        db.commit()
+        db.refresh(user)
+        return user
+
+    def delete_staff_user(self, db: Session, current_user: User, user_id: int) -> None:
+        rest_id = self._get_restaurant_id(current_user)
+        if user_id == current_user.id:
+            raise BadRequestException("You cannot delete your own account")
+        user = (
+            db.query(User)
+            .filter(
+                User.id == user_id,
+                User.restaurant_id == rest_id,
+                User.is_deleted == False,
+            )
+            .first()
+        )
+        if not user:
+            raise NotFoundException("User not found")
+        user.is_deleted = True
+        db.commit()
+
+    # ----------------- Print Stations & Routing -----------------
+    def list_print_stations(
+        self, db: Session, current_user: User, branch_id: int
+    ) -> list[dict]:
+        self._verify_branch_access(db, branch_id, current_user)
+        stations = (
+            db.query(PrintStation)
+            .filter(PrintStation.branch_id == branch_id, PrintStation.is_deleted == False)
+            .order_by(PrintStation.name.asc())
+            .all()
+        )
+        return [
+            {
+                "id": s.id,
+                "restaurant_id": s.restaurant_id,
+                "branch_id": s.branch_id,
+                "code": s.code,
+                "name": s.name,
+                "description": s.description or "",
+                "is_default": s.is_default,
+                "is_active": s.is_active,
+            }
+            for s in stations
+        ]
+
+    def create_print_station(
+        self, db: Session, current_user: User, payload: PrintStationCreate
+    ) -> PrintStation:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        code = payload.code.strip().upper().replace(" ", "_")
+        existing = (
+            db.query(PrintStation)
+            .filter(
+                PrintStation.branch_id == payload.branch_id,
+                PrintStation.code == code,
+                PrintStation.is_deleted == False,
+            )
+            .first()
+        )
+        if existing:
+            raise ConflictException(f"Print station code '{code}' already exists")
+
+        station = PrintStation(
+            restaurant_id=branch.restaurant_id,
+            branch_id=payload.branch_id,
+            code=code,
+            name=payload.name.strip(),
+            description=payload.description or "",
+            is_default=payload.is_default,
+            is_active=payload.is_active,
+        )
+        db.add(station)
+        db.commit()
+        db.refresh(station)
+        return station
+
+    def update_print_station(
+        self, db: Session, current_user: User, station_id: int, payload: PrintStationUpdate
+    ) -> PrintStation:
+        station = (
+            db.query(PrintStation)
+            .filter(PrintStation.id == station_id, PrintStation.is_deleted == False)
+            .first()
+        )
+        if not station:
+            raise NotFoundException("Print station not found")
+        self._verify_branch_access(db, station.branch_id, current_user)
+
+        if payload.code is not None:
+            station.code = payload.code.strip().upper().replace(" ", "_")
+        if payload.name is not None:
+            station.name = payload.name.strip()
+        if payload.description is not None:
+            station.description = payload.description
+        if payload.is_default is not None:
+            station.is_default = payload.is_default
+        if payload.is_active is not None:
+            station.is_active = payload.is_active
+
+        db.commit()
+        db.refresh(station)
+        return station
+
+    def delete_print_station(
+        self, db: Session, current_user: User, station_id: int
+    ) -> None:
+        station = (
+            db.query(PrintStation)
+            .filter(PrintStation.id == station_id, PrintStation.is_deleted == False)
+            .first()
+        )
+        if not station:
+            raise NotFoundException("Print station not found")
+        self._verify_branch_access(db, station.branch_id, current_user)
+
+        # Clean up station code from categories & products in this branch
+        cats = db.query(Category).filter(Category.branch_id == station.branch_id).all()
+        for c in cats:
+            if c.print_stations and station.code in c.print_stations:
+                c.print_stations = [s for s in c.print_stations if s != station.code]
+        prods = db.query(Product).filter(Product.branch_id == station.branch_id).all()
+        for p in prods:
+            if p.print_stations and station.code in p.print_stations:
+                p.print_stations = [s for s in p.print_stations if s != station.code]
+
+        station.is_deleted = True
+        db.commit()
+
+    def get_print_routing(self, db: Session, current_user: User, branch_id: int) -> dict:
+        stations = self.list_print_stations(db, current_user, branch_id)
+        categories = (
+            db.query(Category)
+            .filter(Category.branch_id == branch_id, Category.is_deleted == False)
+            .order_by(Category.sort_order.asc(), Category.name.asc())
+            .all()
+        )
+        products = (
+            db.query(Product)
+            .filter(Product.branch_id == branch_id, Product.is_deleted == False)
+            .order_by(Product.name.asc())
+            .all()
+        )
+        return {
+            "stations": stations,
+            "categories": [
+                {
+                    "id": c.id,
+                    "name": c.name,
+                    "category_type": c.category_type,
+                    "print_stations": c.print_stations or [],
+                }
+                for c in categories
+            ],
+            "products": [
+                {
+                    "id": p.id,
+                    "name": p.name,
+                    "product_type": p.product_type,
+                    "category_id": p.category_id,
+                    "category_name": p.category.name if p.category else "",
+                    "print_stations": p.print_stations or [],
+                    "resolved_print_stations": resolve_print_stations(p, p.category),
+                }
+                for p in products
+            ],
+        }
+
+    def assign_category_print_stations(
+        self, db: Session, current_user: User, category_id: int, print_stations: list[str]
+    ) -> dict:
+        cat = (
+            db.query(Category)
+            .filter(Category.id == category_id, Category.is_deleted == False)
+            .first()
+        )
+        if not cat:
+            raise NotFoundException("Category not found")
+        self._verify_branch_access(db, cat.branch_id, current_user)
+        cleaned = list(dict.fromkeys(s.strip().upper() for s in print_stations if s.strip()))
+        cat.print_stations = cleaned
+        cat.print_station = cleaned[0] if cleaned else None
+        db.commit()
+        return {"id": cat.id, "name": cat.name, "print_stations": cat.print_stations}
+
+    def assign_product_print_stations(
+        self, db: Session, current_user: User, product_id: int, print_stations: list[str]
+    ) -> dict:
+        prod = (
+            db.query(Product)
+            .filter(Product.id == product_id, Product.is_deleted == False)
+            .first()
+        )
+        if not prod:
+            raise NotFoundException("Product not found")
+        self._verify_branch_access(db, prod.branch_id, current_user)
+        cleaned = list(dict.fromkeys(s.strip().upper() for s in print_stations if s.strip()))
+        prod.print_stations = cleaned
+        prod.print_station = cleaned[0] if cleaned else None
+        db.commit()
+        return {
+            "id": prod.id,
+            "name": prod.name,
+            "print_stations": prod.print_stations,
+            "resolved_print_stations": resolve_print_stations(prod, prod.category),
+        }
+
+    # ----------------- Discount Approval OTP -----------------
+    def list_discount_approvers(
+        self, db: Session, current_user: User, branch_id: int
+    ) -> list[dict]:
+        branch = self._verify_branch_access(db, branch_id, current_user)
+        approvers = (
+            db.query(User)
+            .filter(
+                User.restaurant_id == branch.restaurant_id,
+                User.role.in_([UserRole.RESTAURANT_OWNER.value, UserRole.BRANCH_MANAGER.value]),
+                User.status == UserStatus.ACTIVE.value,
+                User.is_deleted == False,
+            )
+            .all()
+        )
+        return [
+            {
+                "id": u.id,
+                "name": u.name,
+                "role": u.role,
+                "masked_phone": _mask_phone(u.phone or ""),
+                "has_phone": bool(u.phone),
+            }
+            for u in approvers
+            if u.phone
+        ]
+
+    def request_discount_otp(
+        self, db: Session, current_user: User, payload: DiscountOtpRequest
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        approver = (
+            db.query(User)
+            .filter(
+                User.id == payload.approver_user_id,
+                User.restaurant_id == branch.restaurant_id,
+                User.role.in_([UserRole.RESTAURANT_OWNER.value, UserRole.BRANCH_MANAGER.value]),
+                User.status == UserStatus.ACTIVE.value,
+                User.is_deleted == False,
+            )
+            .first()
+        )
+        if not approver or not approver.phone:
+            raise BadRequestException("Selected approver does not have a registered phone number")
+
+        otp = f"{secrets.randbelow(900000) + 100000}"
+        req = DiscountApprovalRequest(
+            restaurant_id=branch.restaurant_id,
+            branch_id=branch.id,
+            requested_by_id=current_user.id,
+            approver_user_id=approver.id,
+            otp_hash=_hash_otp(otp),
+            discount_type=payload.discount_type,
+            discount_value=payload.discount_value,
+            reason=payload.reason or "",
+            status="PENDING",
+            attempts=0,
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        )
+        db.add(req)
+        db.commit()
+        db.refresh(req)
+
+        desc = (
+            f"{payload.discount_value}%"
+            if payload.discount_type == "PERCENT"
+            else f"Rs. {payload.discount_value}"
+        )
+        sms_service.send_sms(
+            approver.phone,
+            f"POS Discount Approval ({branch.name}): {current_user.name} requested {desc} discount. Code: {otp} (valid 5 mins).",
+        )
+        return {
+            "approval_id": req.id,
+            "approver_name": approver.name,
+            "masked_phone": _mask_phone(approver.phone),
+            "expires_at": req.expires_at.isoformat(),
+        }
+
+    def verify_discount_otp(
+        self, db: Session, current_user: User, payload: DiscountOtpVerifyRequest
+    ) -> dict:
+        req = (
+            db.query(DiscountApprovalRequest)
+            .filter(
+                DiscountApprovalRequest.id == payload.approval_id,
+                DiscountApprovalRequest.is_deleted == False,
+            )
+            .first()
+        )
+        if not req:
+            raise NotFoundException("Discount approval request not found")
+        self._verify_branch_access(db, req.branch_id, current_user)
+
+        if req.status != "PENDING":
+            raise BadRequestException(f"Approval request is already {req.status}")
+
+        now = datetime.now(timezone.utc)
+        expires = req.expires_at if req.expires_at.tzinfo else req.expires_at.replace(tzinfo=timezone.utc)
+        if now > expires:
+            req.status = "EXPIRED"
+            db.commit()
+            raise BadRequestException("OTP has expired. Please request a new code.")
+
+        if req.attempts >= 3:
+            req.status = "EXPIRED"
+            db.commit()
+            raise BadRequestException("Maximum OTP attempts exceeded")
+
+        if _hash_otp(payload.otp_code.strip()) != req.otp_hash:
+            req.attempts += 1
+            db.commit()
+            raise BadRequestException("Invalid OTP code")
+
+        req.status = "APPROVED"
+        req.approved_at = now
+        db.commit()
+        return {
+            "approval_id": req.id,
+            "status": req.status,
+            "discount_type": req.discount_type,
+            "discount_value": float(req.discount_value),
+            "approved_by_id": req.approver_user_id,
+            "approved_by_name": req.approver.name if req.approver else "",
+        }
+
+    # ----------------- POS Orders (Hold / Checkout / Sales) -----------------
+    def _format_order(self, order: PosOrder, deductions: list[dict] | None = None) -> dict:
+        return {
+            "id": order.id,
+            "order_number": order.order_number,
+            "branch_id": order.branch_id,
+            "menu_id": order.menu_id,
+            "cashier_id": order.cashier_id,
+            "customer_id": order.customer_id,
+            "customer_name": order.customer.name if order.customer else None,
+            "customer_phone": order.customer.phone if order.customer else None,
+            "table_label": order.table_label or "",
+            "status": order.status,
+            "subtotal": float(order.subtotal),
+            "discount_type": order.discount_type,
+            "discount_value": float(order.discount_value),
+            "discount_amount": float(order.discount_amount),
+            "discount_reason": order.discount_reason,
+            "discount_approved_by_id": order.discount_approved_by_id,
+            "total_amount": float(order.total_amount),
+            "payment_method": order.payment_method,
+            "notes": order.notes or "",
+            "paid_at": order.paid_at,
+            "created_at": order.created_at,
+            "items": [
+                {
+                    "id": item.id,
+                    "product_id": item.product_id,
+                    "product_name": item.product_name_snapshot,
+                    "product_type": item.product_type_snapshot,
+                    "print_station": item.print_station_snapshot,
+                    "unit_price": float(item.unit_price),
+                    "quantity": item.quantity,
+                    "printed_quantity": item.printed_quantity,
+                    "pending_print_quantity": max(0, item.quantity - item.printed_quantity),
+                    "notes": item.notes or "",
+                }
+                for item in order.items
+                if not item.is_deleted
+            ],
+            "deductions": deductions or [],
+        }
+
+    def _build_order_items_and_subtotal(
+        self,
+        db: Session,
+        branch_id: int,
+        menu_id: int,
+        items_input: list,
+        existing_printed_map: dict[int, int] | None = None,
+    ) -> tuple[list[PosOrderItem], Decimal]:
+        printed_map = existing_printed_map or {}
+        menu_items = (
+            db.query(MenuItem)
+            .filter(
+                MenuItem.menu_id == menu_id,
+                MenuItem.is_deleted == False,
+            )
+            .all()
+        )
+        price_by_product = {mi.product_id: Decimal(str(mi.price)) for mi in menu_items}
+
+        order_items: list[PosOrderItem] = []
+        subtotal = Decimal("0.00")
+
+        for inp in items_input:
+            prod = (
+                db.query(Product)
+                .filter(
+                    Product.id == inp.product_id,
+                    Product.branch_id == branch_id,
+                    Product.is_deleted == False,
+                )
+                .first()
+            )
+            if not prod:
+                raise NotFoundException(f"Product {inp.product_id} not found in branch")
+
+            unit_price = price_by_product.get(prod.id, Decimal("0.00"))
+            subtotal += unit_price * Decimal(inp.quantity)
+            stations = resolve_print_stations(prod, prod.category)
+            order_items.append(
+                PosOrderItem(
+                    product_id=prod.id,
+                    product_name_snapshot=prod.name,
+                    product_type_snapshot=prod.product_type,
+                    print_station_snapshot=",".join(stations),
+                    unit_price=unit_price,
+                    quantity=inp.quantity,
+                    printed_quantity=min(inp.quantity, printed_map.get(prod.id, 0)),
+                    notes=inp.notes or "",
+                )
+            )
+        return order_items, subtotal
+
+    def hold_order(
+        self, db: Session, current_user: User, payload: PosHoldOrderRequest
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        existing_printed: dict[int, int] = {}
+
+        if payload.order_id:
+            order = (
+                db.query(PosOrder)
+                .filter(
+                    PosOrder.id == payload.order_id,
+                    PosOrder.branch_id == branch.id,
+                    PosOrder.is_deleted == False,
+                )
+                .first()
+            )
+            if not order:
+                raise NotFoundException("Held order not found")
+            if order.status != "HELD":
+                raise BadRequestException("Only HELD orders can be updated")
+
+            for old_item in order.items:
+                existing_printed[old_item.product_id] = old_item.printed_quantity
+            order.items.clear()
+        else:
+            order = PosOrder(
+                order_number=f"ORD-{uuid4().hex[:8].upper()}",
+                restaurant_id=branch.restaurant_id,
+                branch_id=branch.id,
+                cashier_id=current_user.id,
+                status="HELD",
+            )
+            db.add(order)
+
+        new_items, subtotal = self._build_order_items_and_subtotal(
+            db, branch.id, payload.menu_id, payload.items, existing_printed
+        )
+        order.menu_id = payload.menu_id
+        order.customer_id = payload.customer_id
+        order.table_label = payload.table_label or ""
+        order.notes = payload.notes or ""
+        order.subtotal = subtotal
+        order.total_amount = subtotal
+        order.items = new_items
+
+        db.commit()
+        db.refresh(order)
+        return self._format_order(order)
+
+    def list_held_orders(self, db: Session, current_user: User, branch_id: int) -> list[dict]:
+        self._verify_branch_access(db, branch_id, current_user)
+        orders = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == branch_id,
+                PosOrder.status == "HELD",
+                PosOrder.is_deleted == False,
+            )
+            .order_by(PosOrder.updated_at.desc())
+            .all()
+        )
+        return [self._format_order(o) for o in orders]
+
+    def mark_order_printed(
+        self, db: Session, current_user: User, order_id: int
+    ) -> dict:
+        order = (
+            db.query(PosOrder)
+            .filter(PosOrder.id == order_id, PosOrder.is_deleted == False)
+            .first()
+        )
+        if not order:
+            raise NotFoundException("Order not found")
+        self._verify_branch_access(db, order.branch_id, current_user)
+
+        for item in order.items:
+            item.printed_quantity = item.quantity
+        db.commit()
+        db.refresh(order)
+        return self._format_order(order)
+
+    def void_order(self, db: Session, current_user: User, order_id: int) -> dict:
+        order = (
+            db.query(PosOrder)
+            .filter(PosOrder.id == order_id, PosOrder.is_deleted == False)
+            .first()
+        )
+        if not order:
+            raise NotFoundException("Order not found")
+        self._verify_branch_access(db, order.branch_id, current_user)
+        if order.status == "PAID":
+            raise BadRequestException("Paid orders cannot be voided directly")
+        order.status = "VOIDED"
+        db.commit()
+        db.refresh(order)
+        return self._format_order(order)
+
+    def checkout_order(
+        self, db: Session, current_user: User, payload: PosCheckoutRequest
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+
+        # Idempotency guard
+        if payload.idempotency_key:
+            existing = (
+                db.query(PosOrder)
+                .filter(
+                    PosOrder.idempotency_key == payload.idempotency_key,
+                    PosOrder.branch_id == branch.id,
+                )
+                .first()
+            )
+            if existing:
+                return self._format_order(existing)
+
+        if payload.order_id:
+            order = (
+                db.query(PosOrder)
+                .filter(
+                    PosOrder.id == payload.order_id,
+                    PosOrder.branch_id == branch.id,
+                    PosOrder.is_deleted == False,
+                )
+                .first()
+            )
+            if not order:
+                raise NotFoundException("Order not found")
+            if order.status == "PAID":
+                return self._format_order(order)
+            order.items.clear()
+        else:
+            order = PosOrder(
+                order_number=f"INV-{uuid4().hex[:8].upper()}",
+                restaurant_id=branch.restaurant_id,
+                branch_id=branch.id,
+                cashier_id=current_user.id,
+            )
+            db.add(order)
+
+        order_items, subtotal = self._build_order_items_and_subtotal(
+            db, branch.id, payload.menu_id, payload.items
+        )
+
+        # Apply approved discount if provided
+        discount_type = None
+        discount_value = Decimal("0.00")
+        discount_amount = Decimal("0.00")
+        discount_reason = None
+        discount_approved_by_id = None
+
+        if payload.discount_approval_id:
+            approval = (
+                db.query(DiscountApprovalRequest)
+                .filter(
+                    DiscountApprovalRequest.id == payload.discount_approval_id,
+                    DiscountApprovalRequest.branch_id == branch.id,
+                    DiscountApprovalRequest.is_deleted == False,
+                )
+                .first()
+            )
+            if not approval or approval.status != "APPROVED":
+                raise BadRequestException("Discount approval is not valid or not yet approved")
+
+            discount_type = approval.discount_type
+            discount_value = approval.discount_value
+            discount_reason = approval.reason
+            discount_approved_by_id = approval.approver_user_id
+
+            if discount_type == "PERCENT":
+                discount_amount = (subtotal * discount_value / Decimal("100.00")).quantize(
+                    Decimal("0.01")
+                )
+            else:
+                discount_amount = min(subtotal, discount_value)
+            approval.status = "USED"
+
+        total_amount = max(Decimal("0.00"), subtotal - discount_amount)
+
+        order.menu_id = payload.menu_id
+        order.customer_id = payload.customer_id
+        order.table_label = payload.table_label or ""
+        order.notes = payload.notes or ""
+        order.subtotal = subtotal
+        order.discount_type = discount_type
+        order.discount_value = discount_value
+        order.discount_amount = discount_amount
+        order.discount_reason = discount_reason
+        order.discount_approved_by_id = discount_approved_by_id
+        order.total_amount = total_amount
+        order.payment_method = payload.payment_method
+        order.idempotency_key = payload.idempotency_key
+        order.status = "PAID"
+        order.paid_at = datetime.now(timezone.utc)
+        order.items = order_items
+
+        db.flush()
+
+        # Atomic inventory deduction (food recipes, beverage recipes, direct resale)
+        deductions = inventory_service.deduct_inventory_for_order(
+            db=db,
+            branch_id=branch.id,
+            order_items=[
+                {"product_id": i.product_id, "quantity": i.quantity} for i in order_items
+            ],
+            order_ref=order.order_number,
+            commit=False,
+        )
+
+        db.commit()
+        db.refresh(order)
+        return self._format_order(order, deductions=deductions)
+
+    def get_sales_summary(
+        self,
+        db: Session,
+        current_user: User,
+        branch_id: int,
+        date_from: date | None = None,
+        date_to: date | None = None,
+    ) -> dict:
+        self._verify_branch_access(db, branch_id, current_user)
+        today = datetime.now(timezone.utc).date()
+        start_date = date_from or today
+        end_date = date_to or start_date
+
+        start_dt = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+        end_dt = datetime.combine(end_date, time.max, tzinfo=timezone.utc)
+
+        paid_orders = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == branch_id,
+                PosOrder.status == "PAID",
+                PosOrder.paid_at >= start_dt,
+                PosOrder.paid_at <= end_dt,
+                PosOrder.is_deleted == False,
+            )
+            .order_by(PosOrder.paid_at.desc())
+            .all()
+        )
+        held_count = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == branch_id,
+                PosOrder.status == "HELD",
+                PosOrder.is_deleted == False,
+            )
+            .count()
+        )
+
+        gross = sum((Decimal(str(o.subtotal)) for o in paid_orders), Decimal("0.00"))
+        discounts = sum((Decimal(str(o.discount_amount)) for o in paid_orders), Decimal("0.00"))
+        net = sum((Decimal(str(o.total_amount)) for o in paid_orders), Decimal("0.00"))
+        cash = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "CASH"),
+            Decimal("0.00"),
+        )
+        card = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "CARD"),
+            Decimal("0.00"),
+        )
+
+        food_sales = Decimal("0.00")
+        bev_sales = Decimal("0.00")
+        for o in paid_orders:
+            for item in o.items:
+                line_total = Decimal(str(item.unit_price)) * Decimal(item.quantity)
+                if item.product_type_snapshot == "BEVERAGE":
+                    bev_sales += line_total
+                else:
+                    food_sales += line_total
+
+        return {
+            "date_from": start_date,
+            "date_to": end_date,
+            "total_orders": len(paid_orders),
+            "held_orders": held_count,
+            "gross_sales": float(gross),
+            "total_discounts": float(discounts),
+            "net_sales": float(net),
+            "cash_sales": float(cash),
+            "card_sales": float(card),
+            "food_sales": float(food_sales),
+            "beverage_sales": float(bev_sales),
+            "orders": [self._format_order(o) for o in paid_orders],
+        }

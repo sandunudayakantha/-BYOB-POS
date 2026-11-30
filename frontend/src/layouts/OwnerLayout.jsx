@@ -14,6 +14,9 @@ import {
   UserCircleIcon,
   ArchiveBoxIcon,
   ChevronDownIcon,
+  PrinterIcon,
+  UsersIcon,
+  BanknotesIcon,
 } from '@heroicons/react/24/outline';
 
 const OwnerLayout = () => {
@@ -59,6 +62,9 @@ const OwnerLayout = () => {
         { name: 'Branches', path: '/branches', icon: BuildingOffice2Icon },
         { name: 'Product Catalog', path: '/catalog', icon: ShoppingBagIcon },
         { name: 'Inventory & Kitchen', path: '/inventory', icon: ArchiveBoxIcon },
+        { name: 'Print Routing', path: '/print-routing', icon: PrinterIcon },
+        { name: 'Users & Customers', path: '/users', icon: UsersIcon },
+        { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon },
       ],
     },
     {

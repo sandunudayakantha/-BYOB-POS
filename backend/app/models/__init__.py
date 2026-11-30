@@ -10,6 +10,7 @@ from app.models.enums import (
     UserStatus,
 )
 from app.models.featured import FeaturedSection, FeaturedSectionProduct
+from app.models.finance import FinanceCategory, FinanceEntry
 from app.models.inventory import (
     BarDispenseRule,
     InventoryItem,
@@ -22,6 +23,13 @@ from app.models.inventory import (
 )
 from app.models.menu import Menu, MenuItem
 from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
+from app.models.pos import (
+    Customer,
+    DiscountApprovalRequest,
+    PosOrder,
+    PosOrderItem,
+    PrintStation,
+)
 from app.models.product import Product
 from app.models.qr import QRCode
 from app.models.rbac import Permission, Role, RolePermission
@@ -50,9 +58,16 @@ __all__ = [
     "Product",
     "Menu",
     "MenuItem",
+    "Customer",
+    "PrintStation",
+    "PosOrder",
+    "PosOrderItem",
+    "DiscountApprovalRequest",
     "QRCode",
     "FeaturedSection",
     "FeaturedSectionProduct",
+    "FinanceCategory",
+    "FinanceEntry",
     "Supplier",
     "UnitOfMeasure",
     "InventoryItem",

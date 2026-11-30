@@ -20,6 +20,9 @@ import { MenusPage } from '../app/pages/owner/menus.page';
 import { MenuBuilderPage } from '../app/pages/owner/menu-builder.page';
 import { FeaturedPage } from '../app/pages/owner/featured.page';
 import { QRCodesPage } from '../app/pages/owner/qrcodes.page';
+import { PrintRoutingPage } from '../app/pages/owner/print-routing.page';
+import { UsersPage } from '../app/pages/owner/users.page';
+import { FinancePage } from '../app/pages/owner/finance.page';
 import { ProfilePage } from '../app/pages/owner/profile.page';
 
 import { CustomerMenuPage } from '../app/pages/public/customer-menu.page';
@@ -115,6 +118,9 @@ const AppRoutes = () => {
           <Route path="menus/:menuId/builder" element={<MenuBuilderPage />} />
           <Route path="featured" element={<FeaturedPage />} />
           <Route path="qr-codes" element={<QRCodesPage />} />
+          <Route path="print-routing" element={<PrintRoutingPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="finance" element={<FinancePage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
 

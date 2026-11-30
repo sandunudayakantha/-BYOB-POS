@@ -1,0 +1,142 @@
+from datetime import date
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db, require_restaurant_owner
+from app.models.user import User
+from app.schemas.common import APIResponse
+from app.schemas.finance import (
+    FinanceCategoryCreate,
+    FinanceCategoryResponse,
+    FinanceEntryCreate,
+    FinanceEntryResponse,
+    FinanceEntryUpdate,
+    ProfitReportResponse,
+)
+from app.services.finance_service import FinanceService
+
+router = APIRouter()
+service = FinanceService()
+
+
+@router.get("/categories", response_model=APIResponse[list[FinanceCategoryResponse]])
+def list_finance_categories(
+    entryType: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.list_categories(db, current_user, entry_type=entryType),
+        message="Finance categories retrieved",
+    )
+
+
+@router.post(
+    "/categories",
+    response_model=APIResponse[FinanceCategoryResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_finance_category(
+    payload: FinanceCategoryCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.create_category(db, current_user, payload),
+        message="Finance category created",
+    )
+
+
+@router.delete("/categories/{category_id}", response_model=APIResponse[dict])
+def delete_finance_category(
+    category_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    service.delete_category(db, current_user, category_id)
+    return APIResponse(data={"deleted": True}, message="Finance category deleted")
+
+
+@router.get("/entries", response_model=APIResponse[list[FinanceEntryResponse]])
+def list_finance_entries(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    entryType: Optional[str] = Query(default=None),
+    categoryId: Optional[int] = Query(default=None, gt=0),
+    dateFrom: Optional[date] = Query(default=None),
+    dateTo: Optional[date] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.list_entries(
+            db,
+            current_user,
+            branch_id=branchId,
+            entry_type=entryType,
+            category_id=categoryId,
+            date_from=dateFrom,
+            date_to=dateTo,
+        ),
+        message="Finance entries retrieved",
+    )
+
+
+@router.post(
+    "/entries",
+    response_model=APIResponse[FinanceEntryResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_finance_entry(
+    payload: FinanceEntryCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.create_entry(db, current_user, payload),
+        message="Finance entry recorded",
+    )
+
+
+@router.patch("/entries/{entry_id}", response_model=APIResponse[FinanceEntryResponse])
+def update_finance_entry(
+    entry_id: int,
+    payload: FinanceEntryUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.update_entry(db, current_user, entry_id, payload),
+        message="Finance entry updated",
+    )
+
+
+@router.delete("/entries/{entry_id}", response_model=APIResponse[dict])
+def delete_finance_entry(
+    entry_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    service.delete_entry(db, current_user, entry_id)
+    return APIResponse(data={"deleted": True}, message="Finance entry deleted")
+
+
+@router.get("/profit-report", response_model=APIResponse[ProfitReportResponse])
+def get_profit_report(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    dateFrom: Optional[date] = Query(default=None),
+    dateTo: Optional[date] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.get_profit_report(
+            db,
+            current_user,
+            branch_id=branchId,
+            date_from=dateFrom,
+            date_to=dateTo,
+        ),
+        message="Profit & loss report generated",
+    )

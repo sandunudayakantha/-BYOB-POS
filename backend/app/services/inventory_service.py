@@ -994,7 +994,12 @@ class InventoryService:
         return self.get_product_recipe(db, product_id, restaurant_id=restaurant_id, is_super_admin=is_super_admin)
 
     def deduct_inventory_for_order(
-        self, db: Session, branch_id: int, order_items: list[dict], order_ref: str = ""
+        self,
+        db: Session,
+        branch_id: int,
+        order_items: list[dict],
+        order_ref: str = "",
+        commit: bool = True,
     ) -> list[dict]:
         """
         Deducts raw, retail, and liquid bar inventory based on ProductRecipeItem configurations.
@@ -1102,7 +1107,8 @@ class InventoryService:
                     "quantity_deducted": float(needed_qty),
                 })
 
-        db.commit()
+        if commit:
+            db.commit()
         return deductions
 
     # ----------------- Bar Dispense Rules CRUD -----------------

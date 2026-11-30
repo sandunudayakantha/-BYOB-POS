@@ -5,11 +5,13 @@ from app.api.v1.routes import (
     branches,
     categories,
     featured,
+    finance,
     health,
     inventory,
     menu_items,
     menus,
     owner,
+    pos,
     products,
     public,
     qr,
@@ -32,4 +34,6 @@ v1_router.include_router(menu_items.router, prefix="/menu-items", tags=["Menu It
 v1_router.include_router(qr.router, prefix="/qr", tags=["QR Codes"])
 v1_router.include_router(featured.router, prefix="/featured", tags=["Featured Sections"])
 v1_router.include_router(public.router, prefix="/public", tags=["Public Menu"])
+v1_router.include_router(pos.router, prefix="/pos", tags=["POS & Print Routing"])
+v1_router.include_router(finance.router, prefix="/finance", tags=["Finance & Profit Report"])
 
