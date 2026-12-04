@@ -1,6 +1,9 @@
 from datetime import date, datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+PaymentMethodLiteral = Literal["CASH", "CARD", "BANK_TRANSFER", "CHEQUE", "CREDIT"]
+PaymentStatusLiteral = Literal["PAID", "PARTIAL", "UNPAID", "PENDING", "BOUNCED"]
 
 
 class FinanceCategoryCreate(BaseModel):
@@ -9,14 +12,13 @@ class FinanceCategoryCreate(BaseModel):
 
 
 class FinanceCategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     restaurant_id: int
     name: str
     entry_type: str
     is_active: bool
-
-    class Config:
-        from_attributes = True
 
 
 class FinanceEntryCreate(BaseModel):
@@ -25,8 +27,10 @@ class FinanceEntryCreate(BaseModel):
     entry_type: Literal["INCOME", "EXPENSE"]
     title: str = Field(..., min_length=1, max_length=200)
     amount: float = Field(..., gt=0)
-    payment_method: Literal["CASH", "CARD", "BANK_TRANSFER"] = "CASH"
+    payment_method: PaymentMethodLiteral = "CASH"
     entry_date: date
+    due_date: Optional[date] = None
+    cheque_no: str = Field(default="", max_length=100)
     reference_no: str = Field(default="", max_length=100)
     notes: str = Field(default="", max_length=1000)
 
@@ -37,10 +41,20 @@ class FinanceEntryUpdate(BaseModel):
     entry_type: Optional[Literal["INCOME", "EXPENSE"]] = None
     title: Optional[str] = Field(default=None, min_length=1, max_length=200)
     amount: Optional[float] = Field(default=None, gt=0)
-    payment_method: Optional[Literal["CASH", "CARD", "BANK_TRANSFER"]] = None
+    payment_method: Optional[PaymentMethodLiteral] = None
     entry_date: Optional[date] = None
+    due_date: Optional[date] = None
+    cheque_no: Optional[str] = Field(default=None, max_length=100)
     reference_no: Optional[str] = Field(default=None, max_length=100)
     notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class FinanceSettleRequest(BaseModel):
+    settled_method: Literal["CASH", "CARD", "BANK_TRANSFER", "CHEQUE"] = "CASH"
+    amount: Optional[float] = Field(default=None, gt=0)
+    action: Literal["PAY", "BOUNCE"] = "PAY"
+    reference_no: str = Field(default="", max_length=100)
+    notes: str = Field(default="", max_length=300)
 
 
 class FinanceEntryResponse(BaseModel):
@@ -53,8 +67,17 @@ class FinanceEntryResponse(BaseModel):
     entry_type: str
     title: str
     amount: float
+    amount_paid: float
+    remaining_amount: float
     payment_method: str
+    payment_status: str
     entry_date: date
+    due_date: Optional[date] = None
+    cheque_no: str
+    paid_at: Optional[datetime] = None
+    settled_method: Optional[str] = None
+    source_type: str
+    source_id: Optional[int] = None
     reference_no: str
     notes: str
     created_by_name: Optional[str] = None
@@ -93,9 +116,11 @@ class ProfitReportResponse(BaseModel):
     total_revenue: float
     cogs: float
     stock_purchases: float
+    inventory_purchases: float
     gross_profit: float
     gross_margin_percent: float
     operating_expenses: float
+    total_expenses: float
     net_profit: float
     net_margin_percent: float
     cash_sales: float
@@ -103,6 +128,11 @@ class ProfitReportResponse(BaseModel):
     cash_other_income: float
     cash_expenses: float
     net_cash_flow: float
+    outstanding_payables: float
+    pending_cheques: float
+    overdue_payables: float
+    due_soon_payables: float
+    bounced_cheques: float
     expense_breakdown: list[CategoryBreakdownItem]
     income_breakdown: list[CategoryBreakdownItem]
     daily_series: list[DailyProfitPoint]

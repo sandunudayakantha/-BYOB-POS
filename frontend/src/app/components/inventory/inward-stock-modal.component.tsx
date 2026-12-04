@@ -20,6 +20,9 @@ export interface InwardStockModalProps {
     receivedDate?: string;
     expiryDate?: string;
     notes?: string;
+    paymentMethod?: string;
+    chequeNo?: string;
+    dueDate?: string;
   }) => void;
 }
 
@@ -38,6 +41,9 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
   const [receivedDate, setReceivedDate] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [chequeNo, setChequeNo] = useState("");
+  const [dueDate, setDueDate] = useState("");
 
   const todayStr = new Date().toISOString().split("T")[0];
 
@@ -50,6 +56,9 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
       setReceivedDate(todayStr);
       setExpiryDate("");
       setNotes("");
+      setPaymentMethod("CASH");
+      setChequeNo("");
+      setDueDate("");
     }
   }, [item, isOpen, todayStr]);
 
@@ -71,6 +80,9 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
       receivedDate: receivedDate || todayStr,
       expiryDate: expiryDate || undefined,
       notes: notes.trim() || undefined,
+      paymentMethod,
+      chequeNo: chequeNo.trim() || undefined,
+      dueDate: dueDate || undefined,
     });
   };
 
@@ -156,6 +168,38 @@ export const InwardStockModal: React.FC<InwardStockModalProps> = ({
             onChange={(e: any) => setExpiryDate(e.target.value)}
           />
         </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Select
+            label="Expense Payment Method"
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+            options={[
+              { value: "CASH", label: "Cash (Paid)" },
+              { value: "CARD", label: "Card (Paid)" },
+              { value: "BANK_TRANSFER", label: "Bank Transfer (Paid)" },
+              { value: "CHEQUE", label: "Cheque (Pending Clearance)" },
+              { value: "CREDIT", label: "Supplier Credit (Unpaid Payable)" },
+            ]}
+          />
+          {(paymentMethod === "CHEQUE" || paymentMethod === "CREDIT") && (
+            <Input
+              label={paymentMethod === "CHEQUE" ? "Cheque Date" : "Credit Due Date"}
+              type="date"
+              value={dueDate}
+              onChange={(e: any) => setDueDate(e.target.value)}
+            />
+          )}
+        </div>
+
+        {paymentMethod === "CHEQUE" && (
+          <Input
+            label="Cheque Number"
+            placeholder="e.g. CHQ-004512"
+            value={chequeNo}
+            onChange={(e: any) => setChequeNo(e.target.value)}
+          />
+        )}
 
         <Input
           label="Notes / Delivery Reference (Optional)"

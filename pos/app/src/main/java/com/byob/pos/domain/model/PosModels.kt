@@ -150,3 +150,45 @@ data class SalesSummary(
     val beverageSales: Double,
     val orders: List<PosOrder>
 )
+
+data class VenueSpace(
+    val id: Int,
+    val branchId: Int,
+    val name: String,
+    val spaceType: String,
+    val capacity: Int,
+    val condition: String,
+    val features: List<String>,
+    val minimumSpend: Double,
+    val description: String,
+    val isActive: Boolean
+)
+
+data class VenueBooking(
+    val id: Int,
+    val bookingCode: String,
+    val branchId: Int,
+    val spaceId: Int,
+    val spaceName: String,
+    val spaceType: String,
+    val spaceCapacity: Int,
+    val spaceCondition: String,
+    val spaceFeatures: List<String>,
+    val customerName: String,
+    val customerPhone: String,
+    val guestCount: Int,
+    val bookingDate: String,
+    val startTime: String,
+    val endTime: String,
+    val status: String,
+    val advancePaid: Double,
+    val advancePaymentMethod: String?,
+    val notes: String,
+    val createdByName: String?
+)
+
+data class SpaceAvailability(
+    val space: VenueSpace,
+    val isAvailable: Boolean,
+    val conflictingBookings: List<VenueBooking>
+)

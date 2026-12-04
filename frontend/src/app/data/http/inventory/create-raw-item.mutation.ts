@@ -25,6 +25,10 @@ export interface CreateRawItemMutationInput {
   autoCreateMenuProduct?: boolean;
   sellingPrice?: number;
   categoryId?: number;
+  recordAsExpense?: boolean;
+  paymentMethod?: string;
+  chequeNo?: string;
+  dueDate?: string;
 }
 
 export async function createRawItemMutation(input: CreateRawItemMutationInput): Promise<InventoryItemModel> {

@@ -3,6 +3,7 @@ package com.byob.pos.core.network
 import com.google.gson.annotations.SerializedName
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -227,6 +228,70 @@ data class PosSalesSummaryDto(
     val orders: List<PosOrderDto> = emptyList()
 )
 
+data class VenueSpaceDto(
+    val id: Int,
+    @SerializedName("restaurant_id") val restaurantId: Int,
+    @SerializedName("branch_id") val branchId: Int,
+    val name: String,
+    @SerializedName("space_type") val spaceType: String,
+    val capacity: Int,
+    val condition: String,
+    val features: List<String> = emptyList(),
+    @SerializedName("minimum_spend") val minimumSpend: Double = 0.0,
+    val description: String = "",
+    @SerializedName("is_active") val isActive: Boolean = true
+)
+
+data class VenueBookingDto(
+    val id: Int,
+    @SerializedName("booking_code") val bookingCode: String,
+    @SerializedName("restaurant_id") val restaurantId: Int,
+    @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("space_id") val spaceId: Int,
+    @SerializedName("space_name") val spaceName: String,
+    @SerializedName("space_type") val spaceType: String,
+    @SerializedName("space_capacity") val spaceCapacity: Int,
+    @SerializedName("space_condition") val spaceCondition: String,
+    @SerializedName("space_features") val spaceFeatures: List<String> = emptyList(),
+    @SerializedName("customer_id") val customerId: Int? = null,
+    @SerializedName("customer_name") val customerName: String,
+    @SerializedName("customer_phone") val customerPhone: String,
+    @SerializedName("guest_count") val guestCount: Int,
+    @SerializedName("booking_date") val bookingDate: String,
+    @SerializedName("start_time") val startTime: String,
+    @SerializedName("end_time") val endTime: String,
+    val status: String,
+    @SerializedName("advance_paid") val advancePaid: Double = 0.0,
+    @SerializedName("advance_payment_method") val advancePaymentMethod: String? = null,
+    val notes: String = "",
+    @SerializedName("created_by_name") val createdByName: String? = null,
+    @SerializedName("created_at") val createdAt: String = ""
+)
+
+data class SpaceAvailabilityDto(
+    val space: VenueSpaceDto,
+    @SerializedName("is_available") val isAvailable: Boolean,
+    @SerializedName("conflicting_bookings") val conflictingBookings: List<VenueBookingDto> = emptyList()
+)
+
+data class VenueBookingCreateDto(
+    @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("space_id") val spaceId: Int,
+    @SerializedName("customer_name") val customerName: String,
+    @SerializedName("customer_phone") val customerPhone: String,
+    @SerializedName("guest_count") val guestCount: Int,
+    @SerializedName("booking_date") val bookingDate: String,
+    @SerializedName("start_time") val startTime: String,
+    @SerializedName("end_time") val endTime: String,
+    @SerializedName("advance_paid") val advancePaid: Double = 0.0,
+    @SerializedName("advance_payment_method") val advancePaymentMethod: String = "CASH",
+    val notes: String = ""
+)
+
+data class VenueBookingUpdateDto(
+    val status: String
+)
+
 interface PosApiService {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequestDto): ApiEnvelope<LoginResponseDto>
@@ -279,4 +344,28 @@ interface PosApiService {
         @Query("dateFrom") dateFrom: String? = null,
         @Query("dateTo") dateTo: String? = null
     ): ApiEnvelope<PosSalesSummaryDto>
+
+    @GET("bookings/availability")
+    suspend fun getBookingAvailability(
+        @Query("bookingDate") bookingDate: String,
+        @Query("startTime") startTime: String? = null,
+        @Query("endTime") endTime: String? = null,
+        @Query("branchId") branchId: Int? = null
+    ): ApiEnvelope<List<SpaceAvailabilityDto>>
+
+    @GET("bookings")
+    suspend fun getBookings(
+        @Query("branchId") branchId: Int? = null,
+        @Query("bookingDate") bookingDate: String? = null,
+        @Query("search") search: String? = null
+    ): ApiEnvelope<List<VenueBookingDto>>
+
+    @POST("bookings")
+    suspend fun createBooking(@Body request: VenueBookingCreateDto): ApiEnvelope<VenueBookingDto>
+
+    @PATCH("bookings/{bookingId}")
+    suspend fun updateBookingStatus(
+        @Path("bookingId") bookingId: Int,
+        @Body request: VenueBookingUpdateDto
+    ): ApiEnvelope<VenueBookingDto>
 }

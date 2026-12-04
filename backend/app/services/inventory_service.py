@@ -328,6 +328,34 @@ class InventoryService:
                 notes="Initial stock inward",
             )
             db.add(tx)
+            db.flush()
+
+            total_init_cost = payload.current_stock * payload.unit_cost
+            if payload.record_as_expense and total_init_cost > Decimal("0"):
+                from app.services.finance_service import FinanceService
+
+                parsed_due_date = None
+                if payload.due_date:
+                    try:
+                        parsed_due_date = datetime.strptime(payload.due_date, "%Y-%m-%d").date()
+                    except ValueError:
+                        parsed_due_date = None
+
+                FinanceService().record_inventory_purchase_expense(
+                    db=db,
+                    restaurant_id=item.restaurant_id,
+                    branch_id=branch_id,
+                    batch_id=batch.id,
+                    item_name=item.name,
+                    batch_number="BATCH-INIT",
+                    total_cost=total_init_cost,
+                    entry_date=date.today(),
+                    payment_method=payload.payment_method or "CASH",
+                    cheque_no=payload.cheque_no or "",
+                    due_date=parsed_due_date,
+                    notes="Initial stock purchase",
+                )
+
             db.commit()
 
         return item
@@ -453,6 +481,34 @@ class InventoryService:
             notes=f"Inward Batch {batch_no}" + (f" | Exp: {exp_date}" if exp_date else ""),
         )
         db.add(tx)
+        db.flush()
+
+        # Auto-record inventory purchase as a Finance Expense
+        total_purchase_cost = payload.quantity * payload.unit_cost
+        if total_purchase_cost > Decimal("0"):
+            from app.services.finance_service import FinanceService
+
+            parsed_due_date = None
+            if payload.due_date:
+                try:
+                    parsed_due_date = datetime.strptime(payload.due_date, "%Y-%m-%d").date()
+                except ValueError:
+                    parsed_due_date = None
+
+            FinanceService().record_inventory_purchase_expense(
+                db=db,
+                restaurant_id=item.restaurant_id,
+                branch_id=branch_id,
+                batch_id=batch.id,
+                item_name=item.name,
+                batch_number=batch_no,
+                total_cost=total_purchase_cost,
+                entry_date=rec_date,
+                payment_method=payload.payment_method or "CASH",
+                cheque_no=payload.cheque_no or "",
+                due_date=parsed_due_date,
+                notes=payload.notes or "",
+            )
 
         db.commit()
         db.refresh(batch)

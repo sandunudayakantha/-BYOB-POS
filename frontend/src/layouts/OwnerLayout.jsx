@@ -17,6 +17,7 @@ import {
   PrinterIcon,
   UsersIcon,
   BanknotesIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline';
 
 const OwnerLayout = () => {
@@ -65,6 +66,7 @@ const OwnerLayout = () => {
         { name: 'Print Routing', path: '/print-routing', icon: PrinterIcon },
         { name: 'Users & Customers', path: '/users', icon: UsersIcon },
         { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon },
+        { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon },
       ],
     },
     {

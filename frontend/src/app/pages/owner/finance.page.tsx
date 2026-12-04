@@ -22,12 +22,14 @@ import {
   TrashIcon,
   ArrowDownTrayIcon,
   TagIcon,
+  CheckCircleIcon,
 } from '@heroicons/react/24/outline';
 import type {
   DailyProfitPointModel,
   FinanceEntryModel,
   FinanceEntryType,
   FinancePaymentMethod,
+  FinancePaymentStatus,
 } from '@/app/models/finance.model';
 
 function toIsoDate(d: Date): string {
@@ -56,6 +58,7 @@ export const FinancePage: React.FC = () => {
   const [dateTo, setDateTo] = useState(toIsoDate(today));
   const [branchScope, setBranchScope] = useState<'branch' | 'all'>('branch');
   const [typeFilter, setTypeFilter] = useState<'ALL' | FinanceEntryType>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | FinancePaymentStatus>('ALL');
 
   const effectiveBranchId = branchScope === 'branch' ? selectedBranchId : null;
 
@@ -73,11 +76,13 @@ export const FinancePage: React.FC = () => {
     isLoading: loadingEntries,
     createEntry,
     updateEntry,
+    settleEntry,
     deleteEntry,
     isSaving,
   } = useFinanceEntriesUseCase({
     branchId: effectiveBranchId,
     entryType: typeFilter === 'ALL' ? undefined : typeFilter,
+    paymentStatus: statusFilter === 'ALL' ? undefined : statusFilter,
     dateFrom,
     dateTo,
   });
@@ -91,8 +96,17 @@ export const FinancePage: React.FC = () => {
   const [formAmount, setFormAmount] = useState('');
   const [formPayment, setFormPayment] = useState<FinancePaymentMethod>('CASH');
   const [formDate, setFormDate] = useState(toIsoDate(today));
+  const [formDueDate, setFormDueDate] = useState('');
+  const [formChequeNo, setFormChequeNo] = useState('');
   const [formRef, setFormRef] = useState('');
   const [formNotes, setFormNotes] = useState('');
+
+  // Settle Modal State
+  const [settlingEntry, setSettlingEntry] = useState<FinanceEntryModel | null>(null);
+  const [settleMethod, setSettleMethod] = useState<'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHEQUE'>('CASH');
+  const [settleAmount, setSettleAmount] = useState('');
+  const [settleRef, setSettleRef] = useState('');
+  const [settleNotes, setSettleNotes] = useState('');
 
   // Inline Category Modal
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -127,6 +141,8 @@ export const FinancePage: React.FC = () => {
     setFormAmount('');
     setFormPayment('CASH');
     setFormDate(toIsoDate(new Date()));
+    setFormDueDate('');
+    setFormChequeNo('');
     setFormRef('');
     setFormNotes('');
     setEntryModalOpen(true);
@@ -140,6 +156,8 @@ export const FinancePage: React.FC = () => {
     setFormAmount(String(entry.amount));
     setFormPayment(entry.paymentMethod);
     setFormDate(entry.entryDate);
+    setFormDueDate(entry.dueDate || '');
+    setFormChequeNo(entry.chequeNo || '');
     setFormRef(entry.referenceNo);
     setFormNotes(entry.notes);
     setEntryModalOpen(true);
@@ -161,6 +179,8 @@ export const FinancePage: React.FC = () => {
         amount: amt,
         paymentMethod: formPayment,
         entryDate: formDate,
+        dueDate: formDueDate || null,
+        chequeNo: formChequeNo.trim(),
         referenceNo: formRef.trim(),
         notes: formNotes.trim(),
       };
@@ -174,6 +194,50 @@ export const FinancePage: React.FC = () => {
       setEntryModalOpen(false);
     } catch (err: any) {
       toast.error(err?.response?.data?.detail || 'Failed to save entry');
+    }
+  };
+
+  const handleSettleEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settlingEntry) return;
+    const payAmt = settleAmount ? Number(settleAmount) : undefined;
+    if (payAmt !== undefined && (!Number.isFinite(payAmt) || payAmt <= 0)) {
+      toast.error('Enter a valid settlement amount');
+      return;
+    }
+    try {
+      await settleEntry({
+        id: settlingEntry.id,
+        payload: {
+          settledMethod: settleMethod,
+          amount: payAmt,
+          action: 'PAY',
+          referenceNo: settleRef.trim(),
+          notes: settleNotes.trim(),
+        },
+      });
+      toast.success('Payment recorded');
+      setSettlingEntry(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'Failed to settle entry');
+    }
+  };
+
+  const handleBounceCheque = async () => {
+    if (!settlingEntry) return;
+    try {
+      await settleEntry({
+        id: settlingEntry.id,
+        payload: {
+          settledMethod: 'CHEQUE',
+          action: 'BOUNCE',
+          notes: settleNotes.trim() || 'Cheque bounced',
+        },
+      });
+      toast.error('Cheque marked as BOUNCED (kept as unpaid payable)');
+      setSettlingEntry(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.detail || 'Failed to update cheque');
     }
   };
 
@@ -280,8 +344,34 @@ export const FinancePage: React.FC = () => {
     },
     {
       key: 'method',
-      header: 'Method',
-      render: (e) => <span className="text-xs font-semibold text-ink-secondary">{e.paymentMethod}</span>,
+      header: 'Payment & Status',
+      render: (e) => (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-ink-secondary">{e.paymentMethod}</span>
+            <Badge
+              tone={
+                e.paymentStatus === 'PAID'
+                  ? 'success'
+                  : e.paymentStatus === 'PENDING' || e.paymentStatus === 'PARTIAL'
+                    ? 'warning'
+                    : 'danger'
+              }
+            >
+              {e.paymentStatus}
+            </Badge>
+          </div>
+          {e.paymentStatus === 'PARTIAL' && (
+            <p className="text-[10px] text-warning-text">
+              Paid: {fmtMoney(e.amountPaid)} • Bal: {fmtMoney(e.remainingAmount)}
+            </p>
+          )}
+          {e.chequeNo && <p className="text-[10px] text-ink-muted">Chq: {e.chequeNo}</p>}
+          {e.dueDate && e.paymentStatus !== 'PAID' && (
+            <p className="text-[10px] text-warning-text">Due: {e.dueDate}</p>
+          )}
+        </div>
+      ),
     },
     {
       key: 'amount',
@@ -302,6 +392,23 @@ export const FinancePage: React.FC = () => {
       align: 'right',
       render: (e) => (
         <div className="flex justify-end gap-1.5">
+          {e.paymentStatus !== 'PAID' && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setSettlingEntry(e);
+                setSettleMethod(e.paymentMethod === 'CHEQUE' ? 'BANK_TRANSFER' : 'CASH');
+                setSettleAmount(String(e.remainingAmount || e.amount));
+                setSettleRef(e.referenceNo || e.chequeNo || '');
+                setSettleNotes('');
+              }}
+              title="Mark Paid / Cleared"
+            >
+              <CheckCircleIcon className="w-3.5 h-3.5 mr-1" />
+              Settle
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={() => openEditEntry(e)}>
             <PencilSquareIcon className="w-3.5 h-3.5" />
           </Button>
@@ -471,27 +578,55 @@ export const FinancePage: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-6">
+            {/* Manager & Accountant Alerts */}
+            {(report.overduePayables > 0 || report.dueSoonPayables > 0 || report.bouncedCheques > 0) && (
+              <div className="p-4 rounded-2xl bg-warning-bg/40 border border-warning-border flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-4">
+                  {report.overduePayables > 0 && (
+                    <span className="font-extrabold text-danger-text">
+                      Overdue Payables: {fmtMoney(report.overduePayables)}
+                    </span>
+                  )}
+                  {report.dueSoonPayables > 0 && (
+                    <span className="font-bold text-warning-text">
+                      Due in 7 Days: {fmtMoney(report.dueSoonPayables)}
+                    </span>
+                  )}
+                  {report.bouncedCheques > 0 && (
+                    <span className="font-extrabold text-danger-text">
+                      Bounced Cheques: {fmtMoney(report.bouncedCheques)}
+                    </span>
+                  )}
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setActiveTab('entries');
+                    setStatusFilter('UNPAID');
+                  }}
+                >
+                  Review Payables
+                </Button>
+              </div>
+            )}
+
             {/* Top P&L KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <div className="p-4 rounded-2xl bg-surface border border-theme">
-                <p className="text-xs font-semibold text-ink-muted">Total Revenue</p>
+                <p className="text-xs font-semibold text-ink-muted">Total Income (POS + Other)</p>
                 <p className="text-xl font-extrabold text-ink mt-1">{fmtMoney(report.totalRevenue)}</p>
                 <p className="text-[11px] text-ink-muted mt-1">
                   POS: {fmtMoney(report.posNetSales)} ({report.totalOrders} orders)
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-surface border border-theme">
-                <p className="text-xs font-semibold text-ink-muted">COGS (Inventory)</p>
-                <p className="text-xl font-extrabold text-warning-text mt-1">{fmtMoney(report.cogs)}</p>
-                <p className="text-[11px] text-ink-muted mt-1">
-                  Stock Purchases: {fmtMoney(report.stockPurchases)}
+                <p className="text-xs font-semibold text-ink-muted">Inventory Purchases</p>
+                <p className="text-xl font-extrabold text-warning-text mt-1">
+                  {fmtMoney(report.inventoryPurchases)}
                 </p>
-              </div>
-              <div className="p-4 rounded-2xl bg-surface border border-theme">
-                <p className="text-xs font-semibold text-ink-muted">Gross Profit</p>
-                <p className="text-xl font-extrabold text-info-text mt-1">{fmtMoney(report.grossProfit)}</p>
                 <p className="text-[11px] text-ink-muted mt-1">
-                  Margin: {report.grossMarginPercent}%
+                  Sale COGS Ref: {fmtMoney(report.cogs)}
                 </p>
               </div>
               <div className="p-4 rounded-2xl bg-surface border border-theme">
@@ -500,7 +635,16 @@ export const FinancePage: React.FC = () => {
                   {fmtMoney(report.operatingExpenses)}
                 </p>
                 <p className="text-[11px] text-ink-muted mt-1">
-                  Other Income: {fmtMoney(report.otherIncome)}
+                  Total Exp: {fmtMoney(report.totalExpenses)}
+                </p>
+              </div>
+              <div className="p-4 rounded-2xl bg-surface border border-theme">
+                <p className="text-xs font-semibold text-ink-muted">Unpaid Credit & Cheques</p>
+                <p className="text-xl font-extrabold text-warning-text mt-1">
+                  {fmtMoney(report.outstandingPayables + report.pendingCheques)}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-1">
+                  Credit: {fmtMoney(report.outstandingPayables)} • Chq: {fmtMoney(report.pendingCheques)}
                 </p>
               </div>
               <div
@@ -609,7 +753,7 @@ export const FinancePage: React.FC = () => {
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {(['ALL', 'EXPENSE', 'INCOME'] as const).map((t) => (
                 <Button
                   key={t}
@@ -617,7 +761,28 @@ export const FinancePage: React.FC = () => {
                   size="sm"
                   onClick={() => setTypeFilter(t)}
                 >
-                  {t === 'ALL' ? 'All Entries' : t === 'EXPENSE' ? 'Expenses' : 'Incomes'}
+                  {t === 'ALL' ? 'All Types' : t === 'EXPENSE' ? 'Expenses' : 'Incomes'}
+                </Button>
+              ))}
+              <span className="mx-1 border-l border-theme" />
+              {(['ALL', 'PAID', 'PARTIAL', 'UNPAID', 'PENDING', 'BOUNCED'] as const).map((st) => (
+                <Button
+                  key={st}
+                  variant={statusFilter === st ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => setStatusFilter(st)}
+                >
+                  {st === 'ALL'
+                    ? 'All Status'
+                    : st === 'UNPAID'
+                      ? 'Unpaid Credit'
+                      : st === 'PENDING'
+                        ? 'Pending Cheques'
+                        : st === 'PARTIAL'
+                          ? 'Partial'
+                          : st === 'BOUNCED'
+                            ? 'Bounced'
+                            : 'Paid'}
                 </Button>
               ))}
             </div>
@@ -730,6 +895,8 @@ export const FinancePage: React.FC = () => {
                 { value: 'CASH', label: 'Cash' },
                 { value: 'CARD', label: 'Card' },
                 { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                { value: 'CHEQUE', label: 'Cheque (Pending Clearance)' },
+                { value: 'CREDIT', label: 'Credit (Unpaid Payable)' },
               ]}
             />
             <Input
@@ -739,6 +906,25 @@ export const FinancePage: React.FC = () => {
               onChange={(e) => setFormRef(e.target.value)}
             />
           </div>
+
+          {(formPayment === 'CHEQUE' || formPayment === 'CREDIT') && (
+            <div className="grid grid-cols-2 gap-3">
+              {formPayment === 'CHEQUE' && (
+                <Input
+                  label="Cheque Number"
+                  placeholder="e.g. CHQ-004512"
+                  value={formChequeNo}
+                  onChange={(e) => setFormChequeNo(e.target.value)}
+                />
+              )}
+              <Input
+                label={formPayment === 'CHEQUE' ? 'Cheque Date' : 'Credit Due Date'}
+                type="date"
+                value={formDueDate}
+                onChange={(e) => setFormDueDate(e.target.value)}
+              />
+            </div>
+          )}
 
           <Input
             label="Notes"
@@ -756,6 +942,79 @@ export const FinancePage: React.FC = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Settle Credit / Clear Cheque Modal */}
+      <Modal
+        isOpen={Boolean(settlingEntry)}
+        onClose={() => setSettlingEntry(null)}
+        title="Settle Payable / Clear Cheque"
+      >
+        {settlingEntry && (
+          <form onSubmit={handleSettleEntry} className="space-y-4">
+            <div className="p-3 rounded-xl bg-surface-muted border border-theme text-xs space-y-1">
+              <p className="font-bold text-ink">{settlingEntry.title}</p>
+              <p className="text-ink-muted">
+                Total: <span className="font-bold text-ink">{fmtMoney(settlingEntry.amount)}</span> •
+                Remaining: <span className="font-extrabold text-primary">{fmtMoney(settlingEntry.remainingAmount)}</span>
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Select
+                label="Settled Via"
+                value={settleMethod}
+                onChange={(e) =>
+                  setSettleMethod(e.target.value as 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHEQUE')
+                }
+                options={[
+                  { value: 'CASH', label: 'Cash' },
+                  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                  { value: 'CARD', label: 'Card' },
+                  { value: 'CHEQUE', label: 'Cheque' },
+                ]}
+              />
+              <Input
+                label="Payment Amount (Rs.)"
+                type="number"
+                step="0.01"
+                min="0.01"
+                max={String(settlingEntry.remainingAmount || settlingEntry.amount)}
+                value={settleAmount}
+                onChange={(e) => setSettleAmount(e.target.value)}
+                required
+              />
+            </div>
+            <Input
+              label="Settlement Reference #"
+              placeholder="Optional receipt / bank ref"
+              value={settleRef}
+              onChange={(e) => setSettleRef(e.target.value)}
+            />
+            <Input
+              label="Notes"
+              placeholder="Optional note (or bounce reason)"
+              value={settleNotes}
+              onChange={(e) => setSettleNotes(e.target.value)}
+            />
+            <div className="flex flex-wrap justify-between gap-2 pt-2">
+              {settlingEntry.paymentMethod === 'CHEQUE' && settlingEntry.paymentStatus === 'PENDING' ? (
+                <Button type="button" variant="danger" onClick={handleBounceCheque} isLoading={isSaving}>
+                  Mark Bounced
+                </Button>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" onClick={() => setSettlingEntry(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" isLoading={isSaving}>
+                  Confirm Paid / Cleared
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Manage Categories Modal */}

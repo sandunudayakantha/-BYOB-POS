@@ -114,6 +114,10 @@ class InventoryItemCreate(BaseModel):
     auto_create_menu_product: bool = False
     selling_price: Optional[Decimal] = Field(default=None, ge=0)
     category_id: Optional[int] = None
+    record_as_expense: bool = False
+    payment_method: Optional[str] = Field(default="CASH", max_length=30)
+    cheque_no: Optional[str] = Field(default="", max_length=100)
+    due_date: Optional[str] = Field(default=None, max_length=10)
 
 
 class InventoryItemUpdate(BaseModel):
@@ -312,6 +316,9 @@ class RawInventoryBatchCreate(BaseModel):
     supplier_id: Optional[int] = Field(default=None, gt=0)
     batch_number: Optional[str] = Field(default="", max_length=100)
     notes: Optional[str] = Field(default="", max_length=1000)
+    payment_method: Optional[str] = Field(default="CASH", max_length=30)
+    cheque_no: Optional[str] = Field(default="", max_length=100)
+    due_date: Optional[str] = Field(default=None, max_length=10)
 
     @model_validator(mode="before")
     @classmethod

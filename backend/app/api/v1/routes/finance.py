@@ -13,6 +13,7 @@ from app.schemas.finance import (
     FinanceEntryCreate,
     FinanceEntryResponse,
     FinanceEntryUpdate,
+    FinanceSettleRequest,
     ProfitReportResponse,
 )
 from app.services.finance_service import FinanceService
@@ -64,6 +65,7 @@ def list_finance_entries(
     branchId: Optional[int] = Query(default=None, gt=0),
     entryType: Optional[str] = Query(default=None),
     categoryId: Optional[int] = Query(default=None, gt=0),
+    paymentStatus: Optional[str] = Query(default=None),
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
@@ -76,6 +78,7 @@ def list_finance_entries(
             branch_id=branchId,
             entry_type=entryType,
             category_id=categoryId,
+            payment_status=paymentStatus,
             date_from=dateFrom,
             date_to=dateTo,
         ),
@@ -109,6 +112,19 @@ def update_finance_entry(
     return APIResponse(
         data=service.update_entry(db, current_user, entry_id, payload),
         message="Finance entry updated",
+    )
+
+
+@router.post("/entries/{entry_id}/settle", response_model=APIResponse[FinanceEntryResponse])
+def settle_finance_entry(
+    entry_id: int,
+    payload: FinanceSettleRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_restaurant_owner),
+):
+    return APIResponse(
+        data=service.settle_entry(db, current_user, entry_id, payload),
+        message="Finance entry marked as paid/cleared",
     )
 
 

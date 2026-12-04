@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from app.api.v1.routes import (
     admin,
     auth,
+    bookings,
     branches,
     categories,
     featured,
@@ -36,4 +37,5 @@ v1_router.include_router(featured.router, prefix="/featured", tags=["Featured Se
 v1_router.include_router(public.router, prefix="/public", tags=["Public Menu"])
 v1_router.include_router(pos.router, prefix="/pos", tags=["POS & Print Routing"])
 v1_router.include_router(finance.router, prefix="/finance", tags=["Finance & Profit Report"])
+v1_router.include_router(bookings.router, prefix="/bookings", tags=["Floors, VIP Rooms & Bookings"])
 

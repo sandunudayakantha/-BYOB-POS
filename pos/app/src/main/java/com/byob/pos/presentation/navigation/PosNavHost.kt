@@ -29,6 +29,7 @@ object Routes {
     const val POS = "pos"
     const val HELD_ORDERS = "heldOrders"
     const val CUSTOMERS = "customers"
+    const val BOOKINGS = "bookings"
     const val PRINTERS = "printers"
     const val SALES = "sales"
 }
@@ -37,6 +38,7 @@ private val mainTabRoutes = setOf(
     Routes.POS,
     Routes.HELD_ORDERS,
     Routes.CUSTOMERS,
+    Routes.BOOKINGS,
     Routes.PRINTERS,
     Routes.SALES
 )
@@ -52,6 +54,7 @@ fun PosNavHost(
         PosViewModel(container.repository, container.tokenStore, container.printerManager, container.localDb, container.syncManager)
     }
     val customersVm = rememberViewModel { CustomersViewModel(container.repository, container.tokenStore) }
+    val bookingsVm = rememberViewModel { BookingsViewModel(container.repository, container.tokenStore) }
     val printersVm = rememberViewModel { PrintersViewModel(container.printerStore, container.printerManager) }
     val salesVm = rememberViewModel { SalesViewModel(container.repository, container.tokenStore) }
 
@@ -155,6 +158,10 @@ fun PosNavHost(
                     )
                 }
 
+                composable(Routes.BOOKINGS) {
+                    BookingsScreen(viewModel = bookingsVm)
+                }
+
                 composable(Routes.PRINTERS) {
                     PrintersScreen(
                         viewModel = printersVm,
@@ -220,6 +227,12 @@ private fun PosNavigationRail(
             label = { Text("Customers") },
             selected = currentRoute == Routes.CUSTOMERS,
             onClick = { onNavigate(Routes.CUSTOMERS) }
+        )
+        NavigationRailItem(
+            icon = { Icon(Icons.Default.EventSeat, null) },
+            label = { Text("Bookings") },
+            selected = currentRoute == Routes.BOOKINGS,
+            onClick = { onNavigate(Routes.BOOKINGS) }
         )
         NavigationRailItem(
             icon = { Icon(Icons.Default.Print, null) },

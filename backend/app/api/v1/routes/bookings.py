@@ -1,0 +1,215 @@
+from datetime import date, time
+from typing import Optional
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, get_db
+from app.models.user import User
+from app.schemas.booking import (
+    SpaceAvailabilityResponse,
+    SpaceOptionCreate,
+    SpaceOptionResponse,
+    VenueBookingCreate,
+    VenueBookingResponse,
+    VenueBookingUpdate,
+    VenueSpaceCreate,
+    VenueSpaceResponse,
+    VenueSpaceUpdate,
+)
+from app.schemas.common import APIResponse
+from app.services.booking_service import BookingService
+
+router = APIRouter()
+service = BookingService()
+
+
+# ----------------- Spaces (Floors & VIP Rooms) -----------------
+@router.get("/spaces", response_model=APIResponse[list[VenueSpaceResponse]])
+def list_spaces(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    spaceType: Optional[str] = Query(default=None),
+    condition: Optional[str] = Query(default=None),
+    minCapacity: Optional[int] = Query(default=None, ge=1),
+    feature: Optional[str] = Query(default=None),
+    includeInactive: bool = Query(default=False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    spaces = service.list_spaces(
+        db,
+        current_user,
+        branch_id=branchId,
+        space_type=spaceType,
+        condition=condition,
+        min_capacity=minCapacity,
+        feature=feature,
+        include_inactive=includeInactive,
+    )
+    return APIResponse(
+        data=[VenueSpaceResponse.model_validate(s) for s in spaces],
+        message="Venue spaces retrieved",
+    )
+
+
+@router.post(
+    "/spaces",
+    response_model=APIResponse[VenueSpaceResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_space(
+    payload: VenueSpaceCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    space = service.create_space(db, current_user, payload)
+    return APIResponse(
+        data=VenueSpaceResponse.model_validate(space),
+        message="Venue space created",
+    )
+
+
+@router.patch("/spaces/{space_id}", response_model=APIResponse[VenueSpaceResponse])
+def update_space(
+    space_id: int,
+    payload: VenueSpaceUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    space = service.update_space(db, current_user, space_id, payload)
+    return APIResponse(
+        data=VenueSpaceResponse.model_validate(space),
+        message="Venue space updated",
+    )
+
+
+@router.delete("/spaces/{space_id}", response_model=APIResponse[dict])
+def delete_space(
+    space_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    service.delete_space(db, current_user, space_id)
+    return APIResponse(data={"id": space_id}, message="Venue space deleted")
+
+
+# ----------------- Space Options (Conditions & Functions) -----------------
+@router.get("/options", response_model=APIResponse[list[SpaceOptionResponse]])
+def list_space_options(
+    optionType: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    options = service.list_space_options(db, current_user, option_type=optionType)
+    return APIResponse(
+        data=[SpaceOptionResponse.model_validate(o) for o in options],
+        message="Space options retrieved",
+    )
+
+
+@router.post(
+    "/options",
+    response_model=APIResponse[SpaceOptionResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_space_option(
+    payload: SpaceOptionCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    opt = service.create_space_option(db, current_user, payload)
+    return APIResponse(
+        data=SpaceOptionResponse.model_validate(opt),
+        message="Space option created",
+    )
+
+
+@router.delete("/options/{option_id}", response_model=APIResponse[dict])
+def delete_space_option(
+    option_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    service.delete_space_option(db, current_user, option_id)
+    return APIResponse(data={"id": option_id}, message="Space option deleted")
+
+
+# ----------------- Availability -----------------
+@router.get("/availability", response_model=APIResponse[list[SpaceAvailabilityResponse]])
+def get_availability(
+    bookingDate: date = Query(...),
+    startTime: Optional[time] = Query(default=None),
+    endTime: Optional[time] = Query(default=None),
+    branchId: Optional[int] = Query(default=None, gt=0),
+    spaceType: Optional[str] = Query(default=None),
+    condition: Optional[str] = Query(default=None),
+    minCapacity: Optional[int] = Query(default=None, ge=1),
+    feature: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    availability = service.get_availability(
+        db,
+        current_user,
+        booking_date=bookingDate,
+        start_time=startTime,
+        end_time=endTime,
+        branch_id=branchId,
+        space_type=spaceType,
+        condition=condition,
+        min_capacity=minCapacity,
+        feature=feature,
+    )
+    return APIResponse(data=availability, message="Space availability retrieved")
+
+
+# ----------------- Bookings -----------------
+@router.get("", response_model=APIResponse[list[VenueBookingResponse]])
+def list_bookings(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    spaceId: Optional[int] = Query(default=None, gt=0),
+    bookingDate: Optional[date] = Query(default=None),
+    startDate: Optional[date] = Query(default=None),
+    endDate: Optional[date] = Query(default=None),
+    statusFilter: Optional[str] = Query(default=None, alias="status"),
+    search: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    bookings = service.list_bookings(
+        db,
+        current_user,
+        branch_id=branchId,
+        space_id=spaceId,
+        booking_date=bookingDate,
+        start_date=startDate,
+        end_date=endDate,
+        status_filter=statusFilter,
+        search=search,
+    )
+    return APIResponse(data=bookings, message="Bookings retrieved")
+
+
+@router.post(
+    "",
+    response_model=APIResponse[VenueBookingResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_booking(
+    payload: VenueBookingCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    booking = service.create_booking(db, current_user, payload)
+    return APIResponse(data=booking, message="Booking created")
+
+
+@router.patch("/{booking_id}", response_model=APIResponse[VenueBookingResponse])
+def update_booking(
+    booking_id: int,
+    payload: VenueBookingUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    booking = service.update_booking(db, current_user, booking_id, payload)
+    return APIResponse(data=booking, message="Booking updated")

@@ -1,5 +1,6 @@
 export type FinanceEntryType = 'INCOME' | 'EXPENSE';
-export type FinancePaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER';
+export type FinancePaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHEQUE' | 'CREDIT';
+export type FinancePaymentStatus = 'PAID' | 'PARTIAL' | 'UNPAID' | 'PENDING' | 'BOUNCED';
 
 export interface FinanceCategoryModel {
   id: number;
@@ -19,8 +20,17 @@ export interface FinanceEntryModel {
   entryType: FinanceEntryType;
   title: string;
   amount: number;
+  amountPaid: number;
+  remainingAmount: number;
   paymentMethod: FinancePaymentMethod;
+  paymentStatus: FinancePaymentStatus;
   entryDate: string;
+  dueDate: string | null;
+  chequeNo: string;
+  paidAt: string | null;
+  settledMethod: string | null;
+  sourceType: string;
+  sourceId: number | null;
   referenceNo: string;
   notes: string;
   createdByName: string | null;
@@ -59,9 +69,11 @@ export interface ProfitReportModel {
   totalRevenue: number;
   cogs: number;
   stockPurchases: number;
+  inventoryPurchases: number;
   grossProfit: number;
   grossMarginPercent: number;
   operatingExpenses: number;
+  totalExpenses: number;
   netProfit: number;
   netMarginPercent: number;
   cashSales: number;
@@ -69,6 +81,11 @@ export interface ProfitReportModel {
   cashOtherIncome: number;
   cashExpenses: number;
   netCashFlow: number;
+  outstandingPayables: number;
+  pendingCheques: number;
+  overduePayables: number;
+  dueSoonPayables: number;
+  bouncedCheques: number;
   expenseBreakdown: CategoryBreakdownItemModel[];
   incomeBreakdown: CategoryBreakdownItemModel[];
   dailySeries: DailyProfitPointModel[];

@@ -40,6 +40,10 @@ export interface CreateRawItemModalProps {
     autoCreateMenuProduct?: boolean;
     sellingPrice?: number;
     categoryId?: number;
+    recordAsExpense?: boolean;
+    paymentMethod?: string;
+    chequeNo?: string;
+    dueDate?: string;
   }) => void;
 }
 
@@ -73,6 +77,12 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
   // Direct Resale / Beverage POS auto-catalog states
   const [autoCreateMenuProduct, setAutoCreateMenuProduct] = useState<boolean>(true);
   const [categoryId, setCategoryId] = useState<string>("");
+
+  // Optional initial stock expense recording
+  const [recordAsExpense, setRecordAsExpense] = useState<boolean>(false);
+  const [paymentMethod, setPaymentMethod] = useState<string>("CASH");
+  const [chequeNo, setChequeNo] = useState<string>("");
+  const [dueDate, setDueDate] = useState<string>("");
 
   const stepLabels =
     classificationMode === "RAW_MATERIAL"
@@ -218,6 +228,14 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
       categoryId:
         classificationMode === "BEVERAGE_RETAIL" && autoCreateMenuProduct && categoryId
           ? Number(categoryId)
+          : undefined,
+      recordAsExpense:
+        (Number(currentStock) || 0) > 0 && (Number(unitCost) || 0) > 0 ? recordAsExpense : false,
+      paymentMethod: recordAsExpense ? paymentMethod : undefined,
+      chequeNo: recordAsExpense && paymentMethod === "CHEQUE" ? chequeNo.trim() || undefined : undefined,
+      dueDate:
+        recordAsExpense && (paymentMethod === "CHEQUE" || paymentMethod === "CREDIT")
+          ? dueDate || undefined
           : undefined,
     });
   };
@@ -440,6 +458,52 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
                 onChange={(e) => setReorderThreshold(e.target.value)}
               />
             </div>
+
+            {(Number(currentStock) || 0) > 0 && (Number(unitCost) || 0) > 0 && (
+              <div className="p-3.5 rounded-2xl bg-surface-muted border border-theme space-y-3">
+                <Checkbox
+                  id="create-record-initial-expense"
+                  checked={recordAsExpense}
+                  onChange={(e) => setRecordAsExpense(e.target.checked)}
+                  label="Record initial stock as a Finance Expense"
+                  description="Leave unchecked if this is existing opening stock; check if purchased today."
+                />
+                {recordAsExpense && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <Select
+                      label="Payment Method"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      options={[
+                        { value: "CASH", label: "Cash (Paid)" },
+                        { value: "CARD", label: "Card (Paid)" },
+                        { value: "BANK_TRANSFER", label: "Bank Transfer (Paid)" },
+                        { value: "CHEQUE", label: "Cheque (Pending)" },
+                        { value: "CREDIT", label: "Supplier Credit (Unpaid)" },
+                      ]}
+                    />
+                    {(paymentMethod === "CHEQUE" || paymentMethod === "CREDIT") && (
+                      <Input
+                        label={paymentMethod === "CHEQUE" ? "Cheque Date" : "Credit Due Date"}
+                        type="date"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                      />
+                    )}
+                    {paymentMethod === "CHEQUE" && (
+                      <div className="col-span-2">
+                        <Input
+                          label="Cheque Number"
+                          placeholder="e.g. CHQ-004512"
+                          value={chequeNo}
+                          onChange={(e) => setChequeNo(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -620,6 +684,52 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
                 onChange={(e) => setReorderThreshold(e.target.value)}
               />
             </div>
+
+            {(Number(currentStock) || 0) > 0 && (Number(unitCost) || 0) > 0 && (
+              <div className="p-3.5 rounded-2xl bg-surface-muted border border-theme space-y-3">
+                <Checkbox
+                  id="create-record-initial-expense"
+                  checked={recordAsExpense}
+                  onChange={(e) => setRecordAsExpense(e.target.checked)}
+                  label="Record initial stock as a Finance Expense"
+                  description="Leave unchecked if this is existing opening stock; check if purchased today."
+                />
+                {recordAsExpense && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <Select
+                      label="Payment Method"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                      options={[
+                        { value: "CASH", label: "Cash (Paid)" },
+                        { value: "CARD", label: "Card (Paid)" },
+                        { value: "BANK_TRANSFER", label: "Bank Transfer (Paid)" },
+                        { value: "CHEQUE", label: "Cheque (Pending)" },
+                        { value: "CREDIT", label: "Supplier Credit (Unpaid)" },
+                      ]}
+                    />
+                    {(paymentMethod === "CHEQUE" || paymentMethod === "CREDIT") && (
+                      <Input
+                        label={paymentMethod === "CHEQUE" ? "Cheque Date" : "Credit Due Date"}
+                        type="date"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                      />
+                    )}
+                    {paymentMethod === "CHEQUE" && (
+                      <div className="col-span-2">
+                        <Input
+                          label="Cheque Number"
+                          placeholder="e.g. CHQ-004512"
+                          value={chequeNo}
+                          onChange={(e) => setChequeNo(e.target.value)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

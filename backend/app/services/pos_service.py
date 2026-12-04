@@ -968,6 +968,17 @@ class PosService:
             commit=False,
         )
 
+        from app.services.finance_service import FinanceService
+
+        FinanceService().sync_pos_daily_sales(
+            db=db,
+            restaurant_id=branch.restaurant_id,
+            branch_id=branch.id,
+            sale_date=order.paid_at.date(),
+            payment_method=order.payment_method or "CASH",
+            user_id=current_user.id,
+        )
+
         db.commit()
         db.refresh(order)
         return self._format_order(order, deductions=deductions)

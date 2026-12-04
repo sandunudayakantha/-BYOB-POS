@@ -1,3 +1,4 @@
+from app.models.booking import VenueBooking, VenueSpace, VenueSpaceOption
 from app.models.branch import Branch
 from app.models.category import Category
 from app.models.enums import (
@@ -54,6 +55,9 @@ __all__ = [
     "RefreshToken",
     "Restaurant",
     "Branch",
+    "VenueSpace",
+    "VenueBooking",
+    "VenueSpaceOption",
     "Category",
     "Product",
     "Menu",

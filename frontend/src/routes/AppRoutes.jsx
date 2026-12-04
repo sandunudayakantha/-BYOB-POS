@@ -23,6 +23,7 @@ import { QRCodesPage } from '../app/pages/owner/qrcodes.page';
 import { PrintRoutingPage } from '../app/pages/owner/print-routing.page';
 import { UsersPage } from '../app/pages/owner/users.page';
 import { FinancePage } from '../app/pages/owner/finance.page';
+import { BookingsPage } from '../app/pages/owner/bookings.page';
 import { ProfilePage } from '../app/pages/owner/profile.page';
 
 import { CustomerMenuPage } from '../app/pages/public/customer-menu.page';
@@ -121,6 +122,7 @@ const AppRoutes = () => {
           <Route path="print-routing" element={<PrintRoutingPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="finance" element={<FinancePage />} />
+          <Route path="bookings" element={<BookingsPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
 

@@ -7,6 +7,7 @@ import {
   getFinanceCategoriesApi,
   getFinanceEntriesApi,
   getProfitReportApi,
+  settleFinanceEntryApi,
   updateFinanceEntryApi,
   type FinanceEntriesFilter,
   type FinanceEntryInput,
@@ -71,13 +72,28 @@ export function useFinanceEntriesUseCase(filters: FinanceEntriesFilter) {
     },
   });
 
+  const settleMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number;
+      payload: Parameters<typeof settleFinanceEntryApi>[1];
+    }) => settleFinanceEntryApi(id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['financeEntries'] });
+      qc.invalidateQueries({ queryKey: ['profitReport'] });
+    },
+  });
+
   return {
     entries: query.data || [],
     isLoading: query.isLoading,
     createEntry: createMutation.mutateAsync,
     updateEntry: updateMutation.mutateAsync,
+    settleEntry: settleMutation.mutateAsync,
     deleteEntry: deleteMutation.mutateAsync,
-    isSaving: createMutation.isPending || updateMutation.isPending,
+    isSaving: createMutation.isPending || updateMutation.isPending || settleMutation.isPending,
   };
 }
 

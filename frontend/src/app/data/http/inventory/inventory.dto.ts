@@ -137,6 +137,10 @@ export interface CreateRawItemRequestDto {
   auto_create_menu_product?: boolean;
   selling_price?: number;
   category_id?: number;
+  record_as_expense?: boolean;
+  payment_method?: string;
+  cheque_no?: string;
+  due_date?: string;
 }
 
 export interface UpdateRawItemRequestDto {
@@ -162,6 +166,9 @@ export interface InwardStockBatchRequestDto {
   supplier_id?: number;
   batch_number?: string;
   notes?: string;
+  payment_method?: string;
+  cheque_no?: string;
+  due_date?: string;
 }
 
 export interface CreatePrepDefinitionRequestDto {
@@ -344,6 +351,10 @@ export function mapCreateRawItemInputToDto(input: {
   autoCreateMenuProduct?: boolean;
   sellingPrice?: number;
   categoryId?: number;
+  recordAsExpense?: boolean;
+  paymentMethod?: string;
+  chequeNo?: string;
+  dueDate?: string;
 }): CreateRawItemRequestDto {
   return {
     name: input.name.trim(),
@@ -362,6 +373,10 @@ export function mapCreateRawItemInputToDto(input: {
     auto_create_menu_product: input.autoCreateMenuProduct,
     selling_price: input.sellingPrice,
     category_id: input.categoryId,
+    record_as_expense: input.recordAsExpense || false,
+    payment_method: input.paymentMethod || "CASH",
+    cheque_no: input.chequeNo?.trim() || undefined,
+    due_date: input.dueDate || undefined,
   };
 }
 
@@ -401,6 +416,9 @@ export function mapInwardStockBatchInputToDto(input: {
   supplierId?: number;
   batchNumber?: string;
   notes?: string;
+  paymentMethod?: string;
+  chequeNo?: string;
+  dueDate?: string;
 }): InwardStockBatchRequestDto {
   return {
     quantity: input.quantityReceived,
@@ -411,6 +429,9 @@ export function mapInwardStockBatchInputToDto(input: {
     supplier_id: input.supplierId || undefined,
     batch_number: input.batchNumber?.trim() || undefined,
     notes: input.notes?.trim() || undefined,
+    payment_method: input.paymentMethod || "CASH",
+    cheque_no: input.chequeNo?.trim() || undefined,
+    due_date: input.dueDate || undefined,
   };
 }
 

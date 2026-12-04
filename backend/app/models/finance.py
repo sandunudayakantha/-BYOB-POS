@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
-from sqlalchemy import Boolean, Date, ForeignKey, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -33,8 +33,16 @@ class FinanceEntry(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base
     entry_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # INCOME | EXPENSE
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    payment_method: Mapped[str] = mapped_column(String(30), default="CASH", nullable=False)  # CASH | CARD | BANK_TRANSFER
+    amount_paid: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    payment_method: Mapped[str] = mapped_column(String(30), default="CASH", nullable=False)  # CASH | CARD | BANK_TRANSFER | CHEQUE | CREDIT
+    payment_status: Mapped[str] = mapped_column(String(20), default="PAID", nullable=False, index=True)  # PAID | PARTIAL | UNPAID | PENDING | BOUNCED
     entry_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
+    cheque_no: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    settled_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(40), default="MANUAL", nullable=False, index=True)  # MANUAL | INVENTORY_PURCHASE
+    source_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reference_no: Mapped[str] = mapped_column(String(100), default="", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_by_id: Mapped[int | None] = mapped_column(

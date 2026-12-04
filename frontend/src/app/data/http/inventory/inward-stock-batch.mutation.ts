@@ -17,6 +17,9 @@ export interface InwardStockBatchMutationInput {
   supplierId?: number;
   batchNumber?: string;
   notes?: string;
+  paymentMethod?: string;
+  chequeNo?: string;
+  dueDate?: string;
 }
 
 export async function inwardStockBatchMutation(input: InwardStockBatchMutationInput): Promise<RawInventoryBatchModel> {

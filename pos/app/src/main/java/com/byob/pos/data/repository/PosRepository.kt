@@ -10,6 +10,10 @@ import com.byob.pos.core.network.PosCheckoutRequestDto
 import com.byob.pos.core.network.PosHoldOrderRequestDto
 import com.byob.pos.core.network.PosOrderDto
 import com.byob.pos.core.network.PosOrderItemInputDto
+import com.byob.pos.core.network.VenueBookingCreateDto
+import com.byob.pos.core.network.VenueBookingDto
+import com.byob.pos.core.network.VenueBookingUpdateDto
+import com.byob.pos.core.network.VenueSpaceDto
 import com.byob.pos.core.security.TokenStore
 import com.byob.pos.core.sync.SyncManager
 import com.byob.pos.domain.model.*
@@ -453,5 +457,114 @@ class PosRepository(
                 notes = it.notes ?: ""
             )
         }
+    )
+
+    suspend fun getBookingAvailability(
+        branchId: Int,
+        bookingDate: String,
+        startTime: String? = null,
+        endTime: String? = null
+    ): Result<List<SpaceAvailability>> = runCatching {
+        val list = apiClient.service().getBookingAvailability(
+            bookingDate = bookingDate,
+            startTime = startTime,
+            endTime = endTime,
+            branchId = branchId
+        ).data ?: emptyList()
+        list.map { row ->
+            SpaceAvailability(
+                space = row.space.toSpaceDomain(),
+                isAvailable = row.isAvailable,
+                conflictingBookings = row.conflictingBookings.map { it.toBookingDomain() }
+            )
+        }
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun getBookings(
+        branchId: Int,
+        bookingDate: String,
+        search: String? = null
+    ): Result<List<VenueBooking>> = runCatching {
+        val list = apiClient.service().getBookings(
+            branchId = branchId,
+            bookingDate = bookingDate,
+            search = search?.takeIf { it.isNotBlank() }
+        ).data ?: emptyList()
+        list.map { it.toBookingDomain() }
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun createBooking(
+        branchId: Int,
+        spaceId: Int,
+        customerName: String,
+        customerPhone: String,
+        guestCount: Int,
+        bookingDate: String,
+        startTime: String,
+        endTime: String,
+        advancePaid: Double,
+        advancePaymentMethod: String,
+        notes: String
+    ): Result<VenueBooking> = runCatching {
+        val dto = apiClient.service().createBooking(
+            VenueBookingCreateDto(
+                branchId = branchId,
+                spaceId = spaceId,
+                customerName = customerName.trim(),
+                customerPhone = customerPhone.trim(),
+                guestCount = guestCount,
+                bookingDate = bookingDate,
+                startTime = startTime,
+                endTime = endTime,
+                advancePaid = advancePaid,
+                advancePaymentMethod = advancePaymentMethod,
+                notes = notes.trim()
+            )
+        ).data ?: error("Failed to create booking")
+        dto.toBookingDomain()
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun updateBookingStatus(bookingId: Int, status: String): Result<VenueBooking> = runCatching {
+        val dto = apiClient.service().updateBookingStatus(
+            bookingId = bookingId,
+            request = VenueBookingUpdateDto(status = status)
+        ).data ?: error("Failed to update booking status")
+        dto.toBookingDomain()
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    private fun VenueSpaceDto.toSpaceDomain() = VenueSpace(
+        id = id,
+        branchId = branchId,
+        name = name,
+        spaceType = spaceType,
+        capacity = capacity,
+        condition = condition,
+        features = features,
+        minimumSpend = minimumSpend,
+        description = description,
+        isActive = isActive
+    )
+
+    private fun VenueBookingDto.toBookingDomain() = VenueBooking(
+        id = id,
+        bookingCode = bookingCode,
+        branchId = branchId,
+        spaceId = spaceId,
+        spaceName = spaceName,
+        spaceType = spaceType,
+        spaceCapacity = spaceCapacity,
+        spaceCondition = spaceCondition,
+        spaceFeatures = spaceFeatures,
+        customerName = customerName,
+        customerPhone = customerPhone,
+        guestCount = guestCount,
+        bookingDate = bookingDate,
+        startTime = startTime,
+        endTime = endTime,
+        status = status,
+        advancePaid = advancePaid,
+        advancePaymentMethod = advancePaymentMethod,
+        notes = notes,
+        createdByName = createdByName
     )
 }

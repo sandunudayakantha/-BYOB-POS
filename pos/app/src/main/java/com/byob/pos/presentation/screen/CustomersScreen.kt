@@ -4,7 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.byob.pos.core.ui.atomic.atoms.PosButton
+import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosTextField
 import com.byob.pos.core.ui.atomic.molecules.PosSearchBar
 import com.byob.pos.domain.model.Customer
@@ -31,8 +34,19 @@ fun CustomerSearchSheet(
     var newName by remember { mutableStateOf("") }
     var newPhone by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.fillMaxHeight(0.75f)) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 16.dp)
+        ) {
             Text("Add Customer", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
 
@@ -77,22 +91,30 @@ fun CustomerSearchSheet(
 
                 PosTextField(value = newName, onValueChange = { newName = it },
                     label = "Full Name", modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 PosTextField(value = newPhone, onValueChange = { newPhone = it },
                     label = "Mobile Number",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth())
 
                 state.error?.let {
+                    Spacer(Modifier.height(6.dp))
                     Text(it, color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall)
                 }
 
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showRegisterForm = false }, modifier = Modifier.weight(1f)) {
-                        Text("Cancel")
-                    }
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PosButton(
+                        text = "Cancel",
+                        variant = PosButtonVariant.SECONDARY,
+                        onClick = { showRegisterForm = false },
+                        modifier = Modifier.weight(1f)
+                    )
                     PosButton(
                         text = if (state.isLoading) "Saving…" else "Register",
                         onClick = {
