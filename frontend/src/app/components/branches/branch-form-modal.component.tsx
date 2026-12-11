@@ -16,6 +16,7 @@ export interface BranchFormModalProps {
     logo: string;
     coverImage: string;
     isMain: boolean;
+    serviceChargePercent: string | number;
   };
   setFormData: React.Dispatch<React.SetStateAction<any>>;
   logoFile: File | null;
@@ -94,6 +95,23 @@ export const BranchFormModal: React.FC<BranchFormModalProps> = ({
             }
           }}
           required
+        />
+
+        <Input
+          label="Service Charge (%)"
+          type="number"
+          min={0}
+          max={100}
+          step="0.5"
+          placeholder="e.g. 10"
+          value={String(formData.serviceChargePercent ?? '0')}
+          error={errors.service_charge_percent}
+          onChange={(e: any) => {
+            setFormData({ ...formData, serviceChargePercent: e.target.value });
+            if (setErrors && errors.service_charge_percent) {
+              setErrors((prev) => ({ ...prev, service_charge_percent: '' }));
+            }
+          }}
         />
 
         {/* Logo upload */}

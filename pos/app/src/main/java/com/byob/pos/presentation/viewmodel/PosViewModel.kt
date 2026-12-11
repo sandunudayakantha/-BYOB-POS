@@ -32,6 +32,7 @@ data class PosUiState(
     val discountApprovalId: Int? = null,
     val heldOrders: List<PosOrder> = emptyList(),
     val error: String? = null,
+    val infoMessage: String? = null,
     val checkoutSuccess: Boolean = false,
     val lastOrder: PosOrder? = null
 )
@@ -207,7 +208,12 @@ class PosViewModel(
     fun setPaymentMethod(method: String) { _uiState.value = _uiState.value.copy(paymentMethod = method) }
 
     fun cartSubtotal(): Double = _uiState.value.cart.sumOf { it.lineTotal }
-    fun cartTotal(): Double = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0)
+    fun cartServiceChargePercent(): Double = _uiState.value.catalog?.serviceChargePercent ?: 0.0
+    fun cartServiceChargeAmount(): Double {
+        val net = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0)
+        return net * cartServiceChargePercent() / 100.0
+    }
+    fun cartTotal(): Double = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0) + cartServiceChargeAmount()
 
     fun holdOrder() {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
@@ -299,6 +305,82 @@ class PosViewModel(
 
     fun dismissCheckoutSuccess() {
         _uiState.value = _uiState.value.copy(checkoutSuccess = false, lastOrder = null)
+    }
+
+    fun clearInfoMessage() {
+        _uiState.value = _uiState.value.copy(infoMessage = null)
+    }
+
+    fun printCurrentPreBill() {
+        val state = _uiState.value
+        if (state.cart.isEmpty()) return
+        val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: 0
+        val branchName = state.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
+        val subtotal = cartSubtotal()
+        val scPct = cartServiceChargePercent()
+        val scAmt = cartServiceChargeAmount()
+        val total = cartTotal()
+        val draftOrder = PosOrder(
+            id = activeHeldOrderId ?: 0,
+            orderNumber = if (activeHeldOrderId != null) {
+                state.heldOrders.find { it.id == activeHeldOrderId }?.orderNumber ?: "PRE-BILL"
+            } else {
+                "PRE-BILL"
+            },
+            branchId = branchId,
+            menuId = activeMenuId,
+            customerId = state.selectedCustomer?.id,
+            customerName = state.selectedCustomer?.name,
+            customerPhone = state.selectedCustomer?.phone,
+            tableLabel = state.tableLabel,
+            status = "PRE_BILL",
+            subtotal = subtotal,
+            discountType = null,
+            discountValue = 0.0,
+            discountAmount = state.discountAmount,
+            discountReason = null,
+            serviceChargePercent = scPct,
+            serviceChargeAmount = scAmt,
+            totalAmount = total,
+            paymentMethod = null,
+            notes = "",
+            paidAt = null,
+            createdAt = "",
+            items = state.cart.map {
+                PosOrderItem(
+                    id = 0,
+                    productId = it.product.productId,
+                    productName = it.product.name,
+                    productType = it.product.productType,
+                    printStation = it.product.resolvedPrintStations.joinToString(","),
+                    unitPrice = it.product.price,
+                    quantity = it.quantity,
+                    printedQuantity = it.printedQuantity,
+                    pendingPrintQuantity = it.pendingPrintQuantity,
+                    notes = it.notes
+                )
+            }
+        )
+        viewModelScope.launch {
+            val errors = printerManager.printCustomerBill(branchName, draftOrder, isPreBill = true)
+            if (errors.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(error = "Pre-bill print failed: ${errors.joinToString("; ")}")
+            } else {
+                _uiState.value = _uiState.value.copy(infoMessage = "Pre-bill sent to printer")
+            }
+        }
+    }
+
+    fun printHeldPreBill(order: PosOrder) {
+        val branchName = _uiState.value.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
+        viewModelScope.launch {
+            val errors = printerManager.printCustomerBill(branchName, order, isPreBill = true)
+            if (errors.isNotEmpty()) {
+                _uiState.value = _uiState.value.copy(error = "Pre-bill print failed: ${errors.joinToString("; ")}")
+            } else {
+                _uiState.value = _uiState.value.copy(infoMessage = "Pre-bill for ${order.orderNumber} sent to printer")
+            }
+        }
     }
 
     fun loadHeldOrders() {

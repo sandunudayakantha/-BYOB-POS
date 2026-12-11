@@ -44,7 +44,7 @@ class PosRepository(
     suspend fun getBranches(): Result<List<Branch>> = runCatching {
         try {
             val list = apiClient.service().getBranches().data?.items ?: emptyList()
-            val mapped = list.map { Branch(it.id, it.name, it.address ?: "", it.phone ?: "") }
+            val mapped = list.map { Branch(it.id, it.name, it.address ?: "", it.phone ?: "", it.serviceChargePercent) }
             localDb.saveBranches(mapped)
             mapped
         } catch (io: IOException) {
@@ -71,6 +71,7 @@ class PosRepository(
                 printStations = dto.printStations.map {
                     PrintStation(it.id, it.code, it.name, it.description ?: "")
                 },
+                serviceChargePercent = dto.serviceChargePercent,
                 items = dto.items.map {
                     PosProduct(
                         menuItemId = it.menuItemId,
@@ -438,6 +439,8 @@ class PosRepository(
         discountValue = discountValue,
         discountAmount = discountAmount,
         discountReason = discountReason,
+        serviceChargePercent = serviceChargePercent,
+        serviceChargeAmount = serviceChargeAmount,
         totalAmount = totalAmount,
         paymentMethod = paymentMethod,
         notes = notes ?: "",

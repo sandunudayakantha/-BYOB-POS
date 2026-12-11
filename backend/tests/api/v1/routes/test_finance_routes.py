@@ -561,3 +561,88 @@ def test_pos_checkout_auto_upserts_daily_sales_without_double_counting(client, d
     assert report["card_sales"] == 1000.0
     assert report["cash_other_income"] == 0.0
     assert report["net_cash_flow"] == 2000.0
+
+
+def test_service_charge_applied_on_hold_and_checkout(client, db: Session):
+    from app.models.menu import Menu, MenuItem
+
+    rest, branch, owner = _setup_restaurant_and_owner(db, "SvcChg")
+    headers = _login(client, owner.email)
+
+    # Set 10% service charge on branch
+    r_upd = client.put(
+        f"/api/v1/branches/{branch.id}",
+        headers=headers,
+        json={"service_charge_percent": 10},
+    )
+    assert r_upd.status_code == 200
+    assert r_upd.json()["data"]["service_charge_percent"] == 10.0
+
+    cat = Category(restaurant_id=rest.id, branch_id=branch.id, name="Grill")
+    db.add(cat)
+    db.flush()
+
+    prod = Product(
+        restaurant_id=rest.id,
+        branch_id=branch.id,
+        category_id=cat.id,
+        name="Steak",
+        product_type="FOOD",
+    )
+    db.add(prod)
+    db.flush()
+
+    menu = Menu(restaurant_id=rest.id, branch_id=branch.id, name="Main")
+    db.add(menu)
+    db.flush()
+    db.add(MenuItem(menu_id=menu.id, product_id=prod.id, price=Decimal("1000.00"), available=True))
+    db.commit()
+
+    # Catalog includes branch service_charge_percent
+    r_cat = client.get(f"/api/v1/pos/catalog?branchId={branch.id}", headers=headers)
+    assert r_cat.status_code == 200
+    assert r_cat.json()["data"]["service_charge_percent"] == 10.0
+
+    # Hold order includes 10% service charge
+    r_hold = client.post(
+        "/api/v1/pos/orders/hold",
+        headers=headers,
+        json={
+            "branch_id": branch.id,
+            "menu_id": menu.id,
+            "items": [{"product_id": prod.id, "quantity": 1}],
+        },
+    )
+    assert r_hold.status_code == 200
+    held = r_hold.json()["data"]
+    assert held["subtotal"] == 1000.0
+    assert held["service_charge_percent"] == 10.0
+    assert held["service_charge_amount"] == 100.0
+    assert held["total_amount"] == 1100.0
+
+    # Checkout includes 10% service charge
+    r_chk = client.post(
+        "/api/v1/pos/orders/checkout",
+        headers=headers,
+        json={
+            "order_id": held["id"],
+            "branch_id": branch.id,
+            "menu_id": menu.id,
+            "payment_method": "CASH",
+            "items": [{"product_id": prod.id, "quantity": 1}],
+        },
+    )
+    assert r_chk.status_code == 200
+    paid = r_chk.json()["data"]
+    assert paid["service_charge_percent"] == 10.0
+    assert paid["service_charge_amount"] == 100.0
+    assert paid["total_amount"] == 1100.0
+
+    # Profit report aggregates total service charges
+    today_str = date.today().isoformat()
+    rep = client.get(
+        f"/api/v1/finance/profit-report?dateFrom={today_str}&dateTo={today_str}&branchId={branch.id}",
+        headers=headers,
+    ).json()["data"]
+    assert rep["pos_service_charges"] == 100.0
+    assert rep["pos_net_sales"] == 1100.0

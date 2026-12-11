@@ -65,6 +65,15 @@ export function buildBranchColumns({
       render: (row) => <span className="text-ink-secondary font-medium">{row.address || '—'}</span>,
     },
     {
+      key: 'serviceCharge',
+      header: 'Service Charge',
+      render: (row) => (
+        <Badge variant={row.serviceChargePercent > 0 ? 'active' : 'default'}>
+          {row.serviceChargePercent > 0 ? `${row.serviceChargePercent}%` : '0%'}
+        </Badge>
+      ),
+    },
+    {
       key: 'status',
       header: 'Status',
       render: (row) => (

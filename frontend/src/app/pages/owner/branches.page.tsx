@@ -43,6 +43,7 @@ export const BranchesPage: React.FC = () => {
     logo: '',
     coverImage: '',
     isMain: false,
+    serviceChargePercent: '0',
   });
 
   const { branches, isLoading } = useBranchesUseCase();
@@ -63,12 +64,13 @@ export const BranchesPage: React.FC = () => {
         logo: branch.logo || '',
         coverImage: branch.coverImage || '',
         isMain: branch.isMain,
+        serviceChargePercent: String(branch.serviceChargePercent ?? 0),
       });
       setLogoPreview(branch.logo || '');
       setCoverPreview(branch.coverImage || '');
     } else {
       setEditingBranch(null);
-      setFormData({ name: '', address: '', phone: '', logo: '', coverImage: '', isMain: false });
+      setFormData({ name: '', address: '', phone: '', logo: '', coverImage: '', isMain: false, serviceChargePercent: '0' });
       setLogoPreview('');
       setCoverPreview('');
     }
@@ -131,6 +133,7 @@ export const BranchesPage: React.FC = () => {
           address: formData.address,
           phone: formData.phone,
           isMain: formData.isMain,
+          serviceChargePercent: Number(formData.serviceChargePercent || 0),
           logoFile: logoFile || undefined,
           logoUrl: !logoFile && formData.logo ? formData.logo : undefined,
           coverFile: coverFile || undefined,
@@ -143,6 +146,7 @@ export const BranchesPage: React.FC = () => {
           address: formData.address,
           phone: formData.phone,
           isMain: formData.isMain,
+          serviceChargePercent: Number(formData.serviceChargePercent || 0),
           logoFile: logoFile || undefined,
           logoUrl: !logoFile && formData.logo ? formData.logo : undefined,
           coverFile: coverFile || undefined,

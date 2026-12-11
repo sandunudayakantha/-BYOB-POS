@@ -1,8 +1,10 @@
 import { apiClient } from '@/app/core/http/api-client';
 import type {
   CustomerModel,
+  PermissionModel,
   PrintRoutingDataModel,
   PrintStationModel,
+  RoleModel,
   StaffUserModel,
 } from '@/app/models/pos.model';
 
@@ -27,6 +29,8 @@ function mapStaffUser(raw: any): StaffUserModel {
     email: raw.email || '',
     phone: raw.phone || null,
     role: raw.role || 'STAFF',
+    roleId: raw.role_id ?? null,
+    roleName: raw.role_name || raw.role || 'STAFF',
     status: raw.status || 'ACTIVE',
     restaurantId: raw.restaurant_id ?? null,
     createdAt: raw.created_at || '',
@@ -108,14 +112,16 @@ export async function createStaffUserApi(payload: {
   email: string;
   phone?: string;
   password: string;
-  role: 'RESTAURANT_OWNER' | 'BRANCH_MANAGER' | 'STAFF';
+  role?: string;
+  roleId?: number;
 }): Promise<StaffUserModel> {
   const res: any = await apiClient.post('/pos/users', {
     name: payload.name,
     email: payload.email,
     phone: payload.phone || null,
     password: payload.password,
-    role: payload.role,
+    role: payload.role || 'STAFF',
+    ...(payload.roleId ? { role_id: payload.roleId } : {}),
   });
   return mapStaffUser(res?.data?.data ?? res?.data);
 }
@@ -127,7 +133,8 @@ export async function updateStaffUserApi(
     email?: string;
     phone?: string;
     password?: string;
-    role?: 'RESTAURANT_OWNER' | 'BRANCH_MANAGER' | 'STAFF';
+    role?: string;
+    roleId?: number;
     status?: 'ACTIVE' | 'SUSPENDED';
   }
 ): Promise<StaffUserModel> {
@@ -137,13 +144,95 @@ export async function updateStaffUserApi(
     phone: payload.phone,
     ...(payload.password ? { password: payload.password } : {}),
     role: payload.role,
+    ...(payload.roleId ? { role_id: payload.roleId } : {}),
     status: payload.status,
   });
   return mapStaffUser(res?.data?.data ?? res?.data);
 }
 
+// RBAC: Roles & Permissions
+function mapRole(raw: any): RoleModel {
+  return {
+    id: Number(raw.id),
+    restaurantId: raw.restaurant_id ?? null,
+    name: raw.name || '',
+    description: raw.description || '',
+    isSystem: Boolean(raw.is_system),
+    permissionAreas: Array.isArray(raw.permission_areas) ? raw.permission_areas : [],
+    userCount: Number(raw.user_count || 0),
+  };
+}
+
+export async function getPermissionsApi(): Promise<PermissionModel[]> {
+  const res: any = await apiClient.get('/rbac/permissions');
+  const list = res?.data?.data ?? res?.data ?? [];
+  return Array.isArray(list)
+    ? list.map((p: any) => ({
+        id: Number(p.id),
+        area: p.area || '',
+        name: p.name || '',
+        description: p.description || '',
+      }))
+    : [];
+}
+
+export async function getRolesApi(): Promise<RoleModel[]> {
+  const res: any = await apiClient.get('/rbac/roles');
+  const list = res?.data?.data ?? res?.data ?? [];
+  return Array.isArray(list) ? list.map(mapRole) : [];
+}
+
+export async function createRoleApi(payload: {
+  name: string;
+  description?: string;
+  permissionAreas: string[];
+}): Promise<RoleModel> {
+  const res: any = await apiClient.post('/rbac/roles', {
+    name: payload.name,
+    description: payload.description || '',
+    permission_areas: payload.permissionAreas,
+  });
+  return mapRole(res?.data?.data ?? res?.data);
+}
+
+export async function updateRoleApi(
+  roleId: number,
+  payload: {
+    name?: string;
+    description?: string;
+    permissionAreas?: string[];
+  }
+): Promise<RoleModel> {
+  const res: any = await apiClient.patch(`/rbac/roles/${roleId}`, {
+    ...(payload.name !== undefined ? { name: payload.name } : {}),
+    ...(payload.description !== undefined ? { description: payload.description } : {}),
+    ...(payload.permissionAreas !== undefined ? { permission_areas: payload.permissionAreas } : {}),
+  });
+  return mapRole(res?.data?.data ?? res?.data);
+}
+
+export async function deleteRoleApi(roleId: number): Promise<void> {
+  await apiClient.delete(`/rbac/roles/${roleId}`);
+}
+
 export async function deleteStaffUserApi(userId: number): Promise<void> {
   await apiClient.delete(`/pos/users/${userId}`);
+}
+
+export async function bulkAssignRoleApi(payload: {
+  userIds: number[];
+  roleId: number;
+}): Promise<{ updatedCount: number; roleId: number; roleName: string }> {
+  const res: any = await apiClient.post('/pos/users/bulk-role', {
+    user_ids: payload.userIds,
+    role_id: payload.roleId,
+  });
+  const d = res?.data?.data ?? res?.data ?? {};
+  return {
+    updatedCount: Number(d.updated_count || 0),
+    roleId: Number(d.role_id || payload.roleId),
+    roleName: d.role_name || '',
+  };
 }
 
 // Print Stations & Routing

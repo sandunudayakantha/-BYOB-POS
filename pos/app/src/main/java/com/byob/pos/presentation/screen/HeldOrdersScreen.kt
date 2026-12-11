@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -80,6 +81,7 @@ fun HeldOrdersScreen(
                             posVm.resumeOrder(order)
                             onResumeOrder()
                         },
+                        onPreBill = { posVm.printHeldPreBill(order) },
                         onVoid = { posVm.voidHeldOrder(order.id) }
                     )
                 }
@@ -93,6 +95,7 @@ private fun HeldOrderCard(
     order: PosOrder,
     menuName: String?,
     onResume: () -> Unit,
+    onPreBill: () -> Unit,
     onVoid: () -> Unit
 ) {
     var showVoidConfirm by remember { mutableStateOf(false) }
@@ -164,13 +167,20 @@ private fun HeldOrderCard(
                     text = "Void",
                     variant = PosButtonVariant.SECONDARY,
                     onClick = { showVoidConfirm = true },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(0.9f)
+                )
+                PosButton(
+                    text = "Pre-Bill",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = onPreBill,
+                    leadingIcon = { Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.weight(1.1f)
                 )
                 PosButton(
                     text = "Resume",
                     onClick = onResume,
                     leadingIcon = { Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier.weight(1.4f)
+                    modifier = Modifier.weight(1.2f)
                 )
             }
         }

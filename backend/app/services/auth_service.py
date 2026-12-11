@@ -30,6 +30,14 @@ class AuthService:
         self.user_repo = UserRepository()
         self.refresh_token_repo = RefreshTokenRepository()
 
+    def build_user_response(self, db: Session, user: User) -> UserResponse:
+        from app.api.deps import get_user_permissions
+
+        resp = UserResponse.model_validate(user)
+        resp.permissions = get_user_permissions(db, user)
+        resp.role_name = user.role_rel.name if user.role_rel else user.role
+        return resp
+
     def register(self, db: Session, data: UserCreate) -> UserResponse:
         try:
             existing = self.user_repo.get_by_email(db, data.email)
@@ -91,7 +99,7 @@ class AuthService:
                 access_token=access_token,
                 refresh_token=refresh_token_val,
                 token_type="bearer",
-                user=UserResponse.model_validate(user),
+                user=self.build_user_response(db, user),
             )
         except AppException:
             raise
@@ -135,7 +143,7 @@ class AuthService:
                             access_token=new_access_token,
                             refresh_token=active_token.token,
                             token_type="bearer",
-                            user=UserResponse.model_validate(user),
+                            user=self.build_user_response(db, user),
                         )
                 raise AuthenticationException("Refresh token revoked or expired")
 
@@ -161,7 +169,7 @@ class AuthService:
                 access_token=new_access_token,
                 refresh_token=new_refresh_token,
                 token_type="bearer",
-                user=UserResponse.model_validate(user),
+                user=self.build_user_response(db, user),
             )
         except AppException:
             raise

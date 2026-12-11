@@ -62,6 +62,7 @@ export interface ProfitReportModel {
   totalOrders: number;
   posGrossSales: number;
   posDiscounts: number;
+  posServiceCharges: number;
   posNetSales: number;
   foodSales: number;
   beverageSales: number;

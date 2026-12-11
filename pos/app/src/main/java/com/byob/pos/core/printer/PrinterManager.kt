@@ -67,13 +67,20 @@ class PrinterManager(
         errors
     }
 
-    suspend fun printCustomerBill(branchName: String, order: PosOrder): List<String> =
+    suspend fun printCustomerBill(
+        branchName: String,
+        order: PosOrder,
+        isPreBill: Boolean = false
+    ): List<String> =
         withContext(Dispatchers.IO) {
             val billPrinters = printerStore.getPrinters().filter { it.isActive && it.isBillPrinter }
+            if (isPreBill && billPrinters.isEmpty()) {
+                return@withContext listOf("No active Bill Printer configured")
+            }
             val errors = mutableListOf<String>()
             for (printer in billPrinters) {
                 runCatching {
-                    val bytes = EscPosBuilder.buildCustomerBill(branchName, order, printer.paperWidthMm)
+                    val bytes = EscPosBuilder.buildCustomerBill(branchName, order, printer.paperWidthMm, isPreBill = isPreBill)
                     sendToPrinter(printer, bytes)
                 }.onFailure {
                     errors.add("${printer.name}: ${it.message}")

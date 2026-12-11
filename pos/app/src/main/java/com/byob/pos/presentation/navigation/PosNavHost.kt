@@ -70,14 +70,22 @@ fun PosNavHost(
         }
     }
 
+    LaunchedEffect(container.apiClient) {
+        container.apiClient.onSessionExpired.collect {
+            authVm.logout()
+        }
+    }
+
     // React to auth state changes
     LaunchedEffect(authState) {
         when (authState) {
             is AuthState.Authenticated -> {
                 posVm.loadCatalog()
                 posVm.loadHeldOrders()
-                navController.navigate(Routes.POS) {
-                    popUpTo(Routes.LOGIN) { inclusive = true }
+                if (currentRoute != Routes.POS) {
+                    navController.navigate(Routes.POS) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
                 }
             }
             is AuthState.BranchSelect -> {

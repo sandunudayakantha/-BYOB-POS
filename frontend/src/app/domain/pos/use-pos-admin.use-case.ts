@@ -2,16 +2,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   assignCategoryPrintStationApi,
   assignProductPrintStationApi,
+  bulkAssignRoleApi,
   createCustomerApi,
   createPrintStationApi,
+  createRoleApi,
   createStaffUserApi,
   deleteCustomerApi,
   deletePrintStationApi,
+  deleteRoleApi,
   deleteStaffUserApi,
   getCustomersApi,
+  getPermissionsApi,
   getPrintRoutingApi,
+  getRolesApi,
   getStaffUsersApi,
   updateCustomerApi,
+  updateRoleApi,
   updateStaffUserApi,
 } from '@/app/data/http/pos/pos.api';
 
@@ -71,13 +77,64 @@ export function useStaffUsersUseCase() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['posStaffUsers'] }),
   });
 
+  const bulkAssignMutation = useMutation({
+    mutationFn: bulkAssignRoleApi,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['posStaffUsers'] });
+      qc.invalidateQueries({ queryKey: ['rbacRoles'] });
+    },
+  });
+
   return {
     users: query.data || [],
     isLoading: query.isLoading,
     createUser: createMutation.mutateAsync,
     updateUser: updateMutation.mutateAsync,
     deleteUser: deleteMutation.mutateAsync,
+    bulkAssignRole: bulkAssignMutation.mutateAsync,
+    isBulkAssigning: bulkAssignMutation.isPending,
     isSaving: createMutation.isPending || updateMutation.isPending,
+  };
+}
+
+export function useRolesAndPermissionsUseCase() {
+  const qc = useQueryClient();
+  const permsQuery = useQuery({
+    queryKey: ['rbacPermissions'],
+    queryFn: getPermissionsApi,
+  });
+  const rolesQuery = useQuery({
+    queryKey: ['rbacRoles'],
+    queryFn: getRolesApi,
+  });
+
+  const createRoleMutation = useMutation({
+    mutationFn: createRoleApi,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rbacRoles'] }),
+  });
+
+  const updateRoleMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: Parameters<typeof updateRoleApi>[1] }) =>
+      updateRoleApi(id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['rbacRoles'] });
+      qc.invalidateQueries({ queryKey: ['posStaffUsers'] });
+    },
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: deleteRoleApi,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['rbacRoles'] }),
+  });
+
+  return {
+    permissions: permsQuery.data || [],
+    roles: rolesQuery.data || [],
+    isLoading: permsQuery.isLoading || rolesQuery.isLoading,
+    createRole: createRoleMutation.mutateAsync,
+    updateRole: updateRoleMutation.mutateAsync,
+    deleteRole: deleteRoleMutation.mutateAsync,
+    isSavingRole: createRoleMutation.isPending || updateRoleMutation.isPending,
   };
 }
 

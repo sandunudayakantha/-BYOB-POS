@@ -64,9 +64,9 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <Input
-            label="Email Address"
-            type="email"
-            placeholder="Email address"
+            label="Username or Email"
+            type="text"
+            placeholder="Username or email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required

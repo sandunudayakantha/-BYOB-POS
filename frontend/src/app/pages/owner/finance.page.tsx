@@ -275,6 +275,7 @@ export const FinancePage: React.FC = () => {
       ['Date To', report.dateTo],
       ['POS Gross Sales', String(report.posGrossSales)],
       ['POS Discounts', String(report.posDiscounts)],
+      ['POS Service Charges', String(report.posServiceCharges)],
       ['POS Net Sales', String(report.posNetSales)],
       ['Food Sales', String(report.foodSales)],
       ['Beverage Sales', String(report.beverageSales)],
@@ -680,6 +681,10 @@ export const FinancePage: React.FC = () => {
                   <div className="flex justify-between">
                     <span className="text-ink-muted">Discounts Given</span>
                     <span className="font-bold text-danger-text">- {fmtMoney(report.posDiscounts)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">Service Charges</span>
+                    <span className="font-bold text-success-text">+ {fmtMoney(report.posServiceCharges)}</span>
                   </div>
                   <div className="flex justify-between border-t border-theme pt-2">
                     <span className="text-ink-muted">Food Sales</span>

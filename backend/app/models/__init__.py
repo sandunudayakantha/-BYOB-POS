@@ -12,6 +12,7 @@ from app.models.enums import (
 )
 from app.models.featured import FeaturedSection, FeaturedSectionProduct
 from app.models.finance import FinanceCategory, FinanceEntry
+from app.models.hrm import HrmHolidayType, HrmRolePolicy, HrmRosterEntry, HrmShift
 from app.models.inventory import (
     BarDispenseRule,
     InventoryItem,

@@ -232,6 +232,7 @@ fun PosScreen(
                 showDiscountSheet = true
             },
             onHold = posVm::holdOrder,
+            onPreBill = posVm::printCurrentPreBill,
             onCheckout = posVm::checkout,
             onClear = posVm::clearCart,
             modifier = Modifier.width(330.dp).fillMaxHeight()
@@ -301,6 +302,14 @@ fun PosScreen(
                 )
             }
         )
+    }
+
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(state.infoMessage) {
+        state.infoMessage?.let { msg ->
+            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+            posVm.clearInfoMessage()
+        }
     }
 }
 
@@ -443,6 +452,7 @@ private fun CartPanel(
     onSetPayment: (String) -> Unit,
     onDiscount: () -> Unit,
     onHold: () -> Unit,
+    onPreBill: () -> Unit,
     onCheckout: () -> Unit,
     onClear: () -> Unit,
     modifier: Modifier
@@ -525,12 +535,19 @@ private fun CartPanel(
 
             val subtotal = state.cart.sumOf { it.lineTotal }
             val discount = state.discountAmount
-            val total = (subtotal - discount).coerceAtLeast(0.0)
+            val netAfterDiscount = (subtotal - discount).coerceAtLeast(0.0)
+            val serviceChargePct = state.catalog?.serviceChargePercent ?: 0.0
+            val serviceChargeAmt = netAfterDiscount * serviceChargePct / 100.0
+            val total = netAfterDiscount + serviceChargeAmt
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SummaryRow("Subtotal", "Rs. ${String.format("%.0f", subtotal)}")
                 if (discount > 0) {
                     SummaryRow("Discount", "- Rs. ${String.format("%.0f", discount)}", valueColor = PosColors.Danger)
+                }
+                if (serviceChargePct > 0) {
+                    val pctLabel = if (serviceChargePct % 1.0 == 0.0) "${serviceChargePct.toInt()}%" else "$serviceChargePct%"
+                    SummaryRow("Service Charge ($pctLabel)", "Rs. ${String.format("%.0f", serviceChargeAmt)}")
                 }
                 SummaryRow("Total", "Rs. ${String.format("%.0f", total)}", bold = true, valueColor = PosColors.Primary)
             }
@@ -549,14 +566,26 @@ private fun CartPanel(
 
             Spacer(Modifier.height(10.dp))
 
-            if (!state.isDiscountApproved() && state.cart.isNotEmpty()) {
-                PosButton(
-                    text = "Apply Discount",
-                    variant = PosButtonVariant.SECONDARY,
-                    onClick = onDiscount,
-                    leadingIcon = { Icon(Icons.Default.Discount, null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (state.cart.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!state.isDiscountApproved()) {
+                        PosButton(
+                            text = "Discount",
+                            variant = PosButtonVariant.SECONDARY,
+                            onClick = onDiscount,
+                            leadingIcon = { Icon(Icons.Default.Discount, null, modifier = Modifier.size(16.dp)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    PosButton(
+                        text = "Pre-Bill",
+                        variant = PosButtonVariant.SECONDARY,
+                        onClick = onPreBill,
+                        enabled = !state.isSubmitting,
+                        leadingIcon = { Icon(Icons.Default.Print, null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
             }
 

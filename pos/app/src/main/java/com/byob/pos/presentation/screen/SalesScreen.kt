@@ -1,18 +1,26 @@
 package com.byob.pos.presentation.screen
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.byob.pos.core.ui.atomic.molecules.KpiMetricCard
+import androidx.compose.ui.unit.sp
+import com.byob.pos.core.ui.atomic.atoms.PosBadge
+import com.byob.pos.core.ui.atomic.atoms.PosBadgeTone
+import com.byob.pos.core.ui.theme.PosColors
 import com.byob.pos.domain.model.PosOrder
 import com.byob.pos.domain.model.SalesSummary
 import com.byob.pos.presentation.viewmodel.SalesViewModel
@@ -29,42 +37,66 @@ fun SalesScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     val displayFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Sales") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null) } },
-                actions = {
-                    TextButton(onClick = viewModel::selectToday) { Text("Today") }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Default.DateRange, null)
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            // Date header
-            Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+    LaunchedEffect(Unit) {
+        viewModel.load(state.selectedDate)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PosColors.Canvas)
+            .padding(16.dp)
+    ) {
+        // Compact Top Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
+                    "Daily Sales",
+                    color = PosColors.Ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                PosBadge(
                     text = state.selectedDate.format(displayFmt),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.primary
+                    tone = PosBadgeTone.PRIMARY
                 )
             }
 
-            if (state.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { viewModel.load(state.selectedDate) }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = PosColors.Ink)
                 }
-            } else if (state.summary == null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = viewModel::selectToday) {
+                    Text("Today", color = PosColors.Primary, fontWeight = FontWeight.Bold)
                 }
-            } else {
-                SalesSummaryContent(summary = state.summary!!)
+                IconButton(onClick = { showDatePicker = true }) {
+                    Icon(Icons.Default.DateRange, contentDescription = "Pick Date", tint = PosColors.Ink)
+                }
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        if (state.isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = PosColors.Primary)
+            }
+        } else if (state.summary == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No sales data available", color = PosColors.InkMuted)
+            }
+        } else {
+            SalesSummaryContent(summary = state.summary!!)
         }
     }
 
@@ -90,44 +122,90 @@ fun SalesScreen(
 
 @Composable
 private fun SalesSummaryContent(summary: SalesSummary) {
+    val totalServiceCharge = remember(summary.orders) {
+        summary.orders.sumOf { it.serviceChargeAmount }
+    }
+
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // KPI grid
+        // Compact 5+4 KPI Strip
         item {
-            Text("Summary", style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiMetricCard("Gross Sales", "Rs. ${summary.grossSales.fmt()}", modifier = Modifier.weight(1f))
-                    KpiMetricCard("Net Sales", "Rs. ${summary.netSales.fmt()}", modifier = Modifier.weight(1f))
+                    CompactStatTile("Gross Sales", "Rs. ${summary.grossSales.fmt()}", Modifier.weight(1f))
+                    CompactStatTile("Discounts", "Rs. ${summary.totalDiscounts.fmt()}", Modifier.weight(1f))
+                    CompactStatTile("Service Chg", "Rs. ${totalServiceCharge.fmt()}", Modifier.weight(1f))
+                    CompactStatTile(
+                        "Total Collected",
+                        "Rs. ${summary.netSales.fmt()}",
+                        Modifier.weight(1f),
+                        valueColor = PosColors.Primary
+                    )
+                    CompactStatTile("Orders", "${summary.totalOrders}", Modifier.weight(0.75f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiMetricCard("Discounts", "Rs. ${summary.totalDiscounts.fmt()}", modifier = Modifier.weight(1f))
-                    KpiMetricCard("Orders", "${summary.totalOrders}", modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiMetricCard("Food", "Rs. ${summary.foodSales.fmt()}", modifier = Modifier.weight(1f))
-                    KpiMetricCard("Beverages", "Rs. ${summary.beverageSales.fmt()}", modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiMetricCard("Cash", "Rs. ${summary.cashSales.fmt()}", modifier = Modifier.weight(1f))
-                    KpiMetricCard("Card", "Rs. ${summary.cardSales.fmt()}", modifier = Modifier.weight(1f))
+                    CompactStatTile("Food", "Rs. ${summary.foodSales.fmt()}", Modifier.weight(1f))
+                    CompactStatTile("Beverages", "Rs. ${summary.beverageSales.fmt()}", Modifier.weight(1f))
+                    CompactStatTile("Cash", "Rs. ${summary.cashSales.fmt()}", Modifier.weight(1f), valueColor = PosColors.Success)
+                    CompactStatTile("Card", "Rs. ${summary.cardSales.fmt()}", Modifier.weight(1f))
                 }
             }
         }
 
         item {
-            HorizontalDivider()
             Spacer(Modifier.height(4.dp))
-            Text("Orders (${summary.orders.size})", style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider(color = PosColors.Border)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "ORDERS (${summary.orders.size})",
+                color = PosColors.InkMuted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
 
-        items(summary.orders) { order ->
-            SalesOrderRow(order = order)
+        if (summary.orders.isEmpty()) {
+            item {
+                Surface(
+                    color = PosColors.Surface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, PosColors.Border),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier.padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No paid orders for this date", color = PosColors.InkMuted, fontSize = 13.sp)
+                    }
+                }
+            }
+        } else {
+            items(summary.orders, key = { it.id }) { order ->
+                SalesOrderRow(order = order)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactStatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = PosColors.Ink
+) {
+    Surface(
+        color = PosColors.Surface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, PosColors.Border),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(label, color = PosColors.InkMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(2.dp))
+            Text(value, color = valueColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -135,45 +213,107 @@ private fun SalesSummaryContent(summary: SalesSummary) {
 @Composable
 private fun SalesOrderRow(order: PosOrder) {
     var expanded by remember { mutableStateOf(false) }
-    val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 
-    Card(modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
-        elevation = CardDefaults.cardElevation(1.dp)) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text(order.orderNumber, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(order.tableLabel.ifBlank { "Take-away" },
-                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+    Surface(
+        color = PosColors.Surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, PosColors.Border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded }
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        order.orderNumber,
+                        color = PosColors.Primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        order.tableLabel.ifBlank { "Take-away" },
+                        color = PosColors.Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     order.customerName?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
+                        Text("· $it", color = PosColors.InkSecondary, fontSize = 13.sp)
                     }
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Rs. ${order.totalAmount.fmt()}", fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary)
-                    order.paymentMethod?.let {
-                        Text(it, style = MaterialTheme.typography.labelSmall)
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    order.paymentMethod?.let { method ->
+                        PosBadge(
+                            text = method,
+                            tone = if (method == "CASH") PosBadgeTone.SUCCESS else PosBadgeTone.INFO
+                        )
+                    }
+                    Text(
+                        "Rs. ${order.totalAmount.fmt()}",
+                        color = PosColors.Ink,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (order.discountAmount > 0 || order.serviceChargeAmount > 0) {
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (order.discountAmount > 0) {
+                        Text(
+                            "Discount: -Rs. ${order.discountAmount.fmt()}",
+                            color = PosColors.Danger,
+                            fontSize = 12.sp
+                        )
+                    }
+                    if (order.serviceChargeAmount > 0) {
+                        val pct = if (order.serviceChargePercent % 1.0 == 0.0) {
+                            "${order.serviceChargePercent.toInt()}%"
+                        } else {
+                            "${order.serviceChargePercent}%"
+                        }
+                        Text(
+                            "Service Charge ($pct): +Rs. ${order.serviceChargeAmount.fmt()}",
+                            color = PosColors.InkMuted,
+                            fontSize = 12.sp
+                        )
                     }
                 }
             }
-            if (order.discountAmount > 0) {
-                Text("Discount: -Rs. ${order.discountAmount.fmt()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error)
-            }
+
             if (expanded) {
                 Spacer(Modifier.height(8.dp))
-                HorizontalDivider()
+                HorizontalDivider(color = PosColors.Border)
+                Spacer(Modifier.height(6.dp))
                 order.items.forEach { item ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${item.quantity}× ${item.productName}",
-                            style = MaterialTheme.typography.bodySmall)
-                        Text("Rs. ${(item.unitPrice * item.quantity).fmt()}",
-                            style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "${item.quantity}× ${item.productName}",
+                            color = PosColors.InkSecondary,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            "Rs. ${(item.unitPrice * item.quantity).fmt()}",
+                            color = PosColors.Ink,
+                            fontSize = 13.sp
+                        )
                     }
                 }
             }

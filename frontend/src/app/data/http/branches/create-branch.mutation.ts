@@ -7,6 +7,7 @@ export interface CreateBranchMutationInput {
   address?: string;
   phone?: string;
   isMain?: boolean;
+  serviceChargePercent?: number;
   logoFile?: File;
   logoUrl?: string;
   coverFile?: File;
@@ -19,6 +20,7 @@ export async function createBranchMutation(input: CreateBranchMutationInput): Pr
   if (input.address) formData.append("address", input.address);
   if (input.phone) formData.append("phone", input.phone);
   formData.append("isMain", String(Boolean(input.isMain)));
+  formData.append("serviceChargePercent", String(Number(input.serviceChargePercent ?? 0)));
 
   if (input.logoFile) {
     formData.append("logo", input.logoFile);

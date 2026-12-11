@@ -6,9 +6,10 @@ class UserBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(..., min_length=2, max_length=150)
-    email: EmailStr
+    email: str = Field(..., min_length=2, max_length=255)
 
 class UserCreate(UserBase):
+    email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     role: UserRole = UserRole.RESTAURANT_OWNER
     restaurant_id: int | None = Field(default=None, gt=0)
@@ -32,14 +33,17 @@ class UserResponse(UserBase):
 
     id: int
     role: str
+    role_id: int | None = None
+    role_name: str | None = None
+    permissions: list[str] = Field(default_factory=list)
     status: str
     restaurant_id: int | None = None
 
 class UserLogin(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    username: str | None = Field(default=None, min_length=3, max_length=255)
-    email: EmailStr | str | None = None
+    username: str | None = Field(default=None, min_length=2, max_length=255)
+    email: str | None = None
     password: str = Field(..., min_length=1, max_length=128)
 
     @model_validator(mode="before")

@@ -78,7 +78,16 @@ def _check_user_permission(db: Session, user: User, permission_area: str) -> boo
 
     role_id = user.role_id
     if not role_id and user.role:
-        role = db.query(Role).filter(Role.name == user.role, Role.is_deleted.is_(False)).first()
+        role = (
+            db.query(Role)
+            .filter(
+                Role.name == user.role,
+                Role.is_deleted.is_(False),
+                (Role.restaurant_id == user.restaurant_id) | (Role.restaurant_id.is_(None)),
+            )
+            .order_by(Role.restaurant_id.is_(None).asc())
+            .first()
+        )
         if role:
             role_id = role.id
 
@@ -97,6 +106,46 @@ def _check_user_permission(db: Session, user: User, permission_area: str) -> boo
         .first()
     )
     return perm_exists is not None
+
+
+def get_user_permissions(db: Session, user: User) -> list[str]:
+    from app.api.permissions import ALL_PERMISSION_AREAS, TENANT_PERMISSION_AREAS
+    from app.models.rbac import Permission, Role, RolePermission
+
+    if user.role == UserRole.SUPER_ADMIN.value:
+        return sorted(ALL_PERMISSION_AREAS)
+    if user.role == UserRole.RESTAURANT_OWNER.value:
+        return sorted(TENANT_PERMISSION_AREAS)
+
+    role_id = user.role_id
+    if not role_id and user.role:
+        role = (
+            db.query(Role)
+            .filter(
+                Role.name == user.role,
+                Role.is_deleted.is_(False),
+                (Role.restaurant_id == user.restaurant_id) | (Role.restaurant_id.is_(None)),
+            )
+            .order_by(Role.restaurant_id.is_(None).asc())
+            .first()
+        )
+        if role:
+            role_id = role.id
+
+    if not role_id:
+        return []
+
+    rows = (
+        db.query(Permission.area)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .filter(
+            RolePermission.role_id == role_id,
+            RolePermission.is_deleted.is_(False),
+            Permission.is_deleted.is_(False),
+        )
+        .all()
+    )
+    return sorted({r[0] for r in rows})
 
 
 def require_exact_permission(permission_area: str):

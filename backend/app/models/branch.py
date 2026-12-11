@@ -1,6 +1,7 @@
 from __future__ import annotations
+from decimal import Decimal
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, ForeignKey, String
+from sqlalchemy import Boolean, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.enums import GeneralStatus
@@ -24,6 +25,7 @@ class Branch(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     logo: Mapped[str | None] = mapped_column(String(500), default="", nullable=True)
     cover_image: Mapped[str | None] = mapped_column(String(500), default="", nullable=True)
     is_main: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    service_charge_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0.00"), nullable=False)
     status: Mapped[str] = mapped_column(String(50), default=GeneralStatus.ACTIVE.value, nullable=False)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="branches")

@@ -509,6 +509,7 @@ class FinanceService:
 
         pos_gross_sales = 0.0
         pos_discounts = 0.0
+        pos_service_charges = 0.0
         pos_net_sales = 0.0
         food_sales = 0.0
         beverage_sales = 0.0
@@ -519,9 +520,11 @@ class FinanceService:
         for o in pos_orders:
             sub = float(o.subtotal or 0)
             disc = float(o.discount_amount or 0)
+            sc = float(o.service_charge_amount or 0)
             tot = float(o.total_amount or 0)
             pos_gross_sales += sub
             pos_discounts += disc
+            pos_service_charges += sc
             pos_net_sales += tot
             if (o.payment_method or "").upper() == "CASH":
                 cash_sales += tot
@@ -738,6 +741,7 @@ class FinanceService:
             total_orders=len(pos_orders),
             pos_gross_sales=round(pos_gross_sales, 2),
             pos_discounts=round(pos_discounts, 2),
+            pos_service_charges=round(pos_service_charges, 2),
             pos_net_sales=round(pos_net_sales, 2),
             food_sales=round(food_sales, 2),
             beverage_sales=round(beverage_sales, 2),

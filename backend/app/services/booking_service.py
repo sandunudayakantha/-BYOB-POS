@@ -38,16 +38,20 @@ class BookingService:
             detail="Restaurant context is required for booking operations",
         )
 
-    def _require_space_admin(self, user: User) -> None:
-        if user.role not in (
+    def _require_space_admin(self, db: Session, user: User) -> None:
+        from app.api.deps import _check_user_permission
+        from app.api.permissions import BOOKINGS_MANAGE
+
+        if user.role in (
             UserRole.RESTAURANT_OWNER.value,
             UserRole.BRANCH_MANAGER.value,
             UserRole.SUPER_ADMIN.value,
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only owners or branch managers can manage floors and VIP rooms",
-            )
+        ) or _check_user_permission(db, user, BOOKINGS_MANAGE):
+            return
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only owners, branch managers, or authorized users can manage floors and VIP rooms",
+        )
 
     def _validate_branch_access(
         self, db: Session, user: User, restaurant_id: int, branch_id: Optional[int]
@@ -148,7 +152,7 @@ class BookingService:
     def create_space(
         self, db: Session, user: User, payload: VenueSpaceCreate
     ) -> VenueSpace:
-        self._require_space_admin(user)
+        self._require_space_admin(db, user)
         restaurant_id = self._resolve_restaurant_id(user)
         effective_branch = self._validate_branch_access(
             db, user, restaurant_id, payload.branch_id
@@ -179,7 +183,7 @@ class BookingService:
     def update_space(
         self, db: Session, user: User, space_id: int, payload: VenueSpaceUpdate
     ) -> VenueSpace:
-        self._require_space_admin(user)
+        self._require_space_admin(db, user)
         restaurant_id = self._resolve_restaurant_id(user)
         space = (
             db.query(VenueSpace)
@@ -218,7 +222,7 @@ class BookingService:
         return space
 
     def delete_space(self, db: Session, user: User, space_id: int) -> None:
-        self._require_space_admin(user)
+        self._require_space_admin(db, user)
         restaurant_id = self._resolve_restaurant_id(user)
         space = (
             db.query(VenueSpace)
@@ -302,7 +306,7 @@ class BookingService:
     def create_space_option(
         self, db: Session, user: User, payload: SpaceOptionCreate
     ) -> VenueSpaceOption:
-        self._require_space_admin(user)
+        self._require_space_admin(db, user)
         restaurant_id = self._resolve_restaurant_id(user)
         self._ensure_default_options(db, restaurant_id)
 
@@ -335,7 +339,7 @@ class BookingService:
         return opt
 
     def delete_space_option(self, db: Session, user: User, option_id: int) -> None:
-        self._require_space_admin(user)
+        self._require_space_admin(db, user)
         restaurant_id = self._resolve_restaurant_id(user)
         opt = (
             db.query(VenueSpaceOption)

@@ -86,8 +86,14 @@ def logout(
 
 
 @router.get("/me", response_model=APIResponse[UserResponse])
-def get_me(current_user: User = Depends(get_current_user)):
-    return APIResponse(data=UserResponse.model_validate(current_user), message="Profile fetched")
+def get_me(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=auth_service.build_user_response(db, current_user),
+        message="Profile fetched",
+    )
 
 
 @router.post("/token", response_model=Token)

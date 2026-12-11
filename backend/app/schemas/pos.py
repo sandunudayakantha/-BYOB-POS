@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 # ----------------- Customers -----------------
@@ -85,21 +85,37 @@ class StaffUserCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(..., min_length=1, max_length=150)
-    email: EmailStr
+    email: str = Field(..., min_length=2, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=50)
     password: str = Field(..., min_length=6, max_length=100)
-    role: Literal["RESTAURANT_OWNER", "BRANCH_MANAGER", "STAFF"] = "STAFF"
+    role: str = Field(default="STAFF", min_length=2, max_length=100)
+    role_id: Optional[int] = Field(default=None, gt=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def map_username_to_email(cls, data: any) -> any:
+        if isinstance(data, dict) and not data.get("email") and data.get("username"):
+            data["email"] = data["username"]
+        return data
 
 
 class StaffUserUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: Optional[str] = Field(default=None, min_length=1, max_length=150)
-    email: Optional[EmailStr] = None
+    email: Optional[str] = Field(default=None, min_length=2, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=50)
     password: Optional[str] = Field(default=None, min_length=6, max_length=100)
-    role: Optional[Literal["RESTAURANT_OWNER", "BRANCH_MANAGER", "STAFF"]] = None
+    role: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    role_id: Optional[int] = Field(default=None, gt=0)
     status: Optional[Literal["ACTIVE", "SUSPENDED"]] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def map_username_to_email(cls, data: any) -> any:
+        if isinstance(data, dict) and not data.get("email") and data.get("username"):
+            data["email"] = data["username"]
+        return data
 
 
 class StaffUserResponse(BaseModel):
@@ -110,9 +126,16 @@ class StaffUserResponse(BaseModel):
     email: str
     phone: Optional[str] = None
     role: str
+    role_id: Optional[int] = None
+    role_name: Optional[str] = None
     status: str
     restaurant_id: Optional[int] = None
     created_at: datetime
+
+
+class BulkRoleAssignRequest(BaseModel):
+    user_ids: list[int] = Field(..., min_length=1)
+    role_id: int = Field(..., gt=0)
 
 
 # ----------------- Discount Approval OTP -----------------
@@ -213,6 +236,8 @@ class PosOrderResponse(BaseModel):
     discount_amount: float
     discount_reason: Optional[str] = None
     discount_approved_by_id: Optional[int] = None
+    service_charge_percent: float = 0.0
+    service_charge_amount: float = 0.0
     total_amount: float
     payment_method: Optional[str] = None
     notes: str = ""

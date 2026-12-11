@@ -59,7 +59,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
     fun submitLogin() {
         var valid = true
         if (email.isBlank()) {
-            emailError = "Email address is required"
+            emailError = "Username or email is required"
             valid = false
         }
         if (password.isBlank()) {
@@ -191,8 +191,8 @@ fun LoginScreen(viewModel: AuthViewModel) {
                     PosTextField(
                         value = email,
                         onValueChange = { email = it; emailError = null },
-                        label = "Email Address",
-                        placeholder = "Email address",
+                        label = "Username / Email",
+                        placeholder = "Username or email",
                         errorText = emailError,
                         leadingIcon = {
                             Icon(
@@ -203,7 +203,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
                             )
                         },
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
+                            keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next
                         ),
                         keyboardActions = KeyboardActions(

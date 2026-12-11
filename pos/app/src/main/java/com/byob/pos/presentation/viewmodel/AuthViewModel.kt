@@ -24,7 +24,13 @@ class AuthViewModel(
     private val tokenStore: TokenStore
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow<AuthState>(AuthState.Idle)
+    private val _state = MutableStateFlow<AuthState>(
+        if (tokenStore.getAccessToken() != null && tokenStore.getBranchId() != -1) {
+            AuthState.Authenticated
+        } else {
+            AuthState.Idle
+        }
+    )
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     fun login(email: String, password: String) {

@@ -49,7 +49,8 @@ data class BranchDto(
     val id: Int,
     val name: String,
     val address: String? = "",
-    val phone: String? = ""
+    val phone: String? = "",
+    @SerializedName("service_charge_percent") val serviceChargePercent: Double = 0.0
 )
 
 // POS Catalog DTOs
@@ -90,6 +91,7 @@ data class PosCatalogDto(
     @SerializedName("active_menu_id") val activeMenuId: Int? = null,
     val categories: List<PosCategoryDto> = emptyList(),
     @SerializedName("print_stations") val printStations: List<PrintStationDto> = emptyList(),
+    @SerializedName("service_charge_percent") val serviceChargePercent: Double = 0.0,
     val items: List<PosProductDto> = emptyList()
 )
 
@@ -205,6 +207,8 @@ data class PosOrderDto(
     @SerializedName("discount_value") val discountValue: Double = 0.0,
     @SerializedName("discount_amount") val discountAmount: Double = 0.0,
     @SerializedName("discount_reason") val discountReason: String? = null,
+    @SerializedName("service_charge_percent") val serviceChargePercent: Double = 0.0,
+    @SerializedName("service_charge_amount") val serviceChargeAmount: Double = 0.0,
     @SerializedName("total_amount") val totalAmount: Double,
     @SerializedName("payment_method") val paymentMethod: String? = null,
     val notes: String? = "",

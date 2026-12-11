@@ -7,6 +7,7 @@ export interface BranchModel {
   logo?: string;
   coverImage?: string;
   isMain: boolean;
+  serviceChargePercent: number;
   status: 'ACTIVE' | 'INACTIVE';
   createdAt?: string;
   updatedAt?: string;

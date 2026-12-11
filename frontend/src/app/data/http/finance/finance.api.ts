@@ -193,6 +193,7 @@ export async function getProfitReportApi(params: {
     posGrossSales: Number(d.pos_gross_sales || 0),
     posDiscounts: Number(d.pos_discounts || 0),
     posNetSales: Number(d.pos_net_sales || 0),
+    posServiceCharges: Number(d.pos_service_charges || 0),
     foodSales: Number(d.food_sales || 0),
     beverageSales: Number(d.beverage_sales || 0),
     otherIncome: Number(d.other_income || 0),

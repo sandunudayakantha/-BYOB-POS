@@ -98,7 +98,8 @@ object EscPosBuilder {
     fun buildCustomerBill(
         branchName: String,
         order: PosOrder,
-        paperWidthMm: Int = 80
+        paperWidthMm: Int = 80,
+        isPreBill: Boolean = false
     ): ByteArray {
         val w = lineWidth(paperWidthMm)
         val out = ByteArrayOutputStream()
@@ -107,7 +108,7 @@ object EscPosBuilder {
         out.write(DOUBLE_SIZE_ON)
         out.writeLine(branchName.ifBlank { "BYOB POS" })
         out.write(NORMAL_SIZE)
-        out.writeLine("CUSTOMER RECEIPT")
+        out.writeLine(if (isPreBill) "PRE-BILL (NOT FINALIZED)" else "CUSTOMER RECEIPT")
         out.writeLine("=".repeat(w))
         out.write(ALIGN_LEFT)
         out.writeLine("Bill # : ${order.orderNumber}")
@@ -128,14 +129,23 @@ object EscPosBuilder {
                 padRow("Discount", String.format(Locale.US, "-Rs. %.2f", order.discountAmount), w)
             )
         }
+        if (order.serviceChargeAmount > 0.0) {
+            val pctLabel = if (order.serviceChargePercent % 1.0 == 0.0) "${order.serviceChargePercent.toInt()}%" else "${order.serviceChargePercent}%"
+            out.writeLine(
+                padRow("Service Chg ($pctLabel)", String.format(Locale.US, "Rs. %.2f", order.serviceChargeAmount), w)
+            )
+        }
         out.write(BOLD_ON)
         out.writeLine(padRow("TOTAL", String.format(Locale.US, "Rs. %.2f", order.totalAmount), w))
         out.write(BOLD_OFF)
-        if (!order.paymentMethod.isNullOrBlank()) {
+        if (!isPreBill && !order.paymentMethod.isNullOrBlank()) {
             out.writeLine(padRow("Paid via", order.paymentMethod, w))
         }
         out.writeLine("=".repeat(w))
         out.write(ALIGN_CENTER)
+        if (isPreBill) {
+            out.writeLine("*** NOT AN OFFICIAL RECEIPT ***")
+        }
         out.writeLine("Thank you for dining with us!")
         out.write(FEED_AND_CUT)
         return out.toByteArray()

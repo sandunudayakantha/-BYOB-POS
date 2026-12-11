@@ -15,10 +15,29 @@ export interface StaffUserModel {
   name: string;
   email: string;
   phone?: string | null;
-  role: 'RESTAURANT_OWNER' | 'BRANCH_MANAGER' | 'STAFF';
+  role: string;
+  roleId?: number | null;
+  roleName?: string | null;
   status: 'ACTIVE' | 'SUSPENDED';
   restaurantId?: number | null;
   createdAt: string;
+}
+
+export interface PermissionModel {
+  id: number;
+  area: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface RoleModel {
+  id: number;
+  restaurantId?: number | null;
+  name: string;
+  description?: string | null;
+  isSystem: boolean;
+  permissionAreas: string[];
+  userCount: number;
 }
 
 export interface PrintStationModel {

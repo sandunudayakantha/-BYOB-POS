@@ -169,6 +169,7 @@ class PosService:
                 for c in categories
             ],
             "print_stations": stations,
+            "service_charge_percent": float(branch.service_charge_percent or 0),
             "items": items_data,
         }
 
@@ -271,40 +272,103 @@ class PosService:
         db.commit()
 
     # ----------------- Staff / Users Management -----------------
-    def list_staff_users(self, db: Session, current_user: User) -> list[User]:
+    def _resolve_staff_role(
+        self, db: Session, rest_id: int, role_id: int | None, role_str: str | None
+    ) -> tuple[str, int | None]:
+        from app.models.rbac import Role
+
+        if role_id is not None:
+            role_obj = (
+                db.query(Role)
+                .filter(
+                    Role.id == role_id,
+                    Role.is_deleted == False,
+                    (Role.restaurant_id == rest_id) | (Role.restaurant_id.is_(None)),
+                )
+                .first()
+            )
+            if not role_obj or role_obj.name == UserRole.SUPER_ADMIN.value:
+                raise NotFoundException("Selected role not found")
+            return role_obj.name, role_obj.id
+
+        target_name = (role_str or "STAFF").strip()
+        role_obj = (
+            db.query(Role)
+            .filter(
+                Role.name == target_name,
+                Role.is_deleted == False,
+                (Role.restaurant_id == rest_id) | (Role.restaurant_id.is_(None)),
+            )
+            .first()
+        )
+        if role_obj and role_obj.name != UserRole.SUPER_ADMIN.value:
+            return role_obj.name, role_obj.id
+        if target_name in (
+            UserRole.RESTAURANT_OWNER.value,
+            UserRole.BRANCH_MANAGER.value,
+            UserRole.STAFF.value,
+        ):
+            return target_name, None
+        raise BadRequestException(f"Invalid role: {target_name}")
+
+    def _format_staff_user(self, u: User) -> dict:
+        return {
+            "id": u.id,
+            "name": u.name,
+            "email": u.email,
+            "phone": u.phone,
+            "role": u.role,
+            "role_id": u.role_id,
+            "role_name": u.role_rel.name if u.role_rel else u.role,
+            "status": u.status,
+            "restaurant_id": u.restaurant_id,
+            "created_at": u.created_at,
+        }
+
+    def list_staff_users(self, db: Session, current_user: User) -> list[dict]:
         rest_id = self._get_restaurant_id(current_user)
-        return (
+        users = (
             db.query(User)
             .filter(User.restaurant_id == rest_id, User.is_deleted == False)
             .order_by(User.created_at.desc())
             .all()
         )
+        return [self._format_staff_user(u) for u in users]
 
     def create_staff_user(
         self, db: Session, current_user: User, payload: StaffUserCreate
-    ) -> User:
+    ) -> dict:
         rest_id = self._get_restaurant_id(current_user)
         existing = db.query(User).filter(User.email == payload.email.lower()).first()
         if existing and not existing.is_deleted:
-            raise ConflictException("A user with this email already exists")
+            raise ConflictException("A user with this username/email already exists")
+        if existing and existing.is_deleted:
+            suffix = f"__deleted_{existing.id}"
+            existing.email = f"{existing.email[: 255 - len(suffix)]}{suffix}"
+            db.flush()
+
+        resolved_role, resolved_role_id = self._resolve_staff_role(
+            db, rest_id, payload.role_id, payload.role
+        )
 
         user = User(
             name=payload.name.strip(),
             email=payload.email.lower(),
             phone=payload.phone.strip() if payload.phone else None,
             password_hash=get_password_hash(payload.password),
-            role=payload.role,
+            role=resolved_role,
+            role_id=resolved_role_id,
             status=UserStatus.ACTIVE.value,
             restaurant_id=rest_id,
         )
         db.add(user)
         db.commit()
         db.refresh(user)
-        return user
+        return self._format_staff_user(user)
 
     def update_staff_user(
         self, db: Session, current_user: User, user_id: int, payload: StaffUserUpdate
-    ) -> User:
+    ) -> dict:
         rest_id = self._get_restaurant_id(current_user)
         user = (
             db.query(User)
@@ -326,14 +390,18 @@ class PosService:
             user.phone = payload.phone.strip() or None
         if payload.password:
             user.password_hash = get_password_hash(payload.password)
-        if payload.role is not None:
-            user.role = payload.role
+        if payload.role_id is not None or payload.role is not None:
+            resolved_role, resolved_role_id = self._resolve_staff_role(
+                db, rest_id, payload.role_id, payload.role
+            )
+            user.role = resolved_role
+            user.role_id = resolved_role_id
         if payload.status is not None:
             user.status = payload.status
 
         db.commit()
         db.refresh(user)
-        return user
+        return self._format_staff_user(user)
 
     def delete_staff_user(self, db: Session, current_user: User, user_id: int) -> None:
         rest_id = self._get_restaurant_id(current_user)
@@ -350,8 +418,37 @@ class PosService:
         )
         if not user:
             raise NotFoundException("User not found")
+        suffix = f"__deleted_{user.id}"
+        user.email = f"{user.email[: 255 - len(suffix)]}{suffix}"
+        user.status = UserStatus.SUSPENDED.value
         user.is_deleted = True
         db.commit()
+
+    def bulk_assign_role(
+        self, db: Session, current_user: User, user_ids: list[int], role_id: int
+    ) -> dict:
+        rest_id = self._get_restaurant_id(current_user)
+        resolved_role, resolved_role_id = self._resolve_staff_role(
+            db, rest_id, role_id, None
+        )
+        users = (
+            db.query(User)
+            .filter(
+                User.id.in_(user_ids),
+                User.restaurant_id == rest_id,
+                User.is_deleted == False,
+            )
+            .all()
+        )
+        for u in users:
+            u.role = resolved_role
+            u.role_id = resolved_role_id
+        db.commit()
+        return {
+            "updated_count": len(users),
+            "role_id": resolved_role_id,
+            "role_name": resolved_role,
+        }
 
     # ----------------- Print Stations & Routing -----------------
     def list_print_stations(
@@ -684,6 +781,8 @@ class PosService:
             "discount_amount": float(order.discount_amount),
             "discount_reason": order.discount_reason,
             "discount_approved_by_id": order.discount_approved_by_id,
+            "service_charge_percent": float(order.service_charge_percent or 0),
+            "service_charge_amount": float(order.service_charge_amount or 0),
             "total_amount": float(order.total_amount),
             "payment_method": order.payment_method,
             "notes": order.notes or "",
@@ -801,8 +900,12 @@ class PosService:
         order.customer_id = payload.customer_id
         order.table_label = payload.table_label or ""
         order.notes = payload.notes or ""
+        sc_pct = Decimal(str(branch.service_charge_percent or 0))
+        sc_amt = (subtotal * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
         order.subtotal = subtotal
-        order.total_amount = subtotal
+        order.service_charge_percent = sc_pct
+        order.service_charge_amount = sc_amt
+        order.total_amount = subtotal + sc_amt
         order.items = new_items
 
         db.commit()
@@ -936,7 +1039,10 @@ class PosService:
                 discount_amount = min(subtotal, discount_value)
             approval.status = "USED"
 
-        total_amount = max(Decimal("0.00"), subtotal - discount_amount)
+        net_after_discount = max(Decimal("0.00"), subtotal - discount_amount)
+        sc_pct = Decimal(str(branch.service_charge_percent or 0))
+        sc_amt = (net_after_discount * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
+        total_amount = net_after_discount + sc_amt
 
         order.menu_id = payload.menu_id
         order.customer_id = payload.customer_id
@@ -948,6 +1054,8 @@ class PosService:
         order.discount_amount = discount_amount
         order.discount_reason = discount_reason
         order.discount_approved_by_id = discount_approved_by_id
+        order.service_charge_percent = sc_pct
+        order.service_charge_amount = sc_amt
         order.total_amount = total_amount
         order.payment_method = payload.payment_method
         order.idempotency_key = payload.idempotency_key

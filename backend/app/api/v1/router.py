@@ -8,6 +8,7 @@ from app.api.v1.routes import (
     featured,
     finance,
     health,
+    hrm,
     inventory,
     menu_items,
     menus,
@@ -16,6 +17,7 @@ from app.api.v1.routes import (
     products,
     public,
     qr,
+    rbac,
     restaurants,
 )
 
@@ -38,4 +40,6 @@ v1_router.include_router(public.router, prefix="/public", tags=["Public Menu"])
 v1_router.include_router(pos.router, prefix="/pos", tags=["POS & Print Routing"])
 v1_router.include_router(finance.router, prefix="/finance", tags=["Finance & Profit Report"])
 v1_router.include_router(bookings.router, prefix="/bookings", tags=["Floors, VIP Rooms & Bookings"])
+v1_router.include_router(rbac.router, prefix="/rbac", tags=["Users, Roles & Permissions"])
+v1_router.include_router(hrm.router, prefix="/hrm", tags=["HRM, Shifts & Roster Management"])
 

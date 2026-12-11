@@ -18,6 +18,7 @@ import {
   UsersIcon,
   BanknotesIcon,
   CalendarDaysIcon,
+  ClockIcon,
 } from '@heroicons/react/24/outline';
 
 const OwnerLayout = () => {
@@ -55,34 +56,41 @@ const OwnerLayout = () => {
     navigate('/login');
   };
 
+  const hasPerm = (perm) => {
+    if (!perm || !user || user.role === 'RESTAURANT_OWNER' || user.role === 'SUPER_ADMIN') return true;
+    const perms = Array.isArray(user.permissions) ? user.permissions : [];
+    return perms.includes(perm);
+  };
+
   const navSections = [
     {
       title: 'Operations',
       items: [
-        { name: 'Dashboard', path: '/dashboard', icon: Squares2X2Icon, end: true },
-        { name: 'Branches', path: '/branches', icon: BuildingOffice2Icon },
-        { name: 'Product Catalog', path: '/catalog', icon: ShoppingBagIcon },
-        { name: 'Inventory & Kitchen', path: '/inventory', icon: ArchiveBoxIcon },
-        { name: 'Print Routing', path: '/print-routing', icon: PrinterIcon },
-        { name: 'Users & Customers', path: '/users', icon: UsersIcon },
-        { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon },
-        { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon },
-      ],
+        { name: 'Dashboard', path: '/dashboard', icon: Squares2X2Icon, end: true, perm: 'dashboard.view' },
+        { name: 'Branches', path: '/branches', icon: BuildingOffice2Icon, perm: 'branch.manage' },
+        { name: 'Product Catalog', path: '/catalog', icon: ShoppingBagIcon, perm: 'product.manage' },
+        { name: 'Inventory & Kitchen', path: '/inventory', icon: ArchiveBoxIcon, perm: 'inventory.manage' },
+        { name: 'Print Routing', path: '/print-routing', icon: PrinterIcon, perm: 'print_routing.manage' },
+        { name: 'Users & Roles', path: '/users', icon: UsersIcon, perm: 'users.manage' },
+        { name: 'HRM & Roster', path: '/roster', icon: ClockIcon, perm: 'hrm.manage' },
+        { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon, perm: 'finance.manage' },
+        { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon, perm: 'bookings.manage' },
+      ].filter((item) => hasPerm(item.perm)),
     },
     {
       title: 'QR Menu Suite',
       badge: 'Digital Menu',
       items: [
-        { name: 'Menus', path: '/menus', icon: DocumentTextIcon },
-        { name: 'Featured Sections', path: '/featured', icon: FireIcon },
-        { name: 'QR Codes Studio', path: '/qr-codes', icon: QrCodeIcon },
-      ],
+        { name: 'Menus', path: '/menus', icon: DocumentTextIcon, perm: 'menu.manage' },
+        { name: 'Featured Sections', path: '/featured', icon: FireIcon, perm: 'featured.manage' },
+        { name: 'QR Codes Studio', path: '/qr-codes', icon: QrCodeIcon, perm: 'qr.manage' },
+      ].filter((item) => hasPerm(item.perm)),
     },
     {
       title: 'Account',
       items: [{ name: 'My Profile', path: '/profile', icon: UserCircleIcon }],
     },
-  ];
+  ].filter((sec) => sec.items.length > 0);
 
   const branchSelector =
     branches.length > 0 ? (

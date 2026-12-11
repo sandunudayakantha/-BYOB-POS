@@ -12,7 +12,8 @@ data class Branch(
     val id: Int,
     val name: String,
     val address: String = "",
-    val phone: String = ""
+    val phone: String = "",
+    val serviceChargePercent: Double = 0.0
 )
 
 data class PosMenuInfo(
@@ -54,6 +55,7 @@ data class PosCatalog(
     val activeMenuId: Int?,
     val categories: List<PosCategory>,
     val printStations: List<PrintStation>,
+    val serviceChargePercent: Double = 0.0,
     val items: List<PosProduct>
 )
 
@@ -128,6 +130,8 @@ data class PosOrder(
     val discountValue: Double,
     val discountAmount: Double,
     val discountReason: String?,
+    val serviceChargePercent: Double = 0.0,
+    val serviceChargeAmount: Double = 0.0,
     val totalAmount: Double,
     val paymentMethod: String?,
     val notes: String,

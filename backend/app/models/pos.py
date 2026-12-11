@@ -83,6 +83,8 @@ class PosOrder(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     discount_approved_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    service_charge_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0.00"), nullable=False)
+    service_charge_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True, index=True)

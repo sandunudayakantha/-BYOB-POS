@@ -11,6 +11,8 @@ export interface BranchDto {
   coverImage?: string | null;
   is_main?: boolean;
   isMain?: boolean;
+  service_charge_percent?: number;
+  serviceChargePercent?: number;
   status?: string;
   created_at?: string;
   updated_at?: string;
@@ -36,6 +38,7 @@ export function mapBranchDtoToModel(dto: BranchDto): BranchModel {
     logo: dto.logo ?? undefined,
     coverImage: dto.cover_image || dto.coverImage || undefined,
     isMain: Boolean(dto.is_main ?? dto.isMain ?? false),
+    serviceChargePercent: Number(dto.service_charge_percent ?? dto.serviceChargePercent ?? 0),
     status: (dto.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,

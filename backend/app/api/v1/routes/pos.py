@@ -3,10 +3,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, require_restaurant_owner
+from app.api.deps import get_current_user, get_db, require_any_permission, require_restaurant_owner
+from app.api.permissions import USERS_MANAGE
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.pos import (
+    BulkRoleAssignRequest,
     CustomerCreate,
     CustomerResponse,
     CustomerUpdate,
@@ -94,7 +96,7 @@ def delete_customer(
 @router.get("/users", response_model=APIResponse[list[StaffUserResponse]])
 def list_staff_users(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(USERS_MANAGE)),
 ):
     return APIResponse(
         data=service.list_staff_users(db, current_user),
@@ -106,7 +108,7 @@ def list_staff_users(
 def create_staff_user(
     payload: StaffUserCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(USERS_MANAGE)),
 ):
     return APIResponse(
         data=service.create_staff_user(db, current_user, payload),
@@ -119,7 +121,7 @@ def update_staff_user(
     user_id: int,
     payload: StaffUserUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(USERS_MANAGE)),
 ):
     return APIResponse(
         data=service.update_staff_user(db, current_user, user_id, payload),
@@ -131,10 +133,20 @@ def update_staff_user(
 def delete_staff_user(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(USERS_MANAGE)),
 ):
     service.delete_staff_user(db, current_user, user_id)
     return APIResponse(data=None, message="User deleted successfully")
+
+
+@router.post("/users/bulk-role", response_model=APIResponse[dict])
+def bulk_assign_role(
+    payload: BulkRoleAssignRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(USERS_MANAGE)),
+):
+    res = service.bulk_assign_role(db, current_user, payload.user_ids, payload.role_id)
+    return APIResponse(data=res, message=f"Assigned role to {res['updated_count']} user(s)")
 
 
 # ----------------- Print Stations & Routing -----------------

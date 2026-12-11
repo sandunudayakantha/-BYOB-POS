@@ -109,6 +109,7 @@ class ProfitReportResponse(BaseModel):
     total_orders: int
     pos_gross_sales: float
     pos_discounts: float
+    pos_service_charges: float = 0.0
     pos_net_sales: float
     food_sales: float
     beverage_sales: float
