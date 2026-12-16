@@ -1,5 +1,6 @@
 package com.byob.pos.core.network
 
+import com.byob.pos.BuildConfig
 import com.byob.pos.core.security.TokenStore
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -87,18 +88,23 @@ class ApiClient(private val tokenStore: TokenStore) {
             }
         }
 
-        val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BASIC
-        }
-
-        val client = OkHttpClient.Builder()
+        val clientBuilder = OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .authenticator(tokenAuthenticator)
-            .addInterceptor(logging)
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
             .writeTimeout(8, TimeUnit.SECONDS)
-            .build()
+
+        if (BuildConfig.DEBUG) {
+            val logging = HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+                redactHeader("Authorization")
+                redactHeader("Cookie")
+            }
+            clientBuilder.addInterceptor(logging)
+        }
+
+        val client = clientBuilder.build()
 
         return Retrofit.Builder()
             .baseUrl(baseUrl)

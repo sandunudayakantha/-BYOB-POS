@@ -4,7 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_db
+from app.api.route_guards import require_booking_access
 from app.models.user import User
 from app.schemas.booking import (
     SpaceAvailabilityResponse,
@@ -34,7 +35,7 @@ def list_spaces(
     feature: Optional[str] = Query(default=None),
     includeInactive: bool = Query(default=False),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     spaces = service.list_spaces(
         db,
@@ -60,7 +61,7 @@ def list_spaces(
 def create_space(
     payload: VenueSpaceCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     space = service.create_space(db, current_user, payload)
     return APIResponse(
@@ -74,7 +75,7 @@ def update_space(
     space_id: int,
     payload: VenueSpaceUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     space = service.update_space(db, current_user, space_id, payload)
     return APIResponse(
@@ -87,7 +88,7 @@ def update_space(
 def delete_space(
     space_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     service.delete_space(db, current_user, space_id)
     return APIResponse(data={"id": space_id}, message="Venue space deleted")
@@ -98,7 +99,7 @@ def delete_space(
 def list_space_options(
     optionType: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     options = service.list_space_options(db, current_user, option_type=optionType)
     return APIResponse(
@@ -115,7 +116,7 @@ def list_space_options(
 def create_space_option(
     payload: SpaceOptionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     opt = service.create_space_option(db, current_user, payload)
     return APIResponse(
@@ -128,7 +129,7 @@ def create_space_option(
 def delete_space_option(
     option_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     service.delete_space_option(db, current_user, option_id)
     return APIResponse(data={"id": option_id}, message="Space option deleted")
@@ -146,7 +147,7 @@ def get_availability(
     minCapacity: Optional[int] = Query(default=None, ge=1),
     feature: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     availability = service.get_availability(
         db,
@@ -174,7 +175,7 @@ def list_bookings(
     statusFilter: Optional[str] = Query(default=None, alias="status"),
     search: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     bookings = service.list_bookings(
         db,
@@ -198,7 +199,7 @@ def list_bookings(
 def create_booking(
     payload: VenueBookingCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     booking = service.create_booking(db, current_user, payload)
     return APIResponse(data=booking, message="Booking created")
@@ -209,7 +210,7 @@ def update_booking(
     booking_id: int,
     payload: VenueBookingUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_booking_access),
 ):
     booking = service.update_booking(db, current_user, booking_id, payload)
     return APIResponse(data=booking, message="Booking updated")

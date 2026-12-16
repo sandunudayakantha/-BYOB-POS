@@ -29,12 +29,27 @@ class PosRepository(
     private val syncManager: SyncManager
 ) {
     suspend fun login(email: String, password: String): Result<AuthUser> = runCatching {
+        val previousRestId = tokenStore.getRestaurantId()
         val res = apiClient.service().login(LoginRequestDto(email.trim(), password))
         val data = res.data ?: error(res.message ?: "Login failed")
         tokenStore.saveTokens(data.accessToken, data.refreshToken)
         val u = data.user ?: apiClient.service().getMe().data ?: error("Failed to load user profile")
+        val nextRestId = u.restaurantId ?: -1
+        if (previousRestId != -1 && previousRestId != nextRestId) {
+            // Different restaurant tenant logged into this shared tablet -> purge prior tenant offline queues
+            localDb.clearSessionCache(wipeUnsynced = true)
+        }
+        tokenStore.saveRestaurantId(u.restaurantId)
+        syncManager.refreshPendingCount()
         AuthUser(u.id, u.name, u.email, u.role, u.restaurantId)
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun logout() {
+        runCatching { apiClient.service().logout() }
+        localDb.clearSessionCache(wipeUnsynced = true)
+        tokenStore.clearTokens()
+        syncManager.refreshPendingCount()
+    }
 
     suspend fun getMe(): Result<AuthUser> = runCatching {
         val u = apiClient.service().getMe().data ?: error("Session expired")

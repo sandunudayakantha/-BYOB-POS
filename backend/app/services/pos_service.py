@@ -1,6 +1,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import hashlib
+import hmac
 import secrets
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ from app.core.exceptions import (
     NotFoundException,
 )
 from app.core.security import get_password_hash
+from app.core.settings import settings
 from app.models.branch import Branch
 from app.models.category import Category
 from app.models.enums import UserRole, UserStatus
@@ -26,7 +28,8 @@ from app.models.pos import (
     PrintStation,
 )
 from app.models.product import Product
-from app.models.user import User
+from app.models.restaurant import Restaurant
+from app.models.user import RefreshToken, User
 from app.schemas.pos import (
     CustomerCreate,
     CustomerUpdate,
@@ -46,8 +49,9 @@ inventory_service = InventoryService()
 sms_service = SmsService()
 
 
-def _hash_otp(otp: str) -> str:
-    return hashlib.sha256(otp.encode("utf-8")).hexdigest()
+def _hash_otp(otp: str, branch_id: int | None = None) -> str:
+    msg = f"{branch_id or 0}:{otp}".encode("utf-8")
+    return hmac.new(settings.JWT_SECRET_KEY.encode("utf-8"), msg, hashlib.sha256).hexdigest()
 
 
 def _mask_phone(phone: str) -> str:
@@ -272,10 +276,33 @@ class PosService:
         db.commit()
 
     # ----------------- Staff / Users Management -----------------
+    @staticmethod
+    def _is_owner_or_super_admin(user: User) -> bool:
+        return user.role in (UserRole.RESTAURANT_OWNER.value, UserRole.SUPER_ADMIN.value)
+
+    @staticmethod
+    def _revoke_user_refresh_tokens(db: Session, user_id: int) -> None:
+        now = datetime.now(timezone.utc)
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == user_id,
+            RefreshToken.is_deleted == False,
+        ).update(
+            {"is_deleted": True, "expires_at": now, "updated_at": now},
+            synchronize_session=False,
+        )
+
     def _resolve_staff_role(
-        self, db: Session, rest_id: int, role_id: int | None, role_str: str | None
+        self,
+        db: Session,
+        rest_id: int,
+        role_id: int | None,
+        role_str: str | None,
+        actor: User | None = None,
     ) -> tuple[str, int | None]:
         from app.models.rbac import Role
+
+        resolved_name: str | None = None
+        resolved_id: int | None = None
 
         if role_id is not None:
             role_obj = (
@@ -289,27 +316,37 @@ class PosService:
             )
             if not role_obj or role_obj.name == UserRole.SUPER_ADMIN.value:
                 raise NotFoundException("Selected role not found")
-            return role_obj.name, role_obj.id
-
-        target_name = (role_str or "STAFF").strip()
-        role_obj = (
-            db.query(Role)
-            .filter(
-                Role.name == target_name,
-                Role.is_deleted == False,
-                (Role.restaurant_id == rest_id) | (Role.restaurant_id.is_(None)),
+            resolved_name, resolved_id = role_obj.name, role_obj.id
+        else:
+            target_name = (role_str or "STAFF").strip()
+            role_obj = (
+                db.query(Role)
+                .filter(
+                    Role.name == target_name,
+                    Role.is_deleted == False,
+                    (Role.restaurant_id == rest_id) | (Role.restaurant_id.is_(None)),
+                )
+                .first()
             )
-            .first()
-        )
-        if role_obj and role_obj.name != UserRole.SUPER_ADMIN.value:
-            return role_obj.name, role_obj.id
-        if target_name in (
-            UserRole.RESTAURANT_OWNER.value,
-            UserRole.BRANCH_MANAGER.value,
-            UserRole.STAFF.value,
+            if role_obj and role_obj.name != UserRole.SUPER_ADMIN.value:
+                resolved_name, resolved_id = role_obj.name, role_obj.id
+            elif target_name in (
+                UserRole.RESTAURANT_OWNER.value,
+                UserRole.BRANCH_MANAGER.value,
+                UserRole.STAFF.value,
+            ):
+                resolved_name, resolved_id = target_name, None
+            else:
+                raise BadRequestException(f"Invalid role: {target_name}")
+
+        if (
+            resolved_name == UserRole.RESTAURANT_OWNER.value
+            and actor is not None
+            and not self._is_owner_or_super_admin(actor)
         ):
-            return target_name, None
-        raise BadRequestException(f"Invalid role: {target_name}")
+            raise AuthorizationException("Only a Restaurant Owner can assign the Restaurant Owner role")
+
+        return resolved_name, resolved_id
 
     def _format_staff_user(self, u: User) -> dict:
         return {
@@ -348,7 +385,7 @@ class PosService:
             db.flush()
 
         resolved_role, resolved_role_id = self._resolve_staff_role(
-            db, rest_id, payload.role_id, payload.role
+            db, rest_id, payload.role_id, payload.role, actor=current_user
         )
 
         user = User(
@@ -382,6 +419,14 @@ class PosService:
         if not user:
             raise NotFoundException("User not found")
 
+        tenant = db.query(Restaurant).filter(Restaurant.id == rest_id).first()
+        is_target_owner = user.role == UserRole.RESTAURANT_OWNER.value or (
+            tenant is not None and tenant.owner_id == user.id
+        )
+        if is_target_owner and not self._is_owner_or_super_admin(current_user):
+            raise AuthorizationException("Only a Restaurant Owner can modify an owner account")
+
+        revoke_sessions = False
         if payload.name is not None:
             user.name = payload.name.strip()
         if payload.email is not None:
@@ -390,14 +435,34 @@ class PosService:
             user.phone = payload.phone.strip() or None
         if payload.password:
             user.password_hash = get_password_hash(payload.password)
+            revoke_sessions = True
         if payload.role_id is not None or payload.role is not None:
             resolved_role, resolved_role_id = self._resolve_staff_role(
-                db, rest_id, payload.role_id, payload.role
+                db, rest_id, payload.role_id, payload.role, actor=current_user
             )
+            if (
+                tenant is not None
+                and tenant.owner_id == user.id
+                and resolved_role != UserRole.RESTAURANT_OWNER.value
+            ):
+                raise AuthorizationException("Cannot demote the primary restaurant owner account")
+            if user.role != resolved_role or user.role_id != resolved_role_id:
+                revoke_sessions = True
             user.role = resolved_role
             user.role_id = resolved_role_id
         if payload.status is not None:
+            if (
+                tenant is not None
+                and tenant.owner_id == user.id
+                and payload.status != UserStatus.ACTIVE.value
+            ):
+                raise AuthorizationException("Cannot suspend the primary restaurant owner account")
             user.status = payload.status
+            if payload.status != UserStatus.ACTIVE.value:
+                revoke_sessions = True
+
+        if revoke_sessions:
+            self._revoke_user_refresh_tokens(db, user.id)
 
         db.commit()
         db.refresh(user)
@@ -418,10 +483,16 @@ class PosService:
         )
         if not user:
             raise NotFoundException("User not found")
+        tenant = db.query(Restaurant).filter(Restaurant.id == rest_id).first()
+        if tenant is not None and tenant.owner_id == user.id:
+            raise AuthorizationException("Cannot delete the primary restaurant owner account")
+        if user.role == UserRole.RESTAURANT_OWNER.value and not self._is_owner_or_super_admin(current_user):
+            raise AuthorizationException("Only a Restaurant Owner can delete an owner account")
         suffix = f"__deleted_{user.id}"
         user.email = f"{user.email[: 255 - len(suffix)]}{suffix}"
         user.status = UserStatus.SUSPENDED.value
         user.is_deleted = True
+        self._revoke_user_refresh_tokens(db, user.id)
         db.commit()
 
     def bulk_assign_role(
@@ -429,8 +500,9 @@ class PosService:
     ) -> dict:
         rest_id = self._get_restaurant_id(current_user)
         resolved_role, resolved_role_id = self._resolve_staff_role(
-            db, rest_id, role_id, None
+            db, rest_id, role_id, None, actor=current_user
         )
+        tenant = db.query(Restaurant).filter(Restaurant.id == rest_id).first()
         users = (
             db.query(User)
             .filter(
@@ -441,6 +513,17 @@ class PosService:
             .all()
         )
         for u in users:
+            is_target_owner = u.role == UserRole.RESTAURANT_OWNER.value or (
+                tenant is not None and tenant.owner_id == u.id
+            )
+            if is_target_owner and not self._is_owner_or_super_admin(current_user):
+                raise AuthorizationException("Only a Restaurant Owner can modify an owner account")
+            if (
+                tenant is not None
+                and tenant.owner_id == u.id
+                and resolved_role != UserRole.RESTAURANT_OWNER.value
+            ):
+                raise AuthorizationException("Cannot demote the primary restaurant owner account")
             u.role = resolved_role
             u.role_id = resolved_role_id
         db.commit()
@@ -681,19 +764,42 @@ class PosService:
         if not approver or not approver.phone:
             raise BadRequestException("Selected approver does not have a registered phone number")
 
+        now = datetime.now(timezone.utc)
+        recent_pending = (
+            db.query(DiscountApprovalRequest)
+            .filter(
+                DiscountApprovalRequest.branch_id == branch.id,
+                DiscountApprovalRequest.requested_by_id == current_user.id,
+                DiscountApprovalRequest.approver_user_id == approver.id,
+                DiscountApprovalRequest.status == "PENDING",
+                DiscountApprovalRequest.is_deleted == False,
+            )
+            .order_by(DiscountApprovalRequest.created_at.desc())
+            .first()
+        )
+        if recent_pending and recent_pending.created_at:
+            created_dt = (
+                recent_pending.created_at
+                if recent_pending.created_at.tzinfo
+                else recent_pending.created_at.replace(tzinfo=timezone.utc)
+            )
+            if (now - created_dt) < timedelta(seconds=30):
+                raise BadRequestException("Please wait 30 seconds before requesting another OTP code")
+            recent_pending.status = "EXPIRED"
+
         otp = f"{secrets.randbelow(900000) + 100000}"
         req = DiscountApprovalRequest(
             restaurant_id=branch.restaurant_id,
             branch_id=branch.id,
             requested_by_id=current_user.id,
             approver_user_id=approver.id,
-            otp_hash=_hash_otp(otp),
+            otp_hash=_hash_otp(otp, branch.id),
             discount_type=payload.discount_type,
             discount_value=payload.discount_value,
             reason=payload.reason or "",
             status="PENDING",
             attempts=0,
-            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+            expires_at=now + timedelta(minutes=5),
         )
         db.add(req)
         db.commit()
@@ -745,7 +851,8 @@ class PosService:
             db.commit()
             raise BadRequestException("Maximum OTP attempts exceeded")
 
-        if _hash_otp(payload.otp_code.strip()) != req.otp_hash:
+        expected_hash = _hash_otp(payload.otp_code.strip(), req.branch_id)
+        if not hmac.compare_digest(expected_hash, req.otp_hash):
             req.attempts += 1
             db.commit()
             raise BadRequestException("Invalid OTP code")

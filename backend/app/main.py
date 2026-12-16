@@ -4,6 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from app.api.router import api_router
 from app.audit.lifecycle import invoice_audit_lifespan
 from app.core.exceptions import AppException
@@ -51,8 +52,9 @@ def create_app() -> FastAPI:
         openapi_url="/api/v1/openapi.json" if settings.APP_DEBUG else None,
     )
 
-    # Attach rate limiter
+    # Attach rate limiter and global SlowAPI middleware
     application.state.limiter = limiter
+    application.add_middleware(SlowAPIMiddleware)
 
     # Security headers middleware (CRIT-04)
     application.add_middleware(SecurityHeadersMiddleware)

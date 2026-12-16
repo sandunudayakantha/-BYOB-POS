@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import com.byob.pos.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -53,6 +55,16 @@ class TokenStore(context: Context) {
         String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }.getOrNull()
 
+    fun encryptPayload(plainText: String): String = ENC_PREFIX + encrypt(plainText)
+
+    fun decryptPayloadOrLegacy(stored: String): String {
+        return if (stored.startsWith(ENC_PREFIX)) {
+            decrypt(stored.removePrefix(ENC_PREFIX)) ?: ""
+        } else {
+            stored
+        }
+    }
+
     fun saveTokens(accessToken: String, refreshToken: String?) {
         prefs.edit().apply {
             putString(KEY_ACCESS_TOKEN, encrypt(accessToken))
@@ -67,21 +79,57 @@ class TokenStore(context: Context) {
 
     fun getRefreshToken(): String? = prefs.getString(KEY_REFRESH_TOKEN, null)?.let(::decrypt)
 
+    fun saveRestaurantId(restaurantId: Int?) {
+        prefs.edit().apply {
+            if (restaurantId != null) putInt(KEY_RESTAURANT_ID, restaurantId)
+            else remove(KEY_RESTAURANT_ID)
+            apply()
+        }
+    }
+
+    fun getRestaurantId(): Int = prefs.getInt(KEY_RESTAURANT_ID, -1)
+
     fun clearTokens() {
         prefs.edit()
             .remove(KEY_ACCESS_TOKEN)
             .remove(KEY_REFRESH_TOKEN)
             .remove(KEY_BRANCH_ID)
+            .remove(KEY_RESTAURANT_ID)
             .apply()
     }
 
     fun saveBaseUrl(url: String) {
-        val normalized = url.trim().let { if (it.endsWith("/")) it else "$it/" }
+        val normalized = validateAndNormalizeBaseUrl(url)
+        val previous = getBaseUrl().toHttpUrlOrNull()
+        val next = normalized.toHttpUrlOrNull()
+        val originChanged = previous != null && next != null &&
+            (previous.scheme != next.scheme || previous.host != next.host || previous.port != next.port)
+        if (originChanged) {
+            // Prevent stored Bearer tokens from ever being sent to a different server origin
+            clearTokens()
+        }
         prefs.edit().putString(KEY_BASE_URL, normalized).apply()
     }
 
-    fun getBaseUrl(): String =
-        prefs.getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
+    fun getBaseUrl(): String {
+        val fallback = if (BuildConfig.DEBUG) DEBUG_DEFAULT_BASE_URL else PROD_DEFAULT_BASE_URL
+        val stored = prefs.getString(KEY_BASE_URL, fallback) ?: fallback
+        return runCatching { validateAndNormalizeBaseUrl(stored) }.getOrDefault(fallback)
+    }
+
+    fun validateAndNormalizeBaseUrl(url: String): String {
+        val candidate = url.trim().let { if (it.endsWith("/")) it else "$it/" }
+        val parsed = candidate.toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("Invalid server URL format")
+        if (!parsed.isHttps) {
+            val isDebugLoopback = BuildConfig.DEBUG &&
+                parsed.host in setOf("10.0.2.2", "127.0.0.1", "localhost")
+            if (!isDebugLoopback) {
+                throw IllegalArgumentException("Cloud POS requires an HTTPS server URL (https://...)")
+            }
+        }
+        return parsed.toString()
+    }
 
     fun saveBranchId(branchId: Int) {
         prefs.edit().putInt(KEY_BRANCH_ID, branchId).apply()
@@ -94,10 +142,13 @@ class TokenStore(context: Context) {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val KEY_ALIAS = "byob_pos_aes_key"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val ENC_PREFIX = "enc:v1:"
         private const val KEY_ACCESS_TOKEN = "access_token_enc"
         private const val KEY_REFRESH_TOKEN = "refresh_token_enc"
         private const val KEY_BASE_URL = "api_base_url"
         private const val KEY_BRANCH_ID = "selected_branch_id"
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:8000/api/v1/"
+        private const val KEY_RESTAURANT_ID = "selected_restaurant_id"
+        const val DEBUG_DEFAULT_BASE_URL = "http://10.0.2.2:8000/api/v1/"
+        const val PROD_DEFAULT_BASE_URL = "https://api.byobpos.com/api/v1/"
     }
 }

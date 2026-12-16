@@ -69,7 +69,7 @@ fun LoginScreen(viewModel: AuthViewModel) {
         if (!valid) return
 
         focusManager.clearFocus()
-        viewModel.saveBaseUrl(serverUrl)
+        if (!viewModel.saveBaseUrl(serverUrl)) return
         viewModel.login(email, password)
     }
 
@@ -300,16 +300,18 @@ fun LoginScreen(viewModel: AuthViewModel) {
                     value = draftUrl,
                     onValueChange = { draftUrl = it },
                     label = "Backend API URL",
-                    placeholder = "http://10.0.2.2:8000/api/v1/"
+                    placeholder = "https://api.byobpos.com/api/v1/"
                 )
             },
             confirmButton = {
                 PosButton(
                     text = "Save",
                     onClick = {
-                        serverUrl = draftUrl.trim()
-                        viewModel.saveBaseUrl(serverUrl)
-                        showServerDialog = false
+                        val candidate = draftUrl.trim()
+                        if (viewModel.saveBaseUrl(candidate)) {
+                            serverUrl = viewModel.getBaseUrl()
+                            showServerDialog = false
+                        }
                     }
                 )
             },

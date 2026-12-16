@@ -1,10 +1,11 @@
 from datetime import date
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db, require_any_permission, require_restaurant_owner
-from app.api.permissions import USERS_MANAGE
+from app.api.deps import get_current_user, get_db, require_any_permission
+from app.api.permissions import PRINT_ROUTING_MANAGE, USERS_MANAGE
+from app.core.rate_limit import limiter
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.pos import (
@@ -86,7 +87,7 @@ def update_customer(
 def delete_customer(
     customer_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     service.delete_customer(db, current_user, customer_id)
     return APIResponse(data=None, message="Customer deleted successfully")
@@ -166,7 +167,7 @@ def list_print_stations(
 def create_print_station(
     payload: PrintStationCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     return APIResponse(
         data=service.create_print_station(db, current_user, payload),
@@ -179,7 +180,7 @@ def update_print_station(
     station_id: int,
     payload: PrintStationUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     return APIResponse(
         data=service.update_print_station(db, current_user, station_id, payload),
@@ -191,7 +192,7 @@ def update_print_station(
 def delete_print_station(
     station_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     service.delete_print_station(db, current_user, station_id)
     return APIResponse(data=None, message="Print station deleted")
@@ -201,7 +202,7 @@ def delete_print_station(
 def get_print_routing(
     branchId: int = Query(..., gt=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     return APIResponse(
         data=service.get_print_routing(db, current_user, branchId),
@@ -214,7 +215,7 @@ def assign_category_print_station(
     category_id: int,
     payload: PrintRoutingAssignRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     return APIResponse(
         data=service.assign_category_print_stations(
@@ -229,7 +230,7 @@ def assign_product_print_station(
     product_id: int,
     payload: PrintRoutingAssignRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_any_permission(PRINT_ROUTING_MANAGE)),
 ):
     return APIResponse(
         data=service.assign_product_print_stations(
@@ -253,7 +254,9 @@ def list_discount_approvers(
 
 
 @router.post("/discounts/request-otp", response_model=APIResponse[dict])
+@limiter.limit("10/minute")
 def request_discount_otp(
+    request: Request,
     payload: DiscountOtpRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -265,7 +268,9 @@ def request_discount_otp(
 
 
 @router.post("/discounts/verify-otp", response_model=APIResponse[dict])
+@limiter.limit("15/minute")
 def verify_discount_otp(
+    request: Request,
     payload: DiscountOtpVerifyRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),

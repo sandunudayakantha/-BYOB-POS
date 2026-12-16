@@ -11,6 +11,7 @@ import com.byob.pos.core.network.CustomerCreateDto
 import com.byob.pos.core.network.PosCheckoutRequestDto
 import com.byob.pos.core.network.PosHoldOrderRequestDto
 import com.byob.pos.core.network.PosOrderItemInputDto
+import com.byob.pos.core.security.TokenStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +36,8 @@ data class SyncStatus(
 class SyncManager(
     context: Context,
     private val localDb: PosLocalDb,
-    private val apiClient: ApiClient
+    private val apiClient: ApiClient,
+    private val tokenStore: TokenStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val syncMutex = Mutex()
@@ -85,6 +87,10 @@ class SyncManager(
         scope.launch {
             if (syncMutex.isLocked) return@launch
             syncMutex.withLock {
+                if (tokenStore.getAccessToken().isNullOrBlank()) {
+                    _status.value = _status.value.copy(isSyncing = false)
+                    return@withLock
+                }
                 val initialCount = localDb.getPendingCount()
                 if (initialCount == 0) {
                     _status.value = _status.value.copy(pendingCount = 0, isSyncing = false)

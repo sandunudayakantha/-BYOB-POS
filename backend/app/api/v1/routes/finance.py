@@ -4,7 +4,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_restaurant_owner
+from app.api.deps import get_db
+from app.api.route_guards import require_finance_manage
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.finance import (
@@ -26,7 +27,7 @@ service = FinanceService()
 def list_finance_categories(
     entryType: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.list_categories(db, current_user, entry_type=entryType),
@@ -42,7 +43,7 @@ def list_finance_categories(
 def create_finance_category(
     payload: FinanceCategoryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.create_category(db, current_user, payload),
@@ -54,7 +55,7 @@ def create_finance_category(
 def delete_finance_category(
     category_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     service.delete_category(db, current_user, category_id)
     return APIResponse(data={"deleted": True}, message="Finance category deleted")
@@ -69,7 +70,7 @@ def list_finance_entries(
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.list_entries(
@@ -94,7 +95,7 @@ def list_finance_entries(
 def create_finance_entry(
     payload: FinanceEntryCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.create_entry(db, current_user, payload),
@@ -107,7 +108,7 @@ def update_finance_entry(
     entry_id: int,
     payload: FinanceEntryUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.update_entry(db, current_user, entry_id, payload),
@@ -120,7 +121,7 @@ def settle_finance_entry(
     entry_id: int,
     payload: FinanceSettleRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.settle_entry(db, current_user, entry_id, payload),
@@ -132,7 +133,7 @@ def settle_finance_entry(
 def delete_finance_entry(
     entry_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     service.delete_entry(db, current_user, entry_id)
     return APIResponse(data={"deleted": True}, message="Finance entry deleted")
@@ -144,7 +145,7 @@ def get_profit_report(
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_restaurant_owner),
+    current_user: User = Depends(require_finance_manage),
 ):
     return APIResponse(
         data=service.get_profit_report(

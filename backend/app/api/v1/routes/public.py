@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.core.exceptions import NotFoundException
+from app.core.rate_limit import limiter
 from app.models.category import Category
 from app.models.featured import FeaturedSection
 from app.models.menu import MenuItem
@@ -18,7 +19,9 @@ qr_repo = QRCodeRepository()
 menu_repo = MenuRepository()
 
 @router.get("/menu/{token}", response_model=APIResponse[dict])
+@limiter.limit("60/minute")
 def get_public_menu(
+    request: Request,
     token: str,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),

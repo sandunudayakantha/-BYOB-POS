@@ -1,12 +1,15 @@
+from urllib.parse import quote_plus
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    APP_ENV: str = "development"
-    APP_DEBUG: bool = True
+    APP_ENV: str = "production"
+    APP_DEBUG: bool = False
     ALLOWED_ORIGINS_STR: str = "http://localhost:3000,http://localhost:8000,http://localhost:5173"
+    RATE_LIMIT_STORAGE_URI: str = "memory://"
+    TRUST_PROXY_HEADERS: bool = False
 
     @property
     def ALLOWED_ORIGINS(self) -> list[str]:
@@ -66,6 +69,8 @@ class Settings(BaseSettings):
 
     @property
     def DATABASE_URL(self) -> str:
-        return f"postgresql+psycopg://{self.DB_USER}:{self.DB_PASSWORD}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
+        safe_user = quote_plus(self.DB_USER)
+        safe_password = quote_plus(self.DB_PASSWORD)
+        return f"postgresql+psycopg://{safe_user}:{safe_password}@{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
 
 settings = Settings()

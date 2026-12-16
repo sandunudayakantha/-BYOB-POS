@@ -58,8 +58,10 @@ class AuthViewModel(
     }
 
     fun logout() {
-        tokenStore.clearTokens()
-        _state.value = AuthState.Idle
+        viewModelScope.launch {
+            repository.logout()
+            _state.value = AuthState.Idle
+        }
     }
 
     fun isLoggedIn(): Boolean =
@@ -67,8 +69,11 @@ class AuthViewModel(
 
     fun getBaseUrl(): String = tokenStore.getBaseUrl()
 
-    fun saveBaseUrl(url: String) {
-        if (url.isNotBlank()) tokenStore.saveBaseUrl(url)
+    fun saveBaseUrl(url: String): Boolean {
+        if (url.isBlank()) return true
+        return runCatching { tokenStore.saveBaseUrl(url) }
+            .onFailure { _state.value = AuthState.Error(it.message ?: "Invalid server URL") }
+            .isSuccess
     }
 
     fun clearError() { _state.value = AuthState.Idle }

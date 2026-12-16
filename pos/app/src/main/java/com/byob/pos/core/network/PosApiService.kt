@@ -300,6 +300,9 @@ interface PosApiService {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequestDto): ApiEnvelope<LoginResponseDto>
 
+    @POST("auth/logout")
+    suspend fun logout(): ApiEnvelope<Map<String, String>>
+
     @GET("auth/me")
     suspend fun getMe(): ApiEnvelope<UserDto>
 

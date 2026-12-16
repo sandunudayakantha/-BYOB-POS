@@ -51,16 +51,16 @@ async def create_branch(
 def get_branch(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_branch_manage),
+    current_user: User = Depends(require_branch_manage),
 ):
-    return APIResponse(data=service.get(db, item_id))
+    return APIResponse(data=service.get(db, item_id, user=current_user))
 
 @router.put("/{item_id}", response_model=APIResponse[BranchResponse])
 async def update_branch(
     item_id: int,
     request: Request,
     db: Session = Depends(get_db),
-    _: User = Depends(require_branch_manage),
+    current_user: User = Depends(require_branch_manage),
 ):
     try:
         content_type = request.headers.get("content-type", "")
@@ -74,14 +74,14 @@ async def update_branch(
     except ValidationError as err:
         raise RequestValidationError(err.errors())
 
-    return APIResponse(data=service.update(db, item_id, data), message="Branch updated successfully")
+    return APIResponse(data=service.update(db, item_id, data, user=current_user), message="Branch updated successfully")
 
 
 @router.delete("/{item_id}", response_model=APIResponse[None])
 def delete_branch(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_branch_manage),
+    current_user: User = Depends(require_branch_manage),
 ):
-    service.delete(db, item_id)
+    service.delete(db, item_id, user=current_user)
     return APIResponse(data=None, message="Branch deleted successfully")

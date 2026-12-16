@@ -2,7 +2,7 @@ import logging
 from sqlalchemy.orm import Session
 from app.core.exceptions import BadRequestException
 from app.models.category import Category
-from app.models.enums import CategoryType, GeneralStatus, ProductType
+from app.models.enums import CategoryType, GeneralStatus, ProductType, UserRole
 from app.models.product import Product
 from app.models.user import User
 from app.repositories.product_repo import ProductRepository
@@ -28,12 +28,13 @@ class ProductService(BaseCRUDService[Product]):
         limit: int = 20,
     ) -> tuple[int, list[Product]]:
         query = db.query(Product).filter(Product.is_deleted.is_(False))
+        restaurant_id = resolve_tenant_restaurant_id(db, user, branch_id=branch_id)
+        if user.role != UserRole.SUPER_ADMIN.value and not restaurant_id:
+            return 0, []
+        if restaurant_id:
+            query = query.filter(Product.restaurant_id == restaurant_id)
         if branch_id:
             query = query.filter(Product.branch_id == branch_id)
-        else:
-            restaurant_id = resolve_tenant_restaurant_id(db, user)
-            if restaurant_id:
-                query = query.filter(Product.restaurant_id == restaurant_id)
 
         if category_id:
             query = query.filter(Product.category_id == category_id)
@@ -93,12 +94,27 @@ class ProductService(BaseCRUDService[Product]):
         return cat.id
 
     def create_product(self, db: Session, data: ProductCreate, user: User) -> Product:
-        restaurant_id = data.restaurant_id or resolve_tenant_restaurant_id(
-            db, user, branch_id=data.branch_id
+        restaurant_id = resolve_tenant_restaurant_id(
+            db,
+            user,
+            explicit_restaurant_id=data.restaurant_id,
+            branch_id=data.branch_id,
         )
         if not restaurant_id:
             raise BadRequestException("Could not resolve restaurant_id for this product")
-        if not data.category_id:
+        if data.category_id:
+            cat = (
+                db.query(Category)
+                .filter(
+                    Category.id == data.category_id,
+                    Category.restaurant_id == restaurant_id,
+                    Category.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if not cat:
+                raise BadRequestException("Invalid category_id for this restaurant")
+        else:
             if data.product_type == ProductType.BEVERAGE:
                 data.category_id = self.resolve_or_create_beverage_category(
                     db, restaurant_id=restaurant_id, branch_id=data.branch_id

@@ -13,8 +13,8 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     val tokenStore = TokenStore(appContext)
     val apiClient = ApiClient(tokenStore)
-    val localDb = PosLocalDb(appContext)
-    val syncManager = SyncManager(appContext, localDb, apiClient)
+    val localDb = PosLocalDb(appContext, tokenStore)
+    val syncManager = SyncManager(appContext, localDb, apiClient, tokenStore)
     val repository = PosRepository(apiClient, tokenStore, localDb, syncManager)
     val printerStore = PrinterStore(appContext)
     val printerManager = PrinterManager(appContext, printerStore)

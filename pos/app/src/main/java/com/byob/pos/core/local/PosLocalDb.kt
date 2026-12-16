@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.byob.pos.core.security.TokenStore
 import com.byob.pos.domain.model.Branch
 import com.byob.pos.domain.model.CartItem
 import com.byob.pos.domain.model.Customer
@@ -52,8 +53,14 @@ data class PendingOrderEntity(
  * Lightweight, zero-overhead SQLite database using WAL mode.
  * All operations execute on Dispatchers.IO so the UI thread is never blocked.
  */
-class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+class PosLocalDb(
+    context: Context,
+    private val tokenStore: TokenStore
+) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
     private val gson = Gson()
+
+    private fun enc(value: String): String = tokenStore.encryptPayload(value)
+    private fun dec(value: String): String = tokenStore.decryptPayloadOrLegacy(value)
 
     init {
         setWriteAheadLoggingEnabled(true)
@@ -188,9 +195,9 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
         val cv = ContentValues().apply {
             put("branch_id", branchId)
             if (activeHeldOrderId != null) put("active_held_order_id", activeHeldOrderId) else putNull("active_held_order_id")
-            put("table_label", tableLabel)
-            if (customer != null) put("customer_json", gson.toJson(customer)) else putNull("customer_json")
-            put("items_json", gson.toJson(items))
+            put("table_label", enc(tableLabel))
+            if (customer != null) put("customer_json", enc(gson.toJson(customer))) else putNull("customer_json")
+            put("items_json", enc(gson.toJson(items)))
             put("updated_at", System.currentTimeMillis())
         }
         writableDatabase.insertWithOnConflict("draft_cart", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
@@ -203,13 +210,13 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
         ).use { cursor ->
             if (!cursor.moveToFirst()) return@withContext null
             val heldId = if (cursor.isNull(0)) null else cursor.getInt(0)
-            val tableLabel = cursor.getString(1) ?: ""
-            val customer = cursor.getString(2)?.let {
-                runCatching { gson.fromJson(it, Customer::class.java) }.getOrNull()
+            val tableLabel = cursor.getString(1)?.let(::dec) ?: ""
+            val customer = cursor.getString(2)?.let { raw ->
+                runCatching { gson.fromJson(dec(raw), Customer::class.java) }.getOrNull()
             }
             val itemsType = object : TypeToken<List<CartItem>>() {}.type
             val items = runCatching {
-                gson.fromJson<List<CartItem>>(cursor.getString(3), itemsType) ?: emptyList()
+                gson.fromJson<List<CartItem>>(dec(cursor.getString(3)), itemsType) ?: emptyList()
             }.getOrDefault(emptyList())
             DraftCartSnapshot(heldId, tableLabel, customer, items)
         }
@@ -224,8 +231,8 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
         withContext(Dispatchers.IO) {
             val cv = ContentValues().apply {
                 put("branch_id", branchId)
-                put("name", name)
-                put("phone", phone)
+                put("name", enc(name))
+                put("phone", enc(phone))
                 put("sync_status", "PENDING")
                 put("created_at", System.currentTimeMillis())
             }
@@ -233,16 +240,20 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
         }
 
     suspend fun searchPendingCustomers(query: String): List<Customer> = withContext(Dispatchers.IO) {
-        val like = "%${query.trim()}%"
+        val needle = query.trim()
         readableDatabase.rawQuery(
-            "SELECT local_id, name, phone, server_id FROM pending_customers WHERE sync_status = 'PENDING' AND (name LIKE ? OR phone LIKE ?)",
-            arrayOf(like, like)
+            "SELECT local_id, name, phone, server_id FROM pending_customers WHERE sync_status = 'PENDING'",
+            null
         ).use { cursor ->
             val out = mutableListOf<Customer>()
             while (cursor.moveToNext()) {
                 val localId = cursor.getLong(0)
-                val serverId = if (cursor.isNull(3)) -localId.toInt() else cursor.getInt(3)
-                out.add(Customer(id = serverId, name = cursor.getString(1), phone = cursor.getString(2)))
+                val decName = dec(cursor.getString(1))
+                val decPhone = dec(cursor.getString(2))
+                if (needle.isEmpty() || decName.contains(needle, ignoreCase = true) || decPhone.contains(needle, ignoreCase = true)) {
+                    val serverId = if (cursor.isNull(3)) -localId.toInt() else cursor.getInt(3)
+                    out.add(Customer(id = serverId, name = decName, phone = decPhone))
+                }
             }
             out
         }
@@ -259,8 +270,8 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
                     PendingCustomerEntity(
                         localId = cursor.getLong(0),
                         branchId = cursor.getInt(1),
-                        name = cursor.getString(2),
-                        phone = cursor.getString(3),
+                        name = dec(cursor.getString(2)),
+                        phone = dec(cursor.getString(3)),
                         serverId = if (cursor.isNull(4)) null else cursor.getInt(4),
                         syncStatus = cursor.getString(5)
                     )
@@ -311,12 +322,12 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
             if (serverOrderId != null) put("server_order_id", serverOrderId) else putNull("server_order_id")
             if (customerId != null) put("customer_id", customerId) else putNull("customer_id")
             if (localCustomerId != null) put("local_customer_id", localCustomerId) else putNull("local_customer_id")
-            put("table_label", tableLabel)
+            put("table_label", enc(tableLabel))
             if (paymentMethod != null) put("payment_method", paymentMethod) else putNull("payment_method")
             if (discountApprovalId != null) put("discount_approval_id", discountApprovalId) else putNull("discount_approval_id")
             put("order_type", orderType)
-            put("items_json", gson.toJson(items))
-            put("order_snapshot_json", gson.toJson(orderSnapshot))
+            put("items_json", enc(gson.toJson(items)))
+            put("order_snapshot_json", enc(gson.toJson(orderSnapshot)))
             put("sync_status", "PENDING")
             put("created_at", System.currentTimeMillis())
         }
@@ -331,7 +342,7 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
             ).use { cursor ->
                 val out = mutableListOf<PosOrder>()
                 while (cursor.moveToNext()) {
-                    runCatching { gson.fromJson(cursor.getString(0), PosOrder::class.java) }
+                    runCatching { gson.fromJson(dec(cursor.getString(0)), PosOrder::class.java) }
                         .getOrNull()?.let { out.add(it) }
                 }
                 out
@@ -354,8 +365,8 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
         ).use { cursor ->
             val out = mutableListOf<PendingOrderEntity>()
             while (cursor.moveToNext()) {
-                val items = gson.fromJson<List<CartItem>>(cursor.getString(11), itemsType) ?: emptyList()
-                val snapshot = gson.fromJson(cursor.getString(12), PosOrder::class.java)
+                val items = gson.fromJson<List<CartItem>>(dec(cursor.getString(11)), itemsType) ?: emptyList()
+                val snapshot = gson.fromJson(dec(cursor.getString(12)), PosOrder::class.java)
                 out.add(
                     PendingOrderEntity(
                         localId = cursor.getLong(0),
@@ -365,7 +376,7 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
                         serverOrderId = if (cursor.isNull(4)) null else cursor.getInt(4),
                         customerId = if (cursor.isNull(5)) null else cursor.getInt(5),
                         localCustomerId = if (cursor.isNull(6)) null else cursor.getLong(6),
-                        tableLabel = cursor.getString(7) ?: "",
+                        tableLabel = cursor.getString(7)?.let(::dec) ?: "",
                         paymentMethod = cursor.getString(8),
                         discountApprovalId = if (cursor.isNull(9)) null else cursor.getInt(9),
                         orderType = cursor.getString(10),
@@ -413,6 +424,26 @@ class PosLocalDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB
             "SELECT COUNT(*) FROM pending_customers WHERE sync_status = 'PENDING'", null
         ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         orders + customers
+    }
+
+    suspend fun clearSessionCache(wipeUnsynced: Boolean = false) = withContext(Dispatchers.IO) {
+        val db = writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            db.delete("catalog_cache", null, null)
+            db.delete("branches_cache", null, null)
+            db.delete("draft_cart", null, null)
+            if (wipeUnsynced) {
+                db.delete("pending_customers", null, null)
+                db.delete("pending_orders", null, null)
+            } else {
+                db.delete("pending_customers", "sync_status = 'SYNCED'", null)
+                db.delete("pending_orders", "sync_status = 'SYNCED'", null)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     companion object {

@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AuthenticationException, AuthorizationException
 from app.core.security import decode_token
 from app.db.session import SessionLocal
-from app.models.enums import UserRole, UserStatus
+from app.models.enums import GeneralStatus, UserRole, UserStatus
+from app.models.restaurant import Restaurant
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
 
@@ -30,6 +31,9 @@ def get_current_user(
         raise AuthenticationException("Not authenticated")
 
     payload = decode_token(raw_token)
+    if not payload or payload.get("type") != "access":
+        raise AuthenticationException("Invalid authentication credentials")
+
     user_id_str = payload.get("sub")
     if not user_id_str:
         raise AuthenticationException("Invalid authentication credentials")
@@ -45,6 +49,11 @@ def get_current_user(
 
     if user.status != UserStatus.ACTIVE.value:
         raise AuthorizationException("User account is suspended or inactive")
+
+    if user.role != UserRole.SUPER_ADMIN.value and user.restaurant_id:
+        tenant = db.query(Restaurant).filter(Restaurant.id == user.restaurant_id).first()
+        if tenant and (tenant.is_deleted or tenant.status != GeneralStatus.ACTIVE.value):
+            raise AuthorizationException("Restaurant account is suspended or inactive")
 
     # Invalidate session if audit info requested
     db.info["actor"] = {

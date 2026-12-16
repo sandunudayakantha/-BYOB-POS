@@ -1,7 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from app.utils.validators import validate_password_strength
 
 
 # ----------------- Customers -----------------
@@ -87,9 +88,14 @@ class StaffUserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=150)
     email: str = Field(..., min_length=2, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=50)
-    password: str = Field(..., min_length=6, max_length=100)
+    password: str = Field(..., min_length=8, max_length=128)
     role: str = Field(default="STAFF", min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, v: str) -> str:
+        return validate_password_strength(v)
 
     @model_validator(mode="before")
     @classmethod
@@ -105,10 +111,17 @@ class StaffUserUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=150)
     email: Optional[str] = Field(default=None, min_length=2, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=50)
-    password: Optional[str] = Field(default=None, min_length=6, max_length=100)
+    password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     role: Optional[str] = Field(default=None, min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
     status: Optional[Literal["ACTIVE", "SUSPENDED"]] = None
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        return validate_password_strength(v)
 
     @model_validator(mode="before")
     @classmethod

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 import logging
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -6,7 +7,7 @@ from app.core.security import get_password_hash
 from app.models.branch import Branch
 from app.models.enums import GeneralStatus, UserRole, UserStatus
 from app.models.restaurant import Restaurant
-from app.models.user import User
+from app.models.user import RefreshToken, User
 from app.schemas.admin import (
     AdminRestaurantCreate,
     AdminRestaurantItem,
@@ -147,11 +148,26 @@ class AdminRestaurantService:
 
         restaurant.status = status
 
-        # Sync owner account status
+        # Sync owner account status & revoke tenant sessions when suspended
         if restaurant.owner:
             restaurant.owner.status = (
                 UserStatus.ACTIVE.value if status == "ACTIVE" else UserStatus.SUSPENDED.value
             )
+        if status != "ACTIVE":
+            now = datetime.now(UTC)
+            tenant_user_ids = [
+                uid for (uid,) in db.query(User.id).filter(User.restaurant_id == restaurant.id).all()
+            ]
+            if restaurant.owner_id and restaurant.owner_id not in tenant_user_ids:
+                tenant_user_ids.append(restaurant.owner_id)
+            if tenant_user_ids:
+                db.query(RefreshToken).filter(
+                    RefreshToken.user_id.in_(tenant_user_ids),
+                    RefreshToken.is_deleted.is_(False),
+                ).update(
+                    {"is_deleted": True, "expires_at": now, "updated_at": now},
+                    synchronize_session=False,
+                )
 
         db.commit()
         db.refresh(restaurant)
@@ -244,6 +260,14 @@ class AdminRestaurantService:
             raise NotFoundException("Restaurant owner not found")
 
         restaurant.owner.password_hash = get_password_hash(new_password)
+        now = datetime.now(UTC)
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == restaurant.owner.id,
+            RefreshToken.is_deleted.is_(False),
+        ).update(
+            {"is_deleted": True, "expires_at": now, "updated_at": now},
+            synchronize_session=False,
+        )
         db.commit()
         return f"Password for {restaurant.owner.email} reset successfully."
 
@@ -263,8 +287,23 @@ class AdminRestaurantService:
         for b in restaurant.branches:
             b.is_deleted = True
 
-        # Soft delete owner if linked
+        # Soft delete owner if linked and revoke all tenant refresh tokens
         if restaurant.owner:
             restaurant.owner.is_deleted = True
+
+        now = datetime.now(UTC)
+        tenant_user_ids = [
+            uid for (uid,) in db.query(User.id).filter(User.restaurant_id == restaurant.id).all()
+        ]
+        if restaurant.owner_id and restaurant.owner_id not in tenant_user_ids:
+            tenant_user_ids.append(restaurant.owner_id)
+        if tenant_user_ids:
+            db.query(RefreshToken).filter(
+                RefreshToken.user_id.in_(tenant_user_ids),
+                RefreshToken.is_deleted.is_(False),
+            ).update(
+                {"is_deleted": True, "expires_at": now, "updated_at": now},
+                synchronize_session=False,
+            )
 
         db.commit()

@@ -2,6 +2,7 @@ import logging
 import os
 
 import httpx
+from app.core.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,9 @@ class SmsService:
                 logger.warning("SMS webhook failed for %s: %s", phone, exc)
                 return False
 
-        # Development / local fallback: log clearly to server logs
-        logger.info("[SMS-DEV] To=%s | Message=%s", phone, message)
-        return True
+        if settings.APP_ENV == "development":
+            logger.info("[SMS-DEV] To=%s | Message=%s", phone, message)
+            return True
+
+        logger.error("SMS_WEBHOOK_URL is not configured in %s environment; SMS dropped", settings.APP_ENV)
+        return False

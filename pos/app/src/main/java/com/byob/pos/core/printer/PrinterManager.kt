@@ -8,6 +8,7 @@ import android.hardware.usb.UsbManager
 import com.byob.pos.domain.model.PosOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
@@ -98,8 +99,17 @@ class PrinterManager(
     }
 
     private fun sendTcp(host: String, port: Int, data: ByteArray) {
+        val cleanHost = host.trim()
+        require(cleanHost.isNotEmpty()) { "Printer IP address is required" }
+        require(port in 1..65535) { "Invalid printer TCP port: $port" }
+        val resolved = InetAddress.getByName(cleanHost)
+        require(
+            resolved.isSiteLocalAddress || resolved.isLinkLocalAddress || resolved.isLoopbackAddress
+        ) {
+            "LAN TCP printers must use a private local network IP address"
+        }
         Socket().use { socket ->
-            socket.connect(InetSocketAddress(host.trim(), port), 4000)
+            socket.connect(InetSocketAddress(resolved, port), 4000)
             socket.soTimeout = 4000
             socket.getOutputStream().use { out ->
                 out.write(data)

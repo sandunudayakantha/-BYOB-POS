@@ -1,12 +1,20 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# Project-specific R8 keep rules for Retrofit, OkHttp, and Gson DTOs
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-keepattributes Signature, InnerClasses, EnclosingMethod, RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+
+# Keep Gson SerializedName fields and network/domain models serialized via Gson
+-keepclassmembers,allowobfuscation class com.byob.pos.core.network.** {
+    <fields>;
+    <init>(...);
+}
+-keepclassmembers,allowobfuscation class com.byob.pos.domain.model.** {
+    <fields>;
+    <init>(...);
+}
+-keepclassmembers,allowobfuscation class com.byob.pos.core.printer.PrinterProfile {
+    <fields>;
+    <init>(...);
+}
+
+# Keep Retrofit service interfaces
+-keep,allowobfuscation interface com.byob.pos.core.network.PosApiService { *; }

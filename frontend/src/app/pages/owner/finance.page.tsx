@@ -267,6 +267,17 @@ export const FinancePage: React.FC = () => {
     }
   };
 
+  const escapeCsvCell = (cell: unknown): string => {
+    const raw = String(cell ?? '');
+    // Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR) on non-numeric strings
+    const isFiniteNumber = raw !== '' && !Number.isNaN(Number(raw));
+    const safe = !isFiniteNumber && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    if (/[",\n\r]/.test(safe)) {
+      return `"${safe.replace(/"/g, '""')}"`;
+    }
+    return safe;
+  };
+
   const handleExportCsv = () => {
     if (!report) return;
     const rows = [
@@ -298,7 +309,7 @@ export const FinancePage: React.FC = () => {
         String(d.netProfit),
       ]),
     ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
+    const csv = rows.map((r) => r.map(escapeCsvCell).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

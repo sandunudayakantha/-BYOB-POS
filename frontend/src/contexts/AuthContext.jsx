@@ -27,7 +27,7 @@ export const AuthProvider = ({ children }) => {
             if (currentUser) {
               currentUser._id = currentUser._id || currentUser.id;
               setUser(currentUser);
-              localStorage.setItem('user', JSON.stringify(currentUser));
+              localStorage.removeItem('user');
               return;
             }
           } catch {
@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }) => {
             if (currentUser) {
               currentUser._id = currentUser._id || currentUser.id;
               setUser(currentUser);
-              localStorage.setItem('user', JSON.stringify(currentUser));
+              localStorage.removeItem('user');
             }
           } else {
             setUser(null);
@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
     if (accessToken) setAccessToken(accessToken);
     // Refresh token is safely set in HttpOnly cookie by backend
     if (user) {
-      localStorage.setItem('user', JSON.stringify(user));
+      localStorage.removeItem('user');
       setUser(user);
     }
     return user;
