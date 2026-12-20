@@ -23,6 +23,7 @@ from app.models.menu import Menu, MenuItem
 from app.models.pos import (
     Customer,
     DiscountApprovalRequest,
+    PosBusinessDay,
     PosOrder,
     PosOrderItem,
     PrintStation,
@@ -31,6 +32,8 @@ from app.models.product import Product
 from app.models.restaurant import Restaurant
 from app.models.user import RefreshToken, User
 from app.schemas.pos import (
+    BusinessDayCloseRequest,
+    BusinessDayOpenRequest,
     CustomerCreate,
     CustomerUpdate,
     DiscountOtpRequest,
@@ -892,6 +895,8 @@ class PosService:
             "service_charge_amount": float(order.service_charge_amount or 0),
             "total_amount": float(order.total_amount),
             "payment_method": order.payment_method,
+            "business_day_id": order.business_day_id,
+            "business_date": order.business_date,
             "notes": order.notes or "",
             "paid_at": order.paid_at,
             "created_at": order.created_at,
@@ -966,6 +971,184 @@ class PosService:
             )
         return order_items, subtotal
 
+    # ----------------- Business Day & EOD Closing -----------------
+    def _format_business_day(self, day: PosBusinessDay) -> dict:
+        return {
+            "id": day.id,
+            "branch_id": day.branch_id,
+            "business_date": day.business_date,
+            "status": day.status,
+            "opened_at": day.opened_at,
+            "opened_by_id": day.opened_by_id,
+            "opening_cash": float(day.opening_cash or 0),
+            "closed_at": day.closed_at,
+            "closed_by_id": day.closed_by_id,
+            "expected_cash": float(day.expected_cash or 0),
+            "actual_cash": float(day.actual_cash) if day.actual_cash is not None else None,
+            "cash_variance": float(day.cash_variance) if day.cash_variance is not None else None,
+            "closing_notes": day.closing_notes or "",
+        }
+
+    def _get_open_business_day(self, db: Session, branch_id: int) -> PosBusinessDay | None:
+        return (
+            db.query(PosBusinessDay)
+            .filter(
+                PosBusinessDay.branch_id == branch_id,
+                PosBusinessDay.status == "OPEN",
+                PosBusinessDay.is_deleted == False,
+            )
+            .order_by(PosBusinessDay.opened_at.desc())
+            .first()
+        )
+
+    def _get_or_open_business_day(
+        self,
+        db: Session,
+        branch: Branch,
+        current_user: User,
+        business_date: date | None = None,
+        opening_cash: Decimal = Decimal("0.00"),
+    ) -> PosBusinessDay:
+        open_day = self._get_open_business_day(db, branch.id)
+        if open_day:
+            return open_day
+        target_date = business_date or datetime.now(timezone.utc).date()
+        open_day = PosBusinessDay(
+            restaurant_id=branch.restaurant_id,
+            branch_id=branch.id,
+            business_date=target_date,
+            status="OPEN",
+            opened_at=datetime.now(timezone.utc),
+            opened_by_id=current_user.id,
+            opening_cash=opening_cash,
+            expected_cash=opening_cash,
+        )
+        db.add(open_day)
+        db.flush()
+        return open_day
+
+    def get_current_business_day(
+        self, db: Session, current_user: User, branch_id: int
+    ) -> dict | None:
+        self._verify_branch_access(db, branch_id, current_user)
+        open_day = self._get_open_business_day(db, branch_id)
+        return self._format_business_day(open_day) if open_day else None
+
+    def open_business_day(
+        self, db: Session, current_user: User, payload: BusinessDayOpenRequest
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        open_day = self._get_open_business_day(db, branch.id)
+        if open_day:
+            return self._format_business_day(open_day)
+        open_day = self._get_or_open_business_day(
+            db,
+            branch,
+            current_user,
+            business_date=payload.business_date,
+            opening_cash=payload.opening_cash,
+        )
+        db.commit()
+        db.refresh(open_day)
+        return self._format_business_day(open_day)
+
+    def close_business_day(
+        self, db: Session, current_user: User, payload: BusinessDayCloseRequest
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        open_day = self._get_open_business_day(db, branch.id)
+        if not open_day:
+            raise BadRequestException("No open business day found for this branch")
+
+        held_count = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == branch.id,
+                PosOrder.status == "HELD",
+                PosOrder.is_deleted == False,
+            )
+            .count()
+        )
+        if held_count > 0 and not payload.force_close:
+            raise BadRequestException(
+                f"There are {held_count} unpaid HELD order(s). Settle or void them before closing the day, or confirm force close."
+            )
+
+        paid_orders = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == branch.id,
+                PosOrder.business_day_id == open_day.id,
+                PosOrder.status == "PAID",
+                PosOrder.is_deleted == False,
+            )
+            .all()
+        )
+        gross = sum((Decimal(str(o.subtotal)) for o in paid_orders), Decimal("0.00"))
+        discounts = sum((Decimal(str(o.discount_amount)) for o in paid_orders), Decimal("0.00"))
+        service_charges = sum(
+            (Decimal(str(o.service_charge_amount or 0)) for o in paid_orders), Decimal("0.00")
+        )
+        net = sum((Decimal(str(o.total_amount)) for o in paid_orders), Decimal("0.00"))
+        cash_sales = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "CASH"),
+            Decimal("0.00"),
+        )
+        card_sales = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "CARD"),
+            Decimal("0.00"),
+        )
+        split_sales = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "SPLIT"),
+            Decimal("0.00"),
+        )
+
+        expected_cash = Decimal(str(open_day.opening_cash or 0)) + cash_sales
+        actual_cash = payload.actual_cash
+        variance = (actual_cash - expected_cash) if actual_cash is not None else None
+
+        open_day.status = "CLOSED"
+        open_day.closed_at = datetime.now(timezone.utc)
+        open_day.closed_by_id = current_user.id
+        open_day.expected_cash = expected_cash
+        open_day.actual_cash = actual_cash
+        open_day.cash_variance = variance
+        open_day.closing_notes = payload.closing_notes or ""
+
+        db.commit()
+        db.refresh(open_day)
+        return {
+            "business_day": self._format_business_day(open_day),
+            "total_orders": len(paid_orders),
+            "held_orders": held_count,
+            "gross_sales": float(gross),
+            "total_discounts": float(discounts),
+            "service_charge_total": float(service_charges),
+            "net_sales": float(net),
+            "cash_sales": float(cash_sales),
+            "card_sales": float(card_sales),
+            "split_sales": float(split_sales),
+            "expected_cash": float(expected_cash),
+            "actual_cash": float(actual_cash) if actual_cash is not None else None,
+            "cash_variance": float(variance) if variance is not None else None,
+        }
+
+    def list_business_days(
+        self, db: Session, current_user: User, branch_id: int, limit: int = 30
+    ) -> list[dict]:
+        self._verify_branch_access(db, branch_id, current_user)
+        days = (
+            db.query(PosBusinessDay)
+            .filter(
+                PosBusinessDay.branch_id == branch_id,
+                PosBusinessDay.is_deleted == False,
+            )
+            .order_by(PosBusinessDay.opened_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return [self._format_business_day(d) for d in days]
+
     def hold_order(
         self, db: Session, current_user: User, payload: PosHoldOrderRequest
     ) -> dict:
@@ -991,11 +1174,16 @@ class PosService:
                 existing_printed[old_item.product_id] = old_item.printed_quantity
             order.items.clear()
         else:
+            open_day = self._get_or_open_business_day(
+                db, branch, current_user, business_date=payload.business_date
+            )
             order = PosOrder(
                 order_number=f"ORD-{uuid4().hex[:8].upper()}",
                 restaurant_id=branch.restaurant_id,
                 branch_id=branch.id,
                 cashier_id=current_user.id,
+                business_day_id=open_day.id,
+                business_date=payload.business_date or open_day.business_date,
                 status="HELD",
             )
             db.add(order)
@@ -1051,7 +1239,14 @@ class PosService:
         db.refresh(order)
         return self._format_order(order)
 
-    def void_order(self, db: Session, current_user: User, order_id: int) -> dict:
+    def void_order(
+        self,
+        db: Session,
+        current_user: User,
+        order_id: int,
+        reason: str = "",
+        approval_id: int | None = None,
+    ) -> dict:
         order = (
             db.query(PosOrder)
             .filter(PosOrder.id == order_id, PosOrder.is_deleted == False)
@@ -1060,9 +1255,75 @@ class PosService:
         if not order:
             raise NotFoundException("Order not found")
         self._verify_branch_access(db, order.branch_id, current_user)
+        if order.status == "VOIDED":
+            raise BadRequestException("Order is already voided")
+
         if order.status == "PAID":
-            raise BadRequestException("Paid orders cannot be voided directly")
-        order.status = "VOIDED"
+            clean_reason = (reason or "").strip()
+            if len(clean_reason) < 2:
+                raise BadRequestException("A void reason is required to void a checked-out bill")
+
+            if order.business_day_id:
+                bday = (
+                    db.query(PosBusinessDay)
+                    .filter(PosBusinessDay.id == order.business_day_id, PosBusinessDay.is_deleted == False)
+                    .first()
+                )
+                if bday and bday.status != "OPEN":
+                    raise BadRequestException(
+                        "Cannot void a paid bill from a closed business day"
+                    )
+
+            is_privileged = current_user.role in (
+                UserRole.RESTAURANT_OWNER.value,
+                UserRole.BRANCH_MANAGER.value,
+                UserRole.SUPER_ADMIN.value,
+            )
+            if not is_privileged:
+                if not approval_id:
+                    raise AuthorizationException(
+                        "Manager OTP approval is required to void a checked-out bill"
+                    )
+                approval = (
+                    db.query(DiscountApprovalRequest)
+                    .filter(
+                        DiscountApprovalRequest.id == approval_id,
+                        DiscountApprovalRequest.branch_id == order.branch_id,
+                        DiscountApprovalRequest.is_deleted == False,
+                    )
+                    .first()
+                )
+                if not approval or approval.status != "APPROVED":
+                    raise BadRequestException("Manager OTP approval is not valid or not yet verified")
+                approval.status = "USED"
+
+            inventory_service.restore_inventory_for_voided_order(
+                db=db,
+                branch_id=order.branch_id,
+                order_ref=order.order_number,
+                commit=False,
+            )
+            order.status = "VOIDED"
+            void_note = f"[VOIDED by {current_user.name}: {clean_reason}]"
+            order.notes = f"{order.notes}\n{void_note}".strip() if order.notes else void_note
+            db.flush()
+
+            from app.services.finance_service import FinanceService
+
+            sale_date = order.business_date or (
+                order.paid_at.date() if order.paid_at else datetime.now(timezone.utc).date()
+            )
+            FinanceService().sync_pos_daily_sales(
+                db=db,
+                restaurant_id=order.restaurant_id,
+                branch_id=order.branch_id,
+                sale_date=sale_date,
+                payment_method=order.payment_method or "CASH",
+                user_id=current_user.id,
+            )
+        else:
+            order.status = "VOIDED"
+
         db.commit()
         db.refresh(order)
         return self._format_order(order)
@@ -1101,11 +1362,16 @@ class PosService:
                 return self._format_order(order)
             order.items.clear()
         else:
+            open_day = self._get_or_open_business_day(
+                db, branch, current_user, business_date=payload.business_date
+            )
             order = PosOrder(
                 order_number=f"INV-{uuid4().hex[:8].upper()}",
                 restaurant_id=branch.restaurant_id,
                 branch_id=branch.id,
                 cashier_id=current_user.id,
+                business_day_id=open_day.id,
+                business_date=payload.business_date or open_day.business_date,
             )
             db.add(order)
 
@@ -1168,6 +1434,14 @@ class PosService:
         order.idempotency_key = payload.idempotency_key
         order.status = "PAID"
         order.paid_at = datetime.now(timezone.utc)
+        if not order.business_day_id:
+            open_day = self._get_or_open_business_day(
+                db, branch, current_user, business_date=payload.business_date
+            )
+            order.business_day_id = open_day.id
+            order.business_date = payload.business_date or open_day.business_date
+        elif not order.business_date:
+            order.business_date = payload.business_date or order.paid_at.date()
         order.items = order_items
 
         db.flush()
@@ -1189,7 +1463,7 @@ class PosService:
             db=db,
             restaurant_id=branch.restaurant_id,
             branch_id=branch.id,
-            sale_date=order.paid_at.date(),
+            sale_date=order.business_date or order.paid_at.date(),
             payment_method=order.payment_method or "CASH",
             user_id=current_user.id,
         )
@@ -1197,6 +1471,48 @@ class PosService:
         db.commit()
         db.refresh(order)
         return self._format_order(order, deductions=deductions)
+
+    def list_voided_orders(
+        self,
+        db: Session,
+        current_user: User,
+        branch_id: int | None = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> tuple[int, list[dict]]:
+        query = db.query(PosOrder).filter(
+            PosOrder.status == "VOIDED",
+            PosOrder.is_deleted == False,
+        )
+        if branch_id:
+            self._verify_branch_access(db, branch_id, current_user)
+            query = query.filter(PosOrder.branch_id == branch_id)
+        else:
+            rest_id = self._get_restaurant_id(current_user)
+            query = query.filter(PosOrder.restaurant_id == rest_id)
+
+        if date_from:
+            query = query.filter(
+                or_(
+                    PosOrder.business_date >= date_from,
+                    (PosOrder.business_date.is_(None))
+                    & (PosOrder.updated_at >= datetime.combine(date_from, time.min, tzinfo=timezone.utc)),
+                )
+            )
+        if date_to:
+            query = query.filter(
+                or_(
+                    PosOrder.business_date <= date_to,
+                    (PosOrder.business_date.is_(None))
+                    & (PosOrder.updated_at <= datetime.combine(date_to, time.max, tzinfo=timezone.utc)),
+                )
+            )
+
+        total = query.count()
+        orders = query.order_by(PosOrder.updated_at.desc()).offset(skip).limit(limit).all()
+        return total, [self._format_order(o) for o in orders]
 
     def get_sales_summary(
         self,
@@ -1208,24 +1524,65 @@ class PosService:
     ) -> dict:
         self._verify_branch_access(db, branch_id, current_user)
         today = datetime.now(timezone.utc).date()
-        start_date = date_from or today
-        end_date = date_to or start_date
 
-        start_dt = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
-        end_dt = datetime.combine(end_date, time.max, tzinfo=timezone.utc)
-
-        paid_orders = (
-            db.query(PosOrder)
-            .filter(
-                PosOrder.branch_id == branch_id,
-                PosOrder.status == "PAID",
-                PosOrder.paid_at >= start_dt,
-                PosOrder.paid_at <= end_dt,
-                PosOrder.is_deleted == False,
+        if date_from is None and date_to is None:
+            open_day = self._get_open_business_day(db, branch_id)
+            if open_day:
+                start_date = open_day.business_date
+                end_date = open_day.business_date
+                paid_orders = (
+                    db.query(PosOrder)
+                    .filter(
+                        PosOrder.branch_id == branch_id,
+                        PosOrder.business_day_id == open_day.id,
+                        PosOrder.status == "PAID",
+                        PosOrder.is_deleted == False,
+                    )
+                    .order_by(PosOrder.paid_at.desc())
+                    .all()
+                )
+            else:
+                start_date = today
+                end_date = today
+                start_dt = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+                end_dt = datetime.combine(end_date, time.max, tzinfo=timezone.utc)
+                paid_orders = (
+                    db.query(PosOrder)
+                    .filter(
+                        PosOrder.branch_id == branch_id,
+                        PosOrder.status == "PAID",
+                        or_(
+                            PosOrder.business_date == start_date,
+                            (PosOrder.business_date.is_(None))
+                            & (PosOrder.paid_at >= start_dt)
+                            & (PosOrder.paid_at <= end_dt),
+                        ),
+                        PosOrder.is_deleted == False,
+                    )
+                    .order_by(PosOrder.paid_at.desc())
+                    .all()
+                )
+        else:
+            start_date = date_from or today
+            end_date = date_to or start_date
+            start_dt = datetime.combine(start_date, time.min, tzinfo=timezone.utc)
+            end_dt = datetime.combine(end_date, time.max, tzinfo=timezone.utc)
+            paid_orders = (
+                db.query(PosOrder)
+                .filter(
+                    PosOrder.branch_id == branch_id,
+                    PosOrder.status == "PAID",
+                    or_(
+                        (PosOrder.business_date >= start_date) & (PosOrder.business_date <= end_date),
+                        (PosOrder.business_date.is_(None))
+                        & (PosOrder.paid_at >= start_dt)
+                        & (PosOrder.paid_at <= end_dt),
+                    ),
+                    PosOrder.is_deleted == False,
+                )
+                .order_by(PosOrder.paid_at.desc())
+                .all()
             )
-            .order_by(PosOrder.paid_at.desc())
-            .all()
-        )
         held_count = (
             db.query(PosOrder)
             .filter(

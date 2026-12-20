@@ -1167,6 +1167,72 @@ class InventoryService:
             db.commit()
         return deductions
 
+    def restore_inventory_for_voided_order(
+        self,
+        db: Session,
+        branch_id: int,
+        order_ref: str,
+        commit: bool = False,
+    ) -> list[dict]:
+        """Restores stock quantities for all SALE_DEDUCTION transactions tied to a voided order."""
+        deduction_txs = (
+            db.query(InventoryTransaction)
+            .filter(
+                InventoryTransaction.branch_id == branch_id,
+                InventoryTransaction.transaction_type == InventoryTransactionType.SALE_DEDUCTION.value,
+                InventoryTransaction.reference_id == order_ref,
+                InventoryTransaction.is_deleted.is_(False),
+            )
+            .all()
+        )
+        restored: list[dict] = []
+        for tx in deduction_txs:
+            qty_to_restore = abs(Decimal(str(tx.quantity_delta or 0)))
+            if qty_to_restore <= 0:
+                continue
+            item = (
+                db.query(InventoryItem)
+                .filter(InventoryItem.id == tx.inventory_item_id, InventoryItem.is_deleted.is_(False))
+                .first()
+            )
+            if item:
+                item.current_stock = Decimal(str(item.current_stock or 0)) + qty_to_restore
+                latest_batch = (
+                    db.query(RawInventoryBatch)
+                    .filter(
+                        RawInventoryBatch.inventory_item_id == item.id,
+                        RawInventoryBatch.is_deleted.is_(False),
+                    )
+                    .order_by(RawInventoryBatch.created_at.desc())
+                    .first()
+                )
+                if latest_batch:
+                    latest_batch.quantity_remaining = (
+                        Decimal(str(latest_batch.quantity_remaining or 0)) + qty_to_restore
+                    )
+                    if latest_batch.status == BatchStatus.DEPLETED.value and latest_batch.quantity_remaining > 0:
+                        latest_batch.status = BatchStatus.ACTIVE.value
+
+                restore_tx = InventoryTransaction(
+                    inventory_item_id=item.id,
+                    branch_id=branch_id,
+                    transaction_type=InventoryTransactionType.MANUAL_ADJUSTMENT.value,
+                    quantity_delta=qty_to_restore,
+                    unit_cost_at_time=tx.unit_cost_at_time,
+                    reference_id=order_ref,
+                    notes=f"Restored from voided order ({order_ref})",
+                )
+                db.add(restore_tx)
+                restored.append({
+                    "inventory_item_id": item.id,
+                    "item_name": item.name,
+                    "quantity_restored": float(qty_to_restore),
+                })
+
+        if commit:
+            db.commit()
+        return restored
+
     # ----------------- Bar Dispense Rules CRUD -----------------
     def _format_bar_dispense_rule_dict(self, rule: BarDispenseRule) -> dict:
         p_item = rule.primary_inventory_item

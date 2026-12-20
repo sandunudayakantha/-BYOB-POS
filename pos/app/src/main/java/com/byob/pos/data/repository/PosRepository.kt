@@ -2,12 +2,17 @@ package com.byob.pos.data.repository
 
 import com.byob.pos.core.local.PosLocalDb
 import com.byob.pos.core.network.ApiClient
+import com.byob.pos.core.network.BusinessDayCloseDto
+import com.byob.pos.core.network.BusinessDayDto
+import com.byob.pos.core.network.BusinessDayEodSummaryDto
+import com.byob.pos.core.network.BusinessDayOpenDto
 import com.byob.pos.core.network.CustomerCreateDto
 import com.byob.pos.core.network.DiscountOtpRequestDto
 import com.byob.pos.core.network.DiscountOtpVerifyDto
 import com.byob.pos.core.network.LoginRequestDto
 import com.byob.pos.core.network.PosCheckoutRequestDto
 import com.byob.pos.core.network.PosHoldOrderRequestDto
+import com.byob.pos.core.network.PosVoidOrderRequestDto
 import com.byob.pos.core.network.PosOrderDto
 import com.byob.pos.core.network.PosOrderItemInputDto
 import com.byob.pos.core.network.VenueBookingCreateDto
@@ -262,7 +267,11 @@ class PosRepository(
         dto.toDomain()
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
-    suspend fun voidOrder(orderId: Int): Result<PosOrder> = runCatching {
+    suspend fun voidOrder(
+        orderId: Int,
+        reason: String? = null,
+        approvalId: Int? = null
+    ): Result<PosOrder> = runCatching {
         if (orderId < 0) {
             localDb.deleteLocalOrderBySnapshotId(orderId)
             syncManager.refreshPendingCount()
@@ -271,7 +280,10 @@ class PosRepository(
                 tableLabel = "", status = "VOIDED", paymentMethod = null, items = emptyList()
             )
         }
-        val dto = apiClient.service().voidOrder(orderId).data ?: error("Failed to void bill")
+        val body = reason?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            PosVoidOrderRequestDto(reason = it, approvalId = approvalId)
+        }
+        val dto = apiClient.service().voidOrder(orderId, body).data ?: error("Failed to void bill")
         dto.toDomain()
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
@@ -336,6 +348,46 @@ class PosRepository(
             syncManager.refreshPendingCount()
             snapshot
         }
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun getCurrentBusinessDay(branchId: Int): Result<BusinessDayDto?> = runCatching {
+        val dto = apiClient.service().getCurrentBusinessDay(branchId).data
+        if (dto != null) {
+            localDb.saveBusinessDay(branchId, dto)
+        } else {
+            localDb.clearBusinessDay(branchId)
+        }
+        dto
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun getCachedBusinessDay(branchId: Int): BusinessDayDto? =
+        localDb.getBusinessDay(branchId)
+
+    suspend fun openBusinessDay(branchId: Int, openingCash: Double = 0.0): Result<BusinessDayDto> = runCatching {
+        val today = LocalDate.now().toString()
+        val dto = apiClient.service().openBusinessDay(
+            BusinessDayOpenDto(branchId = branchId, businessDate = today, openingCash = openingCash)
+        ).data ?: error("Failed to open business day")
+        localDb.saveBusinessDay(branchId, dto)
+        dto
+    }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
+
+    suspend fun closeBusinessDay(
+        branchId: Int,
+        actualCash: Double?,
+        closingNotes: String = "",
+        forceClose: Boolean = false
+    ): Result<BusinessDayEodSummaryDto> = runCatching {
+        val dto = apiClient.service().closeBusinessDay(
+            BusinessDayCloseDto(
+                branchId = branchId,
+                actualCash = actualCash,
+                closingNotes = closingNotes,
+                forceClose = forceClose
+            )
+        ).data ?: error("Failed to close business day")
+        localDb.clearBusinessDay(branchId)
+        dto
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
     suspend fun getSalesSummary(

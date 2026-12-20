@@ -1,15 +1,19 @@
 from datetime import date
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Body, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_any_permission
-from app.api.permissions import PRINT_ROUTING_MANAGE, USERS_MANAGE
+from app.api.permissions import FINANCE_MANAGE, POS_ACCESS, PRINT_ROUTING_MANAGE, USERS_MANAGE
 from app.core.rate_limit import limiter
 from app.models.user import User
-from app.schemas.common import APIResponse
+from app.schemas.common import APIResponse, PaginatedData
 from app.schemas.pos import (
     BulkRoleAssignRequest,
+    BusinessDayCloseRequest,
+    BusinessDayEodSummaryResponse,
+    BusinessDayOpenRequest,
+    BusinessDayResponse,
     CustomerCreate,
     CustomerResponse,
     CustomerUpdate,
@@ -19,6 +23,7 @@ from app.schemas.pos import (
     PosHoldOrderRequest,
     PosOrderResponse,
     PosSalesSummaryResponse,
+    PosVoidOrderRequest,
     PrintRoutingAssignRequest,
     PrintStationCreate,
     PrintStationResponse,
@@ -321,12 +326,19 @@ def mark_order_printed(
 @router.post("/orders/{order_id}/void", response_model=APIResponse[PosOrderResponse])
 def void_order(
     order_id: int,
+    payload: Optional[PosVoidOrderRequest] = Body(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     return APIResponse(
-        data=service.void_order(db, current_user, order_id),
-        message="Held bill voided",
+        data=service.void_order(
+            db,
+            current_user,
+            order_id,
+            reason=payload.reason if payload else "",
+            approval_id=payload.approval_id if payload else None,
+        ),
+        message="Order voided",
     )
 
 
@@ -339,6 +351,25 @@ def checkout_order(
     return APIResponse(
         data=service.checkout_order(db, current_user, payload),
         message="Order settled and inventory deducted",
+    )
+
+
+@router.get("/orders/voided", response_model=APIResponse[PaginatedData[PosOrderResponse]])
+def list_voided_orders(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    dateFrom: Optional[date] = Query(default=None),
+    dateTo: Optional[date] = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(FINANCE_MANAGE, POS_ACCESS)),
+):
+    total, items = service.list_voided_orders(
+        db, current_user, branch_id=branchId, date_from=dateFrom, date_to=dateTo, skip=skip, limit=limit
+    )
+    return APIResponse(
+        data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+        message="Voided bills retrieved",
     )
 
 
@@ -355,4 +386,54 @@ def get_sales_summary(
             db, current_user, branchId, date_from=dateFrom, date_to=dateTo
         ),
         message="POS sales summary retrieved",
+    )
+
+
+# ----------------- Business Day & EOD Closing -----------------
+@router.get("/business-day/current", response_model=APIResponse[Optional[BusinessDayResponse]])
+def get_current_business_day(
+    branchId: int = Query(..., gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=service.get_current_business_day(db, current_user, branchId),
+        message="Current business day retrieved",
+    )
+
+
+@router.post("/business-day/open", response_model=APIResponse[BusinessDayResponse])
+def open_business_day(
+    payload: BusinessDayOpenRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=service.open_business_day(db, current_user, payload),
+        message="Business day opened",
+    )
+
+
+@router.post("/business-day/close", response_model=APIResponse[BusinessDayEodSummaryResponse])
+def close_business_day(
+    payload: BusinessDayCloseRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=service.close_business_day(db, current_user, payload),
+        message="Business day closed (EOD)",
+    )
+
+
+@router.get("/business-days", response_model=APIResponse[list[BusinessDayResponse]])
+def list_business_days(
+    branchId: int = Query(..., gt=0),
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=service.list_business_days(db, current_user, branchId, limit=limit),
+        message="Business day history retrieved",
     )

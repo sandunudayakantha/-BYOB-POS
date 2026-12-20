@@ -23,6 +23,7 @@ import { QRCodesPage } from '../app/pages/owner/qrcodes.page';
 import { PrintRoutingPage } from '../app/pages/owner/print-routing.page';
 import { UsersPage } from '../app/pages/owner/users.page';
 import { FinancePage } from '../app/pages/owner/finance.page';
+import { VoidedBillsPage } from '../app/pages/owner/voided-bills.page';
 import { BookingsPage } from '../app/pages/owner/bookings.page';
 import { HrmRosterPage } from '../app/pages/owner/hrm-roster.page';
 import { ProfilePage } from '../app/pages/owner/profile.page';
@@ -149,6 +150,7 @@ const AppRoutes = () => {
           <Route path="print-routing" element={<PermissionRoute permission="print_routing.manage"><PrintRoutingPage /></PermissionRoute>} />
           <Route path="users" element={<PermissionRoute permission="users.manage"><UsersPage /></PermissionRoute>} />
           <Route path="finance" element={<PermissionRoute permission="finance.manage"><FinancePage /></PermissionRoute>} />
+          <Route path="voided-bills" element={<PermissionRoute permission="finance.manage"><VoidedBillsPage /></PermissionRoute>} />
           <Route path="bookings" element={<PermissionRoute permission="bookings.manage"><BookingsPage /></PermissionRoute>} />
           <Route path="roster" element={<PermissionRoute permission="hrm.manage"><HrmRosterPage /></PermissionRoute>} />
           <Route path="profile" element={<ProfilePage />} />

@@ -156,12 +156,18 @@ data class PosOrderItemInputDto(
     val notes: String = ""
 )
 
+data class PosVoidOrderRequestDto(
+    val reason: String,
+    @SerializedName("approval_id") val approvalId: Int? = null
+)
+
 data class PosHoldOrderRequestDto(
     @SerializedName("order_id") val orderId: Int? = null,
     @SerializedName("branch_id") val branchId: Int,
     @SerializedName("menu_id") val menuId: Int,
     @SerializedName("customer_id") val customerId: Int? = null,
     @SerializedName("table_label") val tableLabel: String = "",
+    @SerializedName("business_date") val businessDate: String? = null,
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
 )
@@ -175,6 +181,7 @@ data class PosCheckoutRequestDto(
     @SerializedName("payment_method") val paymentMethod: String = "CASH",
     @SerializedName("discount_approval_id") val discountApprovalId: Int? = null,
     @SerializedName("idempotency_key") val idempotencyKey: String,
+    @SerializedName("business_date") val businessDate: String? = null,
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
 )
@@ -296,6 +303,49 @@ data class VenueBookingUpdateDto(
     val status: String
 )
 
+data class BusinessDayDto(
+    val id: Int,
+    @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("business_date") val businessDate: String,
+    val status: String,
+    @SerializedName("opened_at") val openedAt: String,
+    @SerializedName("opening_cash") val openingCash: Double = 0.0,
+    @SerializedName("closed_at") val closedAt: String? = null,
+    @SerializedName("expected_cash") val expectedCash: Double = 0.0,
+    @SerializedName("actual_cash") val actualCash: Double? = null,
+    @SerializedName("cash_variance") val cashVariance: Double? = null,
+    @SerializedName("closing_notes") val closingNotes: String = ""
+)
+
+data class BusinessDayOpenDto(
+    @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("business_date") val businessDate: String? = null,
+    @SerializedName("opening_cash") val openingCash: Double = 0.0
+)
+
+data class BusinessDayCloseDto(
+    @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("actual_cash") val actualCash: Double? = null,
+    @SerializedName("closing_notes") val closingNotes: String = "",
+    @SerializedName("force_close") val forceClose: Boolean = false
+)
+
+data class BusinessDayEodSummaryDto(
+    @SerializedName("business_day") val businessDay: BusinessDayDto,
+    @SerializedName("total_orders") val totalOrders: Int,
+    @SerializedName("held_orders") val heldOrders: Int,
+    @SerializedName("gross_sales") val grossSales: Double,
+    @SerializedName("total_discounts") val totalDiscounts: Double,
+    @SerializedName("service_charge_total") val serviceChargeTotal: Double,
+    @SerializedName("net_sales") val netSales: Double,
+    @SerializedName("cash_sales") val cashSales: Double,
+    @SerializedName("card_sales") val cardSales: Double,
+    @SerializedName("split_sales") val splitSales: Double,
+    @SerializedName("expected_cash") val expectedCash: Double,
+    @SerializedName("actual_cash") val actualCash: Double? = null,
+    @SerializedName("cash_variance") val cashVariance: Double? = null
+)
+
 interface PosApiService {
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequestDto): ApiEnvelope<LoginResponseDto>
@@ -340,7 +390,10 @@ interface PosApiService {
     suspend fun markOrderPrinted(@Path("orderId") orderId: Int): ApiEnvelope<PosOrderDto>
 
     @POST("pos/orders/{orderId}/void")
-    suspend fun voidOrder(@Path("orderId") orderId: Int): ApiEnvelope<PosOrderDto>
+    suspend fun voidOrder(
+        @Path("orderId") orderId: Int,
+        @Body request: PosVoidOrderRequestDto? = null
+    ): ApiEnvelope<PosOrderDto>
 
     @POST("pos/orders/checkout")
     suspend fun checkoutOrder(@Body request: PosCheckoutRequestDto): ApiEnvelope<PosOrderDto>
@@ -375,4 +428,13 @@ interface PosApiService {
         @Path("bookingId") bookingId: Int,
         @Body request: VenueBookingUpdateDto
     ): ApiEnvelope<VenueBookingDto>
+
+    @GET("pos/business-day/current")
+    suspend fun getCurrentBusinessDay(@Query("branchId") branchId: Int): ApiEnvelope<BusinessDayDto?>
+
+    @POST("pos/business-day/open")
+    suspend fun openBusinessDay(@Body request: BusinessDayOpenDto): ApiEnvelope<BusinessDayDto>
+
+    @POST("pos/business-day/close")
+    suspend fun closeBusinessDay(@Body request: BusinessDayCloseDto): ApiEnvelope<BusinessDayEodSummaryDto>
 }

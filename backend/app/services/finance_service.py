@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import HTTPException, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.branch import Branch
@@ -501,8 +502,13 @@ class FinanceService:
                     PosOrder.branch_id.in_(branch_ids),
                     PosOrder.status == "PAID",
                     PosOrder.is_deleted == False,
-                    PosOrder.paid_at >= start_dt,
-                    PosOrder.paid_at <= end_dt,
+                    or_(
+                        (PosOrder.business_date >= start_date)
+                        & (PosOrder.business_date <= end_date),
+                        (PosOrder.business_date.is_(None))
+                        & (PosOrder.paid_at >= start_dt)
+                        & (PosOrder.paid_at <= end_dt),
+                    ),
                 )
                 .all()
             )
@@ -531,7 +537,7 @@ class FinanceService:
             elif (o.payment_method or "").upper() == "CARD":
                 card_sales += tot
 
-            order_day = (o.paid_at or o.created_at).date().isoformat()
+            order_day = (o.business_date or (o.paid_at or o.created_at).date()).isoformat()
             daily_pos[order_day] += tot
 
             for item in o.items:
@@ -792,8 +798,12 @@ class FinanceService:
                 PosOrder.status == "PAID",
                 PosOrder.is_deleted == False,
                 PosOrder.payment_method == method,
-                PosOrder.paid_at >= start_dt,
-                PosOrder.paid_at <= end_dt,
+                or_(
+                    PosOrder.business_date == sale_date,
+                    (PosOrder.business_date.is_(None))
+                    & (PosOrder.paid_at >= start_dt)
+                    & (PosOrder.paid_at <= end_dt),
+                ),
             )
             .all()
         )

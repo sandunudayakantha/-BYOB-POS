@@ -17,6 +17,7 @@ import {
   PrinterIcon,
   UsersIcon,
   BanknotesIcon,
+  NoSymbolIcon,
   CalendarDaysIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';
@@ -74,6 +75,7 @@ const OwnerLayout = () => {
         { name: 'Users & Roles', path: '/users', icon: UsersIcon, perm: 'users.manage' },
         { name: 'HRM & Roster', path: '/roster', icon: ClockIcon, perm: 'hrm.manage' },
         { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon, perm: 'finance.manage' },
+        { name: 'Voided Bills', path: '/voided-bills', icon: NoSymbolIcon, perm: 'finance.manage' },
         { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon, perm: 'bookings.manage' },
       ].filter((item) => hasPerm(item.perm)),
     },

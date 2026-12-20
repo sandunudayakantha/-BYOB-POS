@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.byob.pos.core.network.BusinessDayDto
 import com.byob.pos.core.security.TokenStore
 import com.byob.pos.domain.model.Branch
 import com.byob.pos.domain.model.CartItem
@@ -132,10 +133,54 @@ class PosLocalDb(
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS business_day_cache (
+                branch_id INTEGER PRIMARY KEY,
+                json_payload TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Additive schema migrations can go here
+        if (oldVersion < 2) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS business_day_cache (
+                    branch_id INTEGER PRIMARY KEY,
+                    json_payload TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
+    // --- Business Day Cache (survives offline / power loss / restarts) ---
+    suspend fun saveBusinessDay(branchId: Int, day: BusinessDayDto) = withContext(Dispatchers.IO) {
+        val cv = ContentValues().apply {
+            put("branch_id", branchId)
+            put("json_payload", enc(gson.toJson(day)))
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("business_day_cache", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    suspend fun getBusinessDay(branchId: Int): BusinessDayDto? = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery(
+            "SELECT json_payload FROM business_day_cache WHERE branch_id = ?",
+            arrayOf(branchId.toString())
+        ).use { cursor ->
+            if (cursor.moveToFirst()) {
+                runCatching { gson.fromJson(dec(cursor.getString(0)), BusinessDayDto::class.java) }.getOrNull()
+            } else null
+        }
+    }
+
+    suspend fun clearBusinessDay(branchId: Int) = withContext(Dispatchers.IO) {
+        writableDatabase.delete("business_day_cache", "branch_id = ?", arrayOf(branchId.toString()))
     }
 
     // --- Catalog Cache (keyed by branchId + menuId so multiple menus work offline) ---
@@ -433,6 +478,7 @@ class PosLocalDb(
             db.delete("catalog_cache", null, null)
             db.delete("branches_cache", null, null)
             db.delete("draft_cart", null, null)
+            db.delete("business_day_cache", null, null)
             if (wipeUnsynced) {
                 db.delete("pending_customers", null, null)
                 db.delete("pending_orders", null, null)
@@ -448,6 +494,6 @@ class PosLocalDb(
 
     companion object {
         private const val DB_NAME = "byob_pos_local.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }

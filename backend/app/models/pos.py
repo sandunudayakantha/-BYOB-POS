@@ -1,8 +1,8 @@
 from __future__ import annotations
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
@@ -88,6 +88,10 @@ class PosOrder(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True, index=True)
+    business_day_id: Mapped[int | None] = mapped_column(
+        ForeignKey("pos_business_days.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    business_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     notes: Mapped[str | None] = mapped_column(Text, default="", nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
 
@@ -149,3 +153,34 @@ class DiscountApprovalRequest(IntegerPrimaryKeyMixin, TimestampMixin, SoftDelete
 
     requester: Mapped[User] = relationship(foreign_keys=[requested_by_id])
     approver: Mapped[User] = relationship(foreign_keys=[approver_user_id])
+
+
+class PosBusinessDay(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+    __tablename__ = "pos_business_days"
+
+    restaurant_id: Mapped[int] = mapped_column(
+        ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    branch_id: Mapped[int] = mapped_column(
+        ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    business_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="OPEN", nullable=False, index=True)
+
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    opened_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    opening_cash: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    expected_cash: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
+    actual_cash: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    cash_variance: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    closing_notes: Mapped[str | None] = mapped_column(Text, default="", nullable=True)
+
+    opened_by: Mapped[User | None] = relationship(foreign_keys=[opened_by_id])
+    closed_by: Mapped[User | None] = relationship(foreign_keys=[closed_by_id])

@@ -192,6 +192,13 @@ class PosOrderItemInput(BaseModel):
     notes: Optional[str] = Field(default="", max_length=250)
 
 
+class PosVoidOrderRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    reason: str = Field(..., min_length=2, max_length=250)
+    approval_id: Optional[int] = Field(default=None, gt=0)
+
+
 class PosHoldOrderRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -200,6 +207,7 @@ class PosHoldOrderRequest(BaseModel):
     menu_id: int = Field(..., gt=0)
     customer_id: Optional[int] = Field(default=None, gt=0)
     table_label: Optional[str] = Field(default="", max_length=100)
+    business_date: Optional[date] = None
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
 
@@ -215,6 +223,7 @@ class PosCheckoutRequest(BaseModel):
     payment_method: Literal["CASH", "CARD", "SPLIT"] = "CASH"
     discount_approval_id: Optional[int] = Field(default=None, gt=0)
     idempotency_key: Optional[str] = Field(default=None, max_length=100)
+    business_date: Optional[date] = None
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
 
@@ -253,6 +262,8 @@ class PosOrderResponse(BaseModel):
     service_charge_amount: float = 0.0
     total_amount: float
     payment_method: Optional[str] = None
+    business_day_id: Optional[int] = None
+    business_date: Optional[date] = None
     notes: str = ""
     paid_at: Optional[datetime] = None
     created_at: datetime
@@ -273,3 +284,53 @@ class PosSalesSummaryResponse(BaseModel):
     food_sales: float
     beverage_sales: float
     orders: list[PosOrderResponse]
+
+
+# ----------------- Business Day & EOD Closing -----------------
+class BusinessDayOpenRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    branch_id: int = Field(..., gt=0)
+    business_date: Optional[date] = None
+    opening_cash: Decimal = Field(default=Decimal("0.00"), ge=0)
+
+
+class BusinessDayCloseRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    branch_id: int = Field(..., gt=0)
+    actual_cash: Optional[Decimal] = Field(default=None, ge=0)
+    closing_notes: Optional[str] = Field(default="", max_length=500)
+    force_close: bool = Field(default=False)
+
+
+class BusinessDayResponse(BaseModel):
+    id: int
+    branch_id: int
+    business_date: date
+    status: str
+    opened_at: datetime
+    opened_by_id: Optional[int] = None
+    opening_cash: float
+    closed_at: Optional[datetime] = None
+    closed_by_id: Optional[int] = None
+    expected_cash: float
+    actual_cash: Optional[float] = None
+    cash_variance: Optional[float] = None
+    closing_notes: str = ""
+
+
+class BusinessDayEodSummaryResponse(BaseModel):
+    business_day: BusinessDayResponse
+    total_orders: int
+    held_orders: int
+    gross_sales: float
+    total_discounts: float
+    service_charge_total: float
+    net_sales: float
+    cash_sales: float
+    card_sales: float
+    split_sales: float
+    expected_cash: float
+    actual_cash: Optional[float] = None
+    cash_variance: Optional[float] = None

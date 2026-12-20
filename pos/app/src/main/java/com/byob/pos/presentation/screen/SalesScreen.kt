@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.byob.pos.core.ui.atomic.atoms.PosBadge
 import com.byob.pos.core.ui.atomic.atoms.PosBadgeTone
+import com.byob.pos.core.ui.atomic.atoms.PosButton
+import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
+import com.byob.pos.core.ui.atomic.atoms.PosTextField
 import com.byob.pos.core.ui.theme.PosColors
 import com.byob.pos.domain.model.PosOrder
 import com.byob.pos.domain.model.SalesSummary
@@ -35,6 +38,8 @@ fun SalesScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var showDatePicker by remember { mutableStateOf(false) }
+    var showEodDialog by remember { mutableStateOf(false) }
+    var voidTargetOrder by remember { mutableStateOf<PosOrder?>(null) }
     val displayFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
 
     LaunchedEffect(Unit) {
@@ -82,6 +87,13 @@ fun SalesScreen(
                 IconButton(onClick = { showDatePicker = true }) {
                     Icon(Icons.Default.DateRange, contentDescription = "Pick Date", tint = PosColors.Ink)
                 }
+                if (state.activeBusinessDay != null) {
+                    PosButton(
+                        text = "Close Day (EOD)",
+                        variant = PosButtonVariant.DANGER,
+                        onClick = { showEodDialog = true }
+                    )
+                }
             }
         }
 
@@ -96,8 +108,174 @@ fun SalesScreen(
                 Text("No sales data available", color = PosColors.InkMuted)
             }
         } else {
-            SalesSummaryContent(summary = state.summary!!)
+            SalesSummaryContent(
+                summary = state.summary!!,
+                onVoidOrder = { order ->
+                    viewModel.resetVoidState()
+                    viewModel.loadApprovers()
+                    voidTargetOrder = order
+                }
+            )
         }
+    }
+
+    if (voidTargetOrder != null) {
+        val target = voidTargetOrder!!
+        var reason by remember { mutableStateOf("") }
+        var selectedApproverId by remember { mutableStateOf<Int?>(null) }
+        var otpCode by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { voidTargetOrder = null },
+            containerColor = PosColors.Surface,
+            title = {
+                Text(
+                    "Void Checked-Out Bill (${target.orderNumber})",
+                    color = PosColors.Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Amount: Rs. ${target.totalAmount.fmt()} • Restores deducted stock & updates Finance.",
+                        color = PosColors.InkMuted,
+                        fontSize = 12.sp
+                    )
+                    PosTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = "Void Reason (Required)",
+                        placeholder = "e.g., Wrong payment method"
+                    )
+                    if (state.approvers.isNotEmpty() && state.verifiedApprovalId == null) {
+                        Text("Manager OTP (if required for cashier):", color = PosColors.InkMuted, fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.approvers.take(3).forEach { app ->
+                                FilterChip(
+                                    selected = selectedApproverId == app.id,
+                                    onClick = { selectedApproverId = app.id },
+                                    label = { Text(app.name, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        if (selectedApproverId != null && state.otpSession == null) {
+                            PosButton(
+                                text = "Send Manager OTP",
+                                variant = PosButtonVariant.SECONDARY,
+                                enabled = reason.trim().length >= 2 && !state.isVoiding,
+                                onClick = { viewModel.requestVoidOtp(selectedApproverId!!, reason.trim()) }
+                            )
+                        }
+                        if (state.otpSession != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PosTextField(
+                                    value = otpCode,
+                                    onValueChange = { otpCode = it },
+                                    label = "6-digit OTP",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                PosButton(
+                                    text = "Verify",
+                                    enabled = otpCode.trim().length >= 4 && !state.isVoiding,
+                                    onClick = { viewModel.verifyVoidOtp(otpCode.trim()) }
+                                )
+                            }
+                        }
+                    }
+                    if (state.verifiedApprovalId != null) {
+                        PosBadge(text = "Manager OTP Verified", tone = PosBadgeTone.SUCCESS)
+                    }
+                    state.error?.let {
+                        Text(it, color = PosColors.Danger, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                PosButton(
+                    text = if (state.isVoiding) "Voiding..." else "Confirm Void",
+                    variant = PosButtonVariant.DANGER,
+                    enabled = reason.trim().length >= 2 && !state.isVoiding,
+                    onClick = {
+                        viewModel.voidPaidOrder(target.id, reason.trim()) {
+                            voidTargetOrder = null
+                        }
+                    }
+                )
+            },
+            dismissButton = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { voidTargetOrder = null }
+                )
+            }
+        )
+    }
+
+    if (showEodDialog) {
+        var actualCashText by remember { mutableStateOf("") }
+        var closingNotes by remember { mutableStateOf("") }
+        var forceClose by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showEodDialog = false },
+            containerColor = PosColors.Surface,
+            title = {
+                Text(
+                    "Close Business Day (${state.activeBusinessDay?.businessDate ?: ""})",
+                    color = PosColors.Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PosTextField(
+                        value = actualCashText,
+                        onValueChange = { actualCashText = it },
+                        label = "Actual Cash in Drawer (Rs.)",
+                        placeholder = "0.00"
+                    )
+                    PosTextField(
+                        value = closingNotes,
+                        onValueChange = { closingNotes = it },
+                        label = "Closing Notes (Optional)",
+                        placeholder = "Shift closed at 1:00 AM"
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = forceClose, onCheckedChange = { forceClose = it })
+                        Text(
+                            "Force close even if HELD orders exist",
+                            color = PosColors.InkMuted,
+                            fontSize = 12.sp
+                        )
+                    }
+                    state.error?.let {
+                        Text(it, color = PosColors.Danger, fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                PosButton(
+                    text = if (state.isClosingDay) "Closing..." else "Confirm EOD Close",
+                    variant = PosButtonVariant.DANGER,
+                    enabled = !state.isClosingDay,
+                    onClick = {
+                        viewModel.closeBusinessDay(
+                            actualCash = actualCashText.toDoubleOrNull(),
+                            closingNotes = closingNotes.trim(),
+                            forceClose = forceClose
+                        )
+                        showEodDialog = false
+                    }
+                )
+            },
+            dismissButton = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { showEodDialog = false }
+                )
+            }
+        )
     }
 
     if (showDatePicker) {
@@ -121,7 +299,10 @@ fun SalesScreen(
 }
 
 @Composable
-private fun SalesSummaryContent(summary: SalesSummary) {
+private fun SalesSummaryContent(
+    summary: SalesSummary,
+    onVoidOrder: (PosOrder) -> Unit
+) {
     val totalServiceCharge = remember(summary.orders) {
         summary.orders.sumOf { it.serviceChargeAmount }
     }
@@ -183,7 +364,7 @@ private fun SalesSummaryContent(summary: SalesSummary) {
             }
         } else {
             items(summary.orders, key = { it.id }) { order ->
-                SalesOrderRow(order = order)
+                SalesOrderRow(order = order, onVoid = { onVoidOrder(order) })
             }
         }
     }
@@ -211,7 +392,10 @@ private fun CompactStatTile(
 }
 
 @Composable
-private fun SalesOrderRow(order: PosOrder) {
+private fun SalesOrderRow(
+    order: PosOrder,
+    onVoid: () -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
 
     Surface(
@@ -265,6 +449,19 @@ private fun SalesOrderRow(order: PosOrder) {
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    if (order.status == "PAID") {
+                        TextButton(
+                            onClick = onVoid,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                "Void",
+                                color = PosColors.Danger,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
 
