@@ -1,1 +1,1 @@
-export { Skeleton } from './skeleton.component';
+export { Skeleton, TableSkeleton, CardSkeleton } from './skeleton.component';

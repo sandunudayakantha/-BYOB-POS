@@ -64,8 +64,8 @@ export function FormField({
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
-        <label htmlFor={name} className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-          {label} {required && <span className="text-rose-500">*</span>}
+        <label htmlFor={name} className="text-sm font-semibold text-ink-secondary">
+          {label} {required && <span className="text-danger">*</span>}
         </label>
       )}
       <input
@@ -76,13 +76,13 @@ export function FormField({
         defaultValue={defaultValue}
         placeholder={placeholder}
         required={required}
-        className={`w-full px-3.5 py-2.5 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 transition ${
+        className={`w-full px-3.5 py-2.5 rounded-lg border bg-surface text-ink placeholder-ink-muted/70 text-sm focus:outline-none focus:ring-2 transition ${
           error
-            ? 'border-rose-500 focus:ring-rose-500'
-            : 'border-slate-300 dark:border-slate-700 focus:ring-emerald-500'
+            ? 'border-danger focus:ring-danger/25'
+            : 'border-theme focus:ring-primary/25 focus:border-primary'
         }`}
       />
-      {error && <p className="text-xs text-rose-500 mt-0.5">{error}</p>}
+      {error && <p className="text-xs text-danger mt-0.5">{error}</p>}
     </div>
   );
 }

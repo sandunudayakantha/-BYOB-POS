@@ -1,0 +1,106 @@
+import React, { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useChangePasswordUseCase } from '@/app/domain/auth/use-change-password.use-case';
+import { Input } from '@/atomic/atm.input';
+import { Button } from '@/atomic/atm.button';
+import toast from 'react-hot-toast';
+import { KeyIcon } from '@heroicons/react/24/outline';
+
+export const ProfilePage: React.FC = () => {
+  const { user } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
+  const { changePassword, isSubmitting } = useChangePasswordUseCase();
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || !newPassword) {
+      toast.error('Please fill in current and new password fields.');
+      return;
+    }
+
+    try {
+      await changePassword({ currentPassword, newPassword });
+      toast.success('Password updated successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update password.');
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-extrabold text-ink tracking-tight">
+          Account Profile & Security
+        </h1>
+        <p className="text-sm text-ink-muted mt-1">
+          Manage your account credentials and security settings.
+        </p>
+      </div>
+
+      <div className="p-6 bg-surface rounded-2xl border border-theme shadow-card space-y-4">
+        <div className="flex items-center gap-4 border-b border-theme-subtle pb-4">
+          <div className="w-14 h-14 rounded-2xl bg-primary-light text-primary border border-primary-border font-extrabold text-xl flex items-center justify-center">
+            {user?.name?.charAt(0) || 'U'}
+          </div>
+          <div>
+            <h3 className="font-bold text-lg text-ink">{user?.name}</h3>
+            <p className="text-sm text-ink-muted">{user?.email}</p>
+            <span className="inline-block mt-1 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary-border">
+              Role: {user?.role}
+            </span>
+          </div>
+        </div>
+
+        {user?.restaurant && (
+          <div className="text-sm text-ink-secondary">
+            <span className="font-semibold">Associated Restaurant: </span>
+            <span>{user.restaurant.name}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="p-6 bg-surface rounded-2xl border border-theme shadow-card space-y-6">
+        <div className="flex items-center gap-3">
+          <KeyIcon className="w-6 h-6 text-primary" />
+          <h3 className="font-bold text-lg text-ink">Change Account Password</h3>
+        </div>
+
+        <form onSubmit={handlePasswordChange} className="space-y-4">
+          <Input
+            label="Current Password"
+            type="password"
+            placeholder="••••••••"
+            value={currentPassword}
+            onChange={(e: any) => setCurrentPassword(e.target.value)}
+            required
+          />
+
+          <Input
+            label="New Password"
+            type="password"
+            placeholder="Minimum 6 characters"
+            value={newPassword}
+            onChange={(e: any) => setNewPassword(e.target.value)}
+            required
+          />
+
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isSubmitting}
+            isLoading={isSubmitting}
+            className="w-full font-bold"
+          >
+            Update Password
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default ProfilePage;

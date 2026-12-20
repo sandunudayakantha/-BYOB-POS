@@ -36,33 +36,33 @@ def create_qr(
 def get_qr(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_qr_manage),
+    current_user: User = Depends(require_qr_manage),
 ):
-    return APIResponse(data=service.get(db, item_id))
+    return APIResponse(data=service.get(db, item_id, user=current_user))
 
 @router.put("/{item_id}", response_model=APIResponse[QRCodeResponse])
 def update_qr(
     item_id: int,
     data: QRCodeUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_qr_manage),
+    current_user: User = Depends(require_qr_manage),
 ):
-    return APIResponse(data=service.update(db, item_id, data), message="QR code updated successfully")
+    return APIResponse(data=service.update(db, item_id, data, user=current_user), message="QR code updated successfully")
 
 @router.patch("/{item_id}/status", response_model=APIResponse[QRCodeResponse])
 def update_qr_status(
     item_id: int,
     data: QRCodeUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_qr_manage),
+    current_user: User = Depends(require_qr_manage),
 ):
-    return APIResponse(data=service.update(db, item_id, data), message="QR code status updated")
+    return APIResponse(data=service.update(db, item_id, data, user=current_user), message="QR code status updated")
 
 @router.delete("/{item_id}", response_model=APIResponse[None])
 def delete_qr(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_qr_manage),
+    current_user: User = Depends(require_qr_manage),
 ):
-    service.delete(db, item_id)
+    service.delete(db, item_id, user=current_user)
     return APIResponse(data=None, message="QR code deleted successfully")

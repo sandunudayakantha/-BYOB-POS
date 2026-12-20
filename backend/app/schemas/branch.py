@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from app.models.enums import GeneralStatus
-from app.utils.validators import validate_phone_number
+from app.utils.validators import validate_phone_number, validate_safe_url
 
 class BranchBase(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -13,6 +13,7 @@ class BranchBase(BaseModel):
     logo: str | None = Field(default="", max_length=500)
     cover_image: str | None = Field(default="", max_length=500)
     is_main: bool = False
+    service_charge_percent: float = Field(default=0.0, ge=0, le=100)
     status: GeneralStatus = GeneralStatus.ACTIVE
 
     @model_validator(mode="before")
@@ -25,6 +26,8 @@ class BranchBase(BaseModel):
             # Map isMain -> is_main
             if "isMain" in data and "is_main" not in data:
                 data["is_main"] = data["isMain"]
+            if "serviceChargePercent" in data and "service_charge_percent" not in data:
+                data["service_charge_percent"] = data["serviceChargePercent"]
             # Handle boolean strings from FormData
             if isinstance(data.get("is_main"), str):
                 data["is_main"] = data["is_main"].lower() in ("true", "1", "yes")
@@ -34,6 +37,11 @@ class BranchBase(BaseModel):
     @classmethod
     def check_phone(cls, v: str) -> str:
         return validate_phone_number(v)
+
+    @field_validator("logo", "cover_image")
+    @classmethod
+    def check_safe_urls(cls, v: str | None) -> str | None:
+        return validate_safe_url(v)
 
 class BranchCreate(BranchBase):
     pass
@@ -47,6 +55,7 @@ class BranchUpdate(BaseModel):
     logo: str | None = Field(default=None, max_length=500)
     cover_image: str | None = Field(default=None, max_length=500)
     is_main: bool | None = None
+    service_charge_percent: float | None = Field(default=None, ge=0, le=100)
     status: GeneralStatus | None = None
 
     @model_validator(mode="before")
@@ -57,6 +66,8 @@ class BranchUpdate(BaseModel):
                 data["cover_image"] = data["coverImage"]
             if "isMain" in data and "is_main" not in data:
                 data["is_main"] = data["isMain"]
+            if "serviceChargePercent" in data and "service_charge_percent" not in data:
+                data["service_charge_percent"] = data["serviceChargePercent"]
             if isinstance(data.get("is_main"), str):
                 data["is_main"] = data["is_main"].lower() in ("true", "1", "yes")
         return data
@@ -67,6 +78,11 @@ class BranchUpdate(BaseModel):
         if v is not None:
             return validate_phone_number(v)
         return v
+
+    @field_validator("logo", "cover_image")
+    @classmethod
+    def check_safe_urls(cls, v: str | None) -> str | None:
+        return validate_safe_url(v)
 
 class BranchResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -82,6 +98,8 @@ class BranchResponse(BaseModel):
     coverImage: str | None = None
     is_main: bool = False
     isMain: bool | None = None
+    service_charge_percent: float = 0.0
+    serviceChargePercent: float | None = None
     status: str
     created_at: datetime
 
@@ -90,4 +108,5 @@ class BranchResponse(BaseModel):
         self._id = self.id
         self.coverImage = self.cover_image or ""
         self.isMain = self.is_main
+        self.serviceChargePercent = float(self.service_charge_percent or 0.0)
         return self

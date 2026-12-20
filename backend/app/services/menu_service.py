@@ -1,11 +1,13 @@
 from decimal import Decimal
 import logging
 from sqlalchemy.orm import Session
-from app.core.exceptions import BadRequestException
+from app.core.exceptions import BadRequestException, NotFoundException
+from app.models.enums import UserRole
 from app.models.menu import Menu, MenuItem
+from app.models.product import Product
 from app.models.user import User
 from app.repositories.menu_repo import MenuItemRepository, MenuRepository
-from app.schemas.menu import MenuCreate
+from app.schemas.menu import MenuCreate, MenuItemCreate
 from app.services.base import BaseCRUDService
 from app.services.tenant_resolver import resolve_tenant_restaurant_id
 
@@ -24,12 +26,13 @@ class MenuService(BaseCRUDService[Menu]):
         limit: int = 50,
     ) -> tuple[int, list[Menu]]:
         query = db.query(Menu).filter(Menu.is_deleted.is_(False))
+        restaurant_id = resolve_tenant_restaurant_id(db, user, branch_id=branch_id)
+        if user.role != UserRole.SUPER_ADMIN.value and not restaurant_id:
+            return 0, []
+        if restaurant_id:
+            query = query.filter(Menu.restaurant_id == restaurant_id)
         if branch_id:
             query = query.filter(Menu.branch_id == branch_id)
-        else:
-            restaurant_id = resolve_tenant_restaurant_id(db, user)
-            if restaurant_id:
-                query = query.filter(Menu.restaurant_id == restaurant_id)
 
         query = query.order_by(Menu.created_at.asc(), Menu.id.asc())
         total = query.count()
@@ -37,8 +40,11 @@ class MenuService(BaseCRUDService[Menu]):
         return total, items
 
     def create_menu(self, db: Session, data: MenuCreate, user: User) -> Menu:
-        restaurant_id = data.restaurant_id or resolve_tenant_restaurant_id(
-            db, user, branch_id=data.branch_id
+        restaurant_id = resolve_tenant_restaurant_id(
+            db,
+            user,
+            explicit_restaurant_id=data.restaurant_id,
+            branch_id=data.branch_id,
         )
         if not restaurant_id:
             raise BadRequestException("Could not resolve restaurant_id for this menu")
@@ -59,7 +65,7 @@ class MenuService(BaseCRUDService[Menu]):
         return self.create(db, data, restaurant_id=restaurant_id)
 
     def set_base_menu(self, db: Session, menu_id: int, user: User) -> Menu:
-        menu = self.get(db, menu_id)
+        menu = self.get(db, menu_id, user=user)
         # Unset base for ALL other menus in the same branch
         db.query(Menu).filter(
             Menu.restaurant_id == menu.restaurant_id,
@@ -82,7 +88,7 @@ class MenuService(BaseCRUDService[Menu]):
         source_mode: str,
         user: User,
     ) -> dict:
-        target_menu = self.get(db, menu_id)
+        target_menu = self.get(db, menu_id, user=user)
         percent_num = float(percentage)
 
         base_menu_map: dict[int, Decimal] = {}
@@ -139,9 +145,7 @@ class MenuService(BaseCRUDService[Menu]):
         overwrite_existing: bool,
         user: User,
     ) -> dict:
-        from app.models.product import Product
-
-        target_menu = self.get(db, menu_id)
+        target_menu = self.get(db, menu_id, user=user)
         percent_num = float(percentage)
 
         base_menu = (
@@ -177,7 +181,7 @@ class MenuService(BaseCRUDService[Menu]):
 
         existing_items = (
             db.query(MenuItem)
-            .filter(MenuItem.menu_id == target_menu.id, MenuItem.is_deleted.is_(False))
+            .filter(MenuItem.menu_id == target_menu.id)
             .all()
         )
         existing_map = {item.product_id: item for item in existing_items}
@@ -190,8 +194,14 @@ class MenuService(BaseCRUDService[Menu]):
             decimal_price = Decimal(str(max(0.0, new_price)))
 
             if prod_id in existing_map:
-                if overwrite_existing:
-                    existing_map[prod_id].price = decimal_price
+                existing_item = existing_map[prod_id]
+                if existing_item.is_deleted:
+                    existing_item.is_deleted = False
+                    existing_item.price = decimal_price
+                    existing_item.available = True
+                    added_count += 1
+                elif overwrite_existing:
+                    existing_item.price = decimal_price
                     updated_count += 1
             else:
                 new_item = MenuItem(
@@ -336,3 +346,47 @@ class MenuService(BaseCRUDService[Menu]):
 class MenuItemService(BaseCRUDService[MenuItem]):
     def __init__(self) -> None:
         super().__init__(MenuItemRepository(), entity_name="MenuItem", resource_name="menu_item")
+
+    def create_or_restore(
+        self, db: Session, data: MenuItemCreate, user: User | None = None
+    ) -> MenuItem:
+        menu = db.query(Menu).filter(Menu.id == data.menu_id, Menu.is_deleted.is_(False)).first()
+        if not menu:
+            raise NotFoundException("Menu not found")
+        if user is not None and user.role != UserRole.SUPER_ADMIN.value:
+            user_rest_id = resolve_tenant_restaurant_id(db, user)
+            if not user_rest_id or menu.restaurant_id != user_rest_id:
+                raise NotFoundException("Menu not found")
+
+        prod = (
+            db.query(Product)
+            .filter(
+                Product.id == data.product_id,
+                Product.restaurant_id == menu.restaurant_id,
+                Product.is_deleted.is_(False),
+            )
+            .first()
+        )
+        if not prod:
+            raise NotFoundException("Product not found in this restaurant")
+
+        existing = (
+            db.query(MenuItem)
+            .filter(
+                MenuItem.menu_id == data.menu_id,
+                MenuItem.product_id == data.product_id,
+            )
+            .first()
+        )
+        if existing:
+            existing.price = data.price
+            if data.available is not None:
+                existing.available = data.available
+            if data.sort_order is not None:
+                existing.sort_order = data.sort_order
+            existing.is_deleted = False
+            db.commit()
+            db.refresh(existing)
+            return existing
+
+        return self.create(db, data)

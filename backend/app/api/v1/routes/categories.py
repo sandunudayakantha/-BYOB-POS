@@ -44,16 +44,16 @@ async def create_category(
 def get_category(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_category_manage),
+    current_user: User = Depends(require_category_manage),
 ):
-    return APIResponse(data=service.get(db, item_id))
+    return APIResponse(data=service.get(db, item_id, user=current_user))
 
 @router.put("/{item_id}", response_model=APIResponse[CategoryResponse])
 async def update_category(
     item_id: int,
     request: Request,
     db: Session = Depends(get_db),
-    _: User = Depends(require_category_manage),
+    current_user: User = Depends(require_category_manage),
 ):
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
@@ -63,13 +63,13 @@ async def update_category(
         body = await request.json()
         data = CategoryUpdate(**body)
 
-    return APIResponse(data=service.update(db, item_id, data), message="Category updated successfully")
+    return APIResponse(data=service.update(db, item_id, data, user=current_user), message="Category updated successfully")
 
 @router.delete("/{item_id}", response_model=APIResponse[None])
 def delete_category(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_category_manage),
+    current_user: User = Depends(require_category_manage),
 ):
-    service.delete(db, item_id)
+    service.delete(db, item_id, user=current_user)
     return APIResponse(data=None, message="Category deleted successfully")

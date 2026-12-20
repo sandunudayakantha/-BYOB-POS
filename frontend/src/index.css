@@ -3,8 +3,41 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
-    @apply bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen antialiased;
+    font-family: var(--theme-font-sans);
+    font-size: 15px;
+    background-color: rgb(var(--theme-canvas-rgb));
+    color: rgb(var(--theme-ink-rgb));
+    @apply min-h-screen antialiased;
+  }
+
+  ::selection {
+    background-color: rgb(var(--theme-primary-rgb) / 0.2);
+    color: rgb(var(--theme-primary-rgb));
+  }
+
+  button,
+  button:focus,
+  button:focus-visible,
+  button:active,
+  [role="button"],
+  [role="button"]:focus,
+  [role="button"]:focus-visible,
+  [role="button"]:active {
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari auto-zoom when focusing inputs/selects/textareas (<16px) */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 }
 
@@ -19,14 +52,81 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 dark:bg-slate-700 rounded-full;
+  background-color: rgb(var(--theme-border-rgb));
+  @apply rounded-full transition-colors;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-400 dark:bg-slate-600;
+  background-color: rgb(var(--theme-ink-muted-rgb));
 }
 
-/* Glassmorphism helpers */
+/* Central Theme Surface & Button Helpers */
+.glass-card {
+  background-color: rgb(var(--theme-surface-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  box-shadow: var(--theme-shadow-sm);
+  border-radius: var(--theme-radius-card);
+}
+
+.glass-card-hover {
+  @apply transition-all duration-200 hover:shadow-md hover:-translate-y-0.5;
+}
+
+.glass-card-hover:hover {
+  border-color: rgb(var(--theme-primary-rgb) / 0.4);
+}
+
 .glass-panel {
-  @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/50 dark:border-slate-800/50;
+  background-color: rgb(var(--theme-surface-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  border-radius: var(--theme-radius-card);
+}
+
+.glass-button-primary {
+  background-color: rgb(var(--theme-primary-rgb));
+  color: var(--theme-primary-contrast);
+  border-radius: var(--theme-radius-control);
+  box-shadow: var(--theme-shadow-sm);
+  @apply font-semibold active:scale-95 transition-all;
+}
+
+.glass-button-primary:hover {
+  background-color: rgb(var(--theme-primary-hover-rgb));
+}
+
+.glass-button-secondary {
+  background-color: rgb(var(--theme-surface-rgb));
+  color: rgb(var(--theme-ink-rgb));
+  border: 1px solid rgb(var(--theme-border-rgb));
+  border-radius: var(--theme-radius-control);
+  box-shadow: var(--theme-shadow-sm);
+  @apply active:scale-95 transition-all;
+}
+
+.glass-button-secondary:hover {
+  background-color: rgb(var(--theme-surface-hover-rgb));
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes appleEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-apple-enter {
+  animation: appleEnter 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }

@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
@@ -10,8 +10,14 @@ if TYPE_CHECKING:
 
 class Role(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     __tablename__ = "roles"
+    __table_args__ = (
+        UniqueConstraint("restaurant_id", "name", name="uq_roles_restaurant_name"),
+    )
 
-    name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    restaurant_id: Mapped[int | None] = mapped_column(
+        ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     users: Mapped[list[User]] = relationship(back_populates="role_rel")

@@ -1,7 +1,9 @@
 import logging
 from secrets import token_urlsafe
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.core.exceptions import BadRequestException
+from app.models.enums import UserRole
+from app.models.menu import Menu
 from app.models.qr import QRCode
 from app.models.user import User
 from app.repositories.qr_repo import QRCodeRepository
@@ -23,13 +25,14 @@ class QRCodeService(BaseCRUDService[QRCode]):
         skip: int = 0,
         limit: int = 100,
     ) -> tuple[int, list[QRCode]]:
-        query = db.query(QRCode).filter(QRCode.is_deleted.is_(False))
+        query = db.query(QRCode).options(joinedload(QRCode.menu)).filter(QRCode.is_deleted.is_(False))
+        restaurant_id = resolve_tenant_restaurant_id(db, user, branch_id=branch_id)
+        if user.role != UserRole.SUPER_ADMIN.value and not restaurant_id:
+            return 0, []
+        if restaurant_id:
+            query = query.filter(QRCode.restaurant_id == restaurant_id)
         if branch_id:
             query = query.filter(QRCode.branch_id == branch_id)
-        else:
-            restaurant_id = resolve_tenant_restaurant_id(db, user)
-            if restaurant_id:
-                query = query.filter(QRCode.restaurant_id == restaurant_id)
 
         query = query.order_by(QRCode.created_at.desc())
         total = query.count()
@@ -37,11 +40,30 @@ class QRCodeService(BaseCRUDService[QRCode]):
         return total, items
 
     def create_qr(self, db: Session, data: QRCodeCreate, user: User | None = None) -> QRCode:
-        restaurant_id = data.restaurant_id
-        if not restaurant_id and user:
-            restaurant_id = resolve_tenant_restaurant_id(db, user, branch_id=data.branch_id)
+        if user is not None:
+            restaurant_id = resolve_tenant_restaurant_id(
+                db,
+                user,
+                explicit_restaurant_id=data.restaurant_id,
+                branch_id=data.branch_id,
+            )
+        else:
+            restaurant_id = data.restaurant_id
         if not restaurant_id:
             raise BadRequestException("Could not resolve restaurant_id for this QR code")
+
+        if data.menu_id:
+            menu = (
+                db.query(Menu)
+                .filter(
+                    Menu.id == data.menu_id,
+                    Menu.restaurant_id == restaurant_id,
+                    Menu.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if not menu:
+                raise BadRequestException("Invalid menu_id for this restaurant")
 
         random_token = token_urlsafe(16)
         return self.create(db, data, token=random_token, restaurant_id=restaurant_id)

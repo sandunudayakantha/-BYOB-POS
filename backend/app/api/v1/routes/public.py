@@ -1,10 +1,11 @@
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.core.exceptions import NotFoundException
+from app.core.rate_limit import limiter
 from app.models.category import Category
 from app.models.featured import FeaturedSection
 from app.models.menu import MenuItem
@@ -18,11 +19,14 @@ qr_repo = QRCodeRepository()
 menu_repo = MenuRepository()
 
 @router.get("/menu/{token}", response_model=APIResponse[dict])
+@limiter.limit("60/minute")
 def get_public_menu(
+    request: Request,
     token: str,
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
     categoryId: Optional[str] = Query(default=None),
+    productType: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
 ):
@@ -62,6 +66,10 @@ def get_public_menu(
         )
     )
 
+    # Filter by product type (FOOD / BEVERAGE) if specified and not 'ALL'
+    if productType and productType.upper() in ("FOOD", "BEVERAGE"):
+        query = query.filter(Product.product_type == productType.upper())
+
     # Filter by category if specified and not 'ALL'
     if categoryId and categoryId != "ALL":
         try:
@@ -90,9 +98,14 @@ def get_public_menu(
         .all()
     )
 
-    # Active featured sections (only on page 1 and without active search/category filter)
+    # Active featured sections (only on page 1 and without active search/category/productType filter)
     featured_sections_data = []
-    if page == 1 and not search and (not categoryId or categoryId == "ALL"):
+    if (
+        page == 1
+        and not search
+        and (not categoryId or categoryId == "ALL")
+        and (not productType or productType.upper() == "ALL")
+    ):
         now = datetime.now(timezone.utc)
         featured_sections = (
             db.query(FeaturedSection)
@@ -131,7 +144,9 @@ def get_public_menu(
     return APIResponse(
         data={
             "tableName": qr.table_name or "",
+            "table_name": qr.table_name or "",
             "restaurant": {
+
                 "_id": restaurant.id if restaurant else qr.restaurant_id,
                 "name": restaurant.name if restaurant else "",
                 "logo": restaurant.logo if restaurant else "",
@@ -153,6 +168,7 @@ def get_public_menu(
                 {
                     "_id": c.id,
                     "name": c.name,
+                    "categoryType": c.category_type,
                     "sortOrder": c.sort_order,
                 }
                 for c in categories
@@ -166,6 +182,7 @@ def get_public_menu(
                     "product": {
                         "_id": item.product.id,
                         "name": item.product.name,
+                        "productType": item.product.product_type,
                         "description": item.product.description or "",
                         "image": item.product.image or "",
                         "prepTime": item.product.prep_time or "15-20 mins",
@@ -178,7 +195,21 @@ def get_public_menu(
                 }
                 for item in paginated_menu_items
             ],
+            "items": [
+                {
+                    "id": item.product.id,
+                    "_id": item.product.id,
+                    "name": item.product.name,
+                    "description": item.product.description or "",
+                    "price": float(item.price),
+                    "image": item.product.image or "",
+                    "category": item.product.category_id,
+                }
+                for item in paginated_menu_items
+                if item.product
+            ],
             "featuredSections": featured_sections_data,
+
             "meta": {
                 "total": total_items,
                 "page": page,

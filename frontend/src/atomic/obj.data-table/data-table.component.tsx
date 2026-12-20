@@ -13,6 +13,7 @@ export interface DataTableProps<T> {
   keyExtractor: (row: T) => string;
   isLoading?: boolean;
   emptyMessage?: string;
+  onRowClick?: (row: T) => void;
 }
 
 export function DataTable<T>({
@@ -21,58 +22,75 @@ export function DataTable<T>({
   keyExtractor,
   isLoading = false,
   emptyMessage = "No records found.",
+  onRowClick,
 }: DataTableProps<T>) {
   if (isLoading) {
     return (
-      <div className="w-full py-12 flex flex-col items-center justify-center space-y-3">
-        <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-slate-400">Loading data...</p>
+      <div className="w-full py-16 flex flex-col items-center justify-center space-y-3 bg-surface rounded-2xl border border-theme shadow-card">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-ink-muted font-medium">Loading data...</p>
       </div>
     );
   }
 
   if (!data || data.length === 0) {
     return (
-      <div className="w-full py-12 text-center text-sm text-slate-400 border border-dashed border-slate-800 rounded-xl">
+      <div className="w-full py-16 text-center text-sm text-ink-muted border border-dashed border-theme rounded-2xl bg-surface">
         {emptyMessage}
       </div>
     );
   }
 
   return (
-    <div className="w-full overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/50">
-      <table className="w-full text-left text-sm text-slate-200">
-        <thead className="bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800">
-          <tr>
-            {columns.map((col) => (
-              <th
-                key={col.key}
-                className={`px-4 py-3 ${
-                  col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
-                }`}
-              >
-                {col.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800">
-          {data.map((row) => (
-            <tr key={keyExtractor(row)} className="hover:bg-slate-800/40 transition-colors">
+    <div className="w-full overflow-hidden rounded-2xl border border-theme bg-surface shadow-card">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[14px] text-ink">
+          <thead className="bg-surface-muted text-[11px] font-bold uppercase tracking-wider text-ink-secondary border-b border-theme">
+            <tr>
               {columns.map((col) => (
-                <td
+                <th
                   key={col.key}
-                  className={`px-4 py-3.5 ${
-                    col.align === "right" ? "text-right" : col.align === "center" ? "text-center" : "text-left"
+                  className={`px-5 py-3.5 font-bold select-none ${
+                    col.align === "right"
+                      ? "text-right"
+                      : col.align === "center"
+                      ? "text-center"
+                      : "text-left"
                   }`}
                 >
-                  {col.render ? col.render(row) : (row as Record<string, any>)[col.key]}
-                </td>
+                  {col.header}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-theme-subtle">
+            {data.map((row) => (
+              <tr
+                key={keyExtractor(row)}
+                onClick={() => onRowClick?.(row)}
+                className={`hover:bg-surface-muted transition-colors duration-150 ${
+                  onRowClick ? "cursor-pointer" : ""
+                }`}
+              >
+                {columns.map((col) => (
+                  <td
+                    key={col.key}
+                    className={`px-5 py-3.5 ${
+                      col.align === "right"
+                        ? "text-right"
+                        : col.align === "center"
+                        ? "text-center"
+                        : "text-left"
+                    }`}
+                  >
+                    {col.render ? col.render(row) : (row as any)[col.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

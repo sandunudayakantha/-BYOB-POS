@@ -1,5 +1,7 @@
 import React from 'react';
-import Modal from '@/components/Modal';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Button } from '@/atomic/atm.button';
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
 
 interface PriceEditCellModalProps {
@@ -35,22 +37,22 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
     >
       {editingCell && (
         <form onSubmit={onSavePrice} className="space-y-4">
-          <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-xs space-y-1">
-            <p className="text-slate-500">
-              Menu Column: <strong className="text-slate-900 dark:text-white">{editingCell.menuName}</strong>
+          <div className="p-3 bg-surface-muted rounded-xl text-xs space-y-1 border border-theme">
+            <p className="text-ink-muted">
+              Menu Column: <strong className="text-ink">{editingCell.menuName}</strong>
             </p>
             {basePriceForCell !== undefined && baseMenu?._id !== editingCell.menuId && (
-              <p className="text-slate-500">
-                Base Menu Reference Price: <strong className="text-amber-600 dark:text-amber-400">LKR {Number(basePriceForCell).toFixed(2)}</strong>
+              <p className="text-ink-muted">
+                Base Menu Reference Price: <strong className="text-primary">LKR {Number(basePriceForCell).toFixed(2)}</strong>
               </p>
             )}
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-bold text-ink-secondary uppercase tracking-wider mb-1">
               Menu Item Price (LKR)
             </label>
-            <input
+            <Input
               type="number"
               step="0.01"
               min="0"
@@ -58,29 +60,31 @@ export const PriceEditCellModal: React.FC<PriceEditCellModalProps> = ({
               placeholder="e.g. 1250.00"
               value={editPriceInput}
               onChange={(e) => setEditPriceInput(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              className="font-bold text-base"
             />
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={isSaving}
-              className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition flex items-center justify-center gap-1.5 shadow-sm"
+              className="flex-1"
+              icon={PencilSquareIcon}
             >
-              <PencilSquareIcon className="w-4 h-4" />
               {isSaving ? 'Saving...' : editingCell.menuItemId ? 'Update Price' : 'Add to Menu'}
-            </button>
+            </Button>
 
             {editingCell.menuItemId && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => onRemoveItem(editingCell.menuItemId)}
                 disabled={isRemoving}
-                className="px-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold text-xs transition"
+                className="px-4 py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs"
               >
                 Remove
-              </button>
+              </Button>
             )}
           </div>
         </form>

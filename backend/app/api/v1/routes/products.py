@@ -14,6 +14,7 @@ service = ProductService()
 def list_products(
     branch_id: int | None = Query(None, alias="branchId"),
     category_id: int | None = Query(None, alias="categoryId"),
+    product_type: str | None = Query(None, alias="productType"),
     search: str | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=1000),
@@ -26,6 +27,7 @@ def list_products(
         current_user,
         branch_id=branch_id,
         category_id=category_id,
+        product_type=product_type,
         search=search,
         skip=skip,
         limit=limit,
@@ -53,16 +55,16 @@ async def create_product(
 def get_product(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_product_manage),
+    current_user: User = Depends(require_product_manage),
 ):
-    return APIResponse(data=service.get(db, item_id))
+    return APIResponse(data=service.get(db, item_id, user=current_user))
 
 @router.put("/{item_id}", response_model=APIResponse[ProductResponse])
 async def update_product(
     item_id: int,
     request: Request,
     db: Session = Depends(get_db),
-    _: User = Depends(require_product_manage),
+    current_user: User = Depends(require_product_manage),
 ):
     content_type = request.headers.get("content-type", "")
     if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
@@ -72,13 +74,13 @@ async def update_product(
         body = await request.json()
         data = ProductUpdate(**body)
 
-    return APIResponse(data=service.update(db, item_id, data), message="Product updated successfully")
+    return APIResponse(data=service.update(db, item_id, data, user=current_user), message="Product updated successfully")
 
 @router.delete("/{item_id}", response_model=APIResponse[None])
 def delete_product(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_product_manage),
+    current_user: User = Depends(require_product_manage),
 ):
-    service.delete(db, item_id)
+    service.delete(db, item_id, user=current_user)
     return APIResponse(data=None, message="Product deleted successfully")

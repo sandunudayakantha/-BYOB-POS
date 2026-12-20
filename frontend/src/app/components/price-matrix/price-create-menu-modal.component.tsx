@@ -1,6 +1,9 @@
 import React from 'react';
-import Modal from '@/components/Modal';
-import { FormInput, FormTextarea, FormSelect } from '@/components/FormFields';
+import { Modal } from '@/atomic/obj.modal';
+import { Input } from '@/atomic/atm.input';
+import { Select } from '@/atomic/atm.select';
+import { Textarea } from '@/atomic/atm.textarea';
+import { Button } from '@/atomic/atm.button';
 import { PlusIcon } from '@heroicons/react/24/outline';
 
 interface PriceCreateMenuModalProps {
@@ -30,7 +33,7 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
   setCreateFormData,
   onSubmit,
   isSubmitting,
-  menusCount,
+  menusCount: _menusCount,
 }) => {
   return (
     <Modal
@@ -39,7 +42,7 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
       title="Create New Menu"
     >
       <form onSubmit={onSubmit} className="space-y-4">
-        <FormInput
+        <Input
           label="Menu Name"
           placeholder="e.g. Lunch Specials, Weekend Brunch, UberEats"
           value={createFormData.name}
@@ -47,14 +50,14 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
           required
         />
 
-        <FormTextarea
+        <Textarea
           label="Description (Optional)"
           placeholder="Optional notes or details for this menu"
           value={createFormData.description}
           onChange={(e: any) => setCreateFormData({ ...createFormData, description: e.target.value })}
         />
 
-        <FormSelect
+        <Select
           label="Status"
           value={createFormData.status}
           onChange={(e: any) => setCreateFormData({ ...createFormData, status: e.target.value })}
@@ -64,20 +67,23 @@ export const PriceCreateMenuModal: React.FC<PriceCreateMenuModalProps> = ({
           ]}
         />
 
-        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+        <div className="pt-2 border-t border-theme text-xs text-ink-muted">
           <p>
-            ★ <span className="font-semibold text-slate-700 dark:text-slate-300">Note:</span> New menus are created as standard menus. You can designate this menu as the branch Base Menu anytime using the star (★) action button.
+            ★ <span className="font-semibold text-ink-secondary">Note:</span> New menus are created as standard menus. You can designate this menu as the branch Base Menu anytime using the star (★) action button.
           </p>
         </div>
 
-        <button
+        <Button
           type="submit"
+          variant="primary"
+          rounded="full"
           disabled={isSubmitting}
-          className="w-full py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition flex items-center justify-center gap-2 shadow-md"
+          isLoading={isSubmitting}
+          className="w-full font-bold shadow-none flex items-center justify-center gap-2"
         >
-          <PlusIcon className="w-4 h-4" />
-          {isSubmitting ? 'Creating Menu...' : 'Create Menu'}
-        </button>
+          <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+          <span>{isSubmitting ? 'Creating Menu...' : 'Create Menu'}</span>
+        </Button>
       </form>
     </Modal>
   );

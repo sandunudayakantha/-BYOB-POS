@@ -170,8 +170,10 @@ class PriceMatrixResponse(BaseModel):
     matrix: dict[str, dict[str, dict]]
 
 class AdjustPricesRequest(BaseModel):
-    percentage: float = 0.0
-    sourceMode: str = Field(default="BASE_MENU", alias="source_mode")
+    model_config = ConfigDict(populate_by_name=True)
+
+    percentage: float = Field(default=0.0, ge=-100.0, le=1000.0, allow_inf_nan=False)
+    sourceMode: str = Field(default="BASE_MENU", alias="source_mode", max_length=50)
 
     @model_validator(mode="before")
     @classmethod
@@ -182,7 +184,9 @@ class AdjustPricesRequest(BaseModel):
         return data
 
 class FillMissingRequest(BaseModel):
-    percentage: float = 0.0
+    model_config = ConfigDict(populate_by_name=True)
+
+    percentage: float = Field(default=0.0, ge=-100.0, le=1000.0, allow_inf_nan=False)
     overwriteExisting: bool = Field(default=False, alias="overwrite_existing")
 
     @model_validator(mode="before")

@@ -40,25 +40,28 @@ def create_featured(
 def get_featured(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_featured_manage),
+    current_user: User = Depends(require_featured_manage),
 ):
-    return APIResponse(data=service.get(db, item_id))
+    return APIResponse(data=service.get(db, item_id, user=current_user))
 
 @router.put("/{item_id}", response_model=APIResponse[FeaturedSectionResponse])
 def update_featured(
     item_id: int,
     data: FeaturedSectionUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_featured_manage),
+    current_user: User = Depends(require_featured_manage),
 ):
-    return APIResponse(data=service.update_section(db, item_id, data), message="Featured section updated successfully")
+    return APIResponse(
+        data=service.update_section(db, item_id, data, user=current_user),
+        message="Featured section updated successfully",
+    )
 
 
 @router.delete("/{item_id}", response_model=APIResponse[None])
 def delete_featured(
     item_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_featured_manage),
+    current_user: User = Depends(require_featured_manage),
 ):
-    service.delete(db, item_id)
+    service.delete(db, item_id, user=current_user)
     return APIResponse(data=None, message="Featured section deleted successfully")

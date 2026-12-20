@@ -1,6 +1,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
-from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from app.models.branch import Branch
     from app.models.category import Category
     from app.models.featured import FeaturedSectionProduct
+    from app.models.inventory import ProductRecipeItem
     from app.models.menu import MenuItem
     from app.models.restaurant import Restaurant
 
@@ -20,6 +21,9 @@ class Product(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), nullable=False, index=True)
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    product_type: Mapped[str] = mapped_column(String(20), default="FOOD", nullable=False, index=True)
+    print_station: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    print_stations: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, default="", nullable=True)
     image: Mapped[str | None] = mapped_column(String(500), default="", nullable=True)
     prep_time: Mapped[str | None] = mapped_column(String(50), default="15-20 mins", nullable=True)
@@ -33,3 +37,7 @@ class Product(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     featured_associations: Mapped[list[FeaturedSectionProduct]] = relationship(
         back_populates="product", cascade="all, delete-orphan"
     )
+    recipe_items: Mapped[list[ProductRecipeItem]] = relationship(
+        back_populates="product", cascade="all, delete-orphan"
+    )
+

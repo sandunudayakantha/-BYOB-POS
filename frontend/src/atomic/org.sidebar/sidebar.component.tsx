@@ -21,14 +21,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   footer,
 }) => {
   return (
-    <aside className="w-64 min-h-screen bg-slate-950 border-r border-slate-800 flex flex-col justify-between">
+    <aside className="w-64 min-h-screen bg-surface border-r border-theme flex flex-col justify-between">
       <div>
-        <div className="p-6 border-b border-slate-800/80">
-          <h2 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="p-6 border-b border-theme-subtle">
+          <h2 className="text-xl font-bold tracking-tight text-ink flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
             {title}
           </h2>
-          {subtitle && <p className="text-xs text-slate-400 mt-1 font-medium">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-ink-muted mt-1 font-medium">{subtitle}</p>}
         </div>
 
         <nav className="p-4 space-y-1">
@@ -37,10 +37,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.path}
               to={item.path}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                   isActive
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+                    ? "bg-primary-subtle text-primary"
+                    : "text-ink-secondary hover:text-ink hover:bg-surface-hover"
                 }`
               }
             >

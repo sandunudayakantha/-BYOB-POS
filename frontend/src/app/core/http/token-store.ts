@@ -1,32 +1,36 @@
 /**
  * Unified Access Token Store (Single source of truth)
- * Supports in-memory caching with sessionStorage backup across tab refreshes.
+ * Stores short-lived access JWTs strictly in JS closure memory (never in localStorage or sessionStorage)
+ * to prevent token exfiltration via XSS or browser storage inspection.
+ * Tab reloads silently re-hydrate via the backend HttpOnly refresh_token cookie.
  */
-const SESSION_ACCESS_TOKEN_KEY = 'byob_pos_access_token';
+const LEGACY_SESSION_ACCESS_TOKEN_KEY = 'byob_pos_access_token';
 
-let _accessToken: string | null = (typeof window !== 'undefined' ? sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY) : null);
+let _accessToken: string | null = null;
+
+if (typeof window !== 'undefined') {
+  try {
+    window.sessionStorage.removeItem(LEGACY_SESSION_ACCESS_TOKEN_KEY);
+  } catch {
+    // Ignore storage access errors in restricted browsing modes
+  }
+}
 
 export const setAccessToken = (token: string | null): void => {
   _accessToken = token;
-  if (typeof window !== 'undefined') {
-    if (token) {
-      sessionStorage.setItem(SESSION_ACCESS_TOKEN_KEY, token);
-    } else {
-      sessionStorage.removeItem(SESSION_ACCESS_TOKEN_KEY);
-    }
-  }
 };
 
 export const getAccessToken = (): string | null => {
-  if (!_accessToken && typeof window !== 'undefined') {
-    _accessToken = sessionStorage.getItem(SESSION_ACCESS_TOKEN_KEY);
-  }
   return _accessToken;
 };
 
 export const clearAccessToken = (): void => {
   _accessToken = null;
   if (typeof window !== 'undefined') {
-    sessionStorage.removeItem(SESSION_ACCESS_TOKEN_KEY);
+    try {
+      window.sessionStorage.removeItem(LEGACY_SESSION_ACCESS_TOKEN_KEY);
+    } catch {
+      // Ignore storage errors
+    }
   }
 };

@@ -1,1 +1,1 @@
-export * from './modal.component';
+export { Modal, default, type ModalProps } from './modal.component';

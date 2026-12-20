@@ -11,7 +11,7 @@ export const SearchBar = ({
 }) => {
   return (
     <div className={`relative flex items-center ${className}`}>
-      <MagnifyingGlassIcon className="absolute left-3.5 h-4 w-4 text-slate-400 pointer-events-none" />
+      <MagnifyingGlassIcon className="absolute left-3.5 h-4 w-4 text-ink-muted pointer-events-none" />
       <Input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -22,7 +22,7 @@ export const SearchBar = ({
         <button
           type="button"
           onClick={onClear}
-          className="absolute right-3 p-0.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-600 transition"
+          className="absolute right-3 p-0.5 rounded-full hover:bg-surface-hover text-ink-muted hover:text-ink transition"
         >
           <XMarkIcon className="h-4 w-4" />
         </button>
