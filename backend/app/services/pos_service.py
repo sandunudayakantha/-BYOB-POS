@@ -1295,6 +1295,8 @@ class PosService:
                 )
                 if not approval or approval.status != "APPROVED":
                     raise BadRequestException("Manager OTP approval is not valid or not yet verified")
+                if not (approval.reason or "").startswith("VOID_BILL:"):
+                    raise AuthorizationException("This OTP approval is not valid for voiding a checked-out bill")
                 approval.status = "USED"
 
             inventory_service.restore_inventory_for_voided_order(
@@ -1398,6 +1400,8 @@ class PosService:
             )
             if not approval or approval.status != "APPROVED":
                 raise BadRequestException("Discount approval is not valid or not yet approved")
+            if (approval.reason or "").startswith("VOID_BILL:"):
+                raise AuthorizationException("A void-bill OTP approval cannot be used as a discount")
 
             discount_type = approval.discount_type
             discount_value = approval.discount_value
@@ -1479,6 +1483,7 @@ class PosService:
         branch_id: int | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
+        include_held: bool = False,
         skip: int = 0,
         limit: int = 20,
     ) -> tuple[int, list[dict]]:
@@ -1486,6 +1491,8 @@ class PosService:
             PosOrder.status == "VOIDED",
             PosOrder.is_deleted == False,
         )
+        if not include_held:
+            query = query.filter(PosOrder.paid_at.isnot(None))
         if branch_id:
             self._verify_branch_access(db, branch_id, current_user)
             query = query.filter(PosOrder.branch_id == branch_id)

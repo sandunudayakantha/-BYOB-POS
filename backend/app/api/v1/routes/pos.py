@@ -359,13 +359,21 @@ def list_voided_orders(
     branchId: Optional[int] = Query(default=None, gt=0),
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
+    includeHeld: bool = Query(default=False),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_permission(FINANCE_MANAGE, POS_ACCESS)),
 ):
     total, items = service.list_voided_orders(
-        db, current_user, branch_id=branchId, date_from=dateFrom, date_to=dateTo, skip=skip, limit=limit
+        db,
+        current_user,
+        branch_id=branchId,
+        date_from=dateFrom,
+        date_to=dateTo,
+        include_held=includeHeld,
+        skip=skip,
+        limit=limit,
     )
     return APIResponse(
         data=PaginatedData(items=items, total=total, skip=skip, limit=limit),

@@ -1,0 +1,22 @@
+# OS metadata
+.DS_Store
+**/.DS_Store
+
+# IDE / Editor configs
+.idea/
+pos/.idea/
+.vscode/
+
+# Unused third-party HTML template bundle
+main-files/
+
+# Python / Backend
+__pycache__/
+*.py[cod]
+.venv/
+*.env
+!.env.example
+
+# Node / Frontend
+node_modules/
+dist/
