@@ -6,6 +6,7 @@ import { Tabs } from '@/atomic/mol.tabs';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
 import { Badge } from '@/atomic/atm.badge';
@@ -25,6 +26,7 @@ import type {
 
 export const PrintRoutingPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
 
   const {
@@ -83,14 +85,19 @@ export const PrintRoutingPage: React.FC = () => {
     }
   };
 
-  const handleDeleteStation = async (id: number, name: string) => {
-    if (!window.confirm(`Delete print station "${name}"?`)) return;
-    try {
-      await deleteStation(id);
-      toast.success('Print station removed.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Cannot delete station.');
-    }
+  const handleDeleteStation = (id: number, name: string) => {
+    confirm({
+      title: 'Delete Print Station',
+      message: `Delete print station "${name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Print station removed.',
+      errorMessage: 'Cannot delete station.',
+      onConfirm: async () => {
+        await deleteStation(id);
+      },
+    });
   };
 
   const handleToggleProductStation = async (
@@ -431,6 +438,7 @@ export const PrintRoutingPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+      {confirmDialog}
     </div>
   );
 };

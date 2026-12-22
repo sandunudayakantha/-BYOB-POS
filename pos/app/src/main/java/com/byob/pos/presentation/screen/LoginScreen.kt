@@ -38,6 +38,7 @@ import com.byob.pos.R
 import com.byob.pos.core.ui.atomic.atoms.PosButton
 import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosTextField
+import com.byob.pos.core.ui.atomic.molecules.PosInputDialog
 import com.byob.pos.core.ui.theme.PosColors
 import com.byob.pos.presentation.viewmodel.AuthState
 import com.byob.pos.presentation.viewmodel.AuthViewModel
@@ -291,19 +292,18 @@ fun LoginScreen(viewModel: AuthViewModel) {
 
     if (showServerDialog) {
         var draftUrl by remember { mutableStateOf(serverUrl) }
-        AlertDialog(
+        PosInputDialog(
+            title = "Server Settings",
             onDismissRequest = { showServerDialog = false },
-            containerColor = PosColors.Surface,
-            title = { Text("Server Settings", color = PosColors.Ink, fontWeight = FontWeight.Bold) },
-            text = {
-                PosTextField(
-                    value = draftUrl,
-                    onValueChange = { draftUrl = it },
-                    label = "Backend API URL",
-                    placeholder = "https://api.byobpos.com/api/v1/"
+            minWidth = 360.dp,
+            maxWidth = 480.dp,
+            footer = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { showServerDialog = false }
                 )
-            },
-            confirmButton = {
+                Spacer(Modifier.width(8.dp))
                 PosButton(
                     text = "Save",
                     onClick = {
@@ -314,14 +314,14 @@ fun LoginScreen(viewModel: AuthViewModel) {
                         }
                     }
                 )
-            },
-            dismissButton = {
-                PosButton(
-                    text = "Cancel",
-                    variant = PosButtonVariant.SECONDARY,
-                    onClick = { showServerDialog = false }
-                )
             }
-        )
+        ) {
+            PosTextField(
+                value = draftUrl,
+                onValueChange = { draftUrl = it },
+                label = "Backend API URL",
+                placeholder = "https://api.byobpos.com/api/v1/"
+            )
+        }
     }
 }

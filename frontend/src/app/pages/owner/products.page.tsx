@@ -14,6 +14,7 @@ import { ProductFormModal } from '@/app/components/products/product-form-modal.c
 import { ProductRecipeModal } from '@/app/components/products/product-recipe-modal.component';
 import { buildProductColumns } from '@/app/components/products/product-table-columns';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
@@ -28,6 +29,7 @@ export interface ProductsPageProps {
 export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) => {
   const queryClient = useQueryClient();
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   // Modals state
@@ -178,16 +180,21 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     }
   };
 
-  const handleDelete = async (prod: ProductModel) => {
-    if (!window.confirm(`Delete ${prod.name}?`)) return;
-    try {
-      await deleteProduct({ productId: prod.id });
-      toast.success('Product deleted.');
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete product.');
-    }
+  const handleDelete = (prod: ProductModel) => {
+    confirm({
+      title: 'Delete Product',
+      message: `Are you sure you want to delete "${prod.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Product deleted.',
+      errorMessage: 'Failed to delete product.',
+      onConfirm: async () => {
+        await deleteProduct({ productId: prod.id });
+        queryClient.invalidateQueries({ queryKey: ['products'] });
+        queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      },
+    });
   };
 
   const columns = buildProductColumns({
@@ -361,6 +368,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           branchId={branchId}
         />
       )}
+      {confirmDialog}
     </div>
   );
 };

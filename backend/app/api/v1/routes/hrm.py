@@ -4,29 +4,44 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, require_any_permission
+from app.api.deps import get_current_user, get_db, require_any_permission
 from app.api.permissions import HRM_MANAGE
 from app.models.user import User
 from app.schemas.common import APIResponse
 from app.schemas.hrm import (
+    HrmAutoFillResult,
     HrmBulkRosterAssign,
     HrmCopyWeekRequest,
+    HrmGapItem,
     HrmHolidayTypeCreate,
     HrmHolidayTypeResponse,
     HrmHolidayTypeUpdate,
+    HrmMonthlyRosterResponse,
+    HrmMonthlyRosterUpsert,
+    HrmMyRosterBundle,
+    HrmOffSwapCreate,
+    HrmOffSwapRespond,
+    HrmOffSwapResponse,
+    HrmOffSwapReview,
     HrmRolePolicyResponse,
     HrmRolePolicyUpsert,
     HrmRosterEntryResponse,
+    HrmRosterRequestCreate,
+    HrmRosterRequestResponse,
     HrmRosterUpsert,
     HrmShiftCreate,
     HrmShiftResponse,
     HrmShiftUpdate,
+    HrmStaffingRequirementCreate,
+    HrmStaffingRequirementResponse,
     UserLeaveBalanceItem,
 )
+from app.services.hrm_planning_service import HrmPlanningService
 from app.services.hrm_service import HrmService
 
 router = APIRouter()
 service = HrmService()
+planning_service = HrmPlanningService()
 
 
 # ----------------- Shifts -----------------
@@ -193,3 +208,255 @@ def get_leave_balances(
         data=service.get_leave_balances(db, current_user, month_date=monthDate),
         message="Leave balances retrieved",
     )
+
+
+# ----------------- Monthly Roster Lifecycle (Admin) -----------------
+@router.get("/monthly-rosters", response_model=APIResponse[list[HrmMonthlyRosterResponse]])
+def list_monthly_rosters(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.list_monthly_rosters(db, current_user, branch_id=branchId),
+        message="Monthly rosters retrieved",
+    )
+
+
+@router.put("/monthly-rosters", response_model=APIResponse[HrmMonthlyRosterResponse])
+def upsert_monthly_roster(
+    payload: HrmMonthlyRosterUpsert,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.upsert_monthly_roster(db, current_user, payload),
+        message=f"Monthly roster {payload.month_year} set to {payload.status}",
+    )
+
+
+@router.delete("/monthly-rosters/{monthly_roster_id}", response_model=APIResponse[None])
+def delete_monthly_roster(
+    monthly_roster_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    planning_service.delete_monthly_roster(db, current_user, monthly_roster_id)
+    return APIResponse(data=None, message="Monthly roster removed")
+
+
+@router.get(
+    "/monthly-rosters/{monthly_roster_id}/requests",
+    response_model=APIResponse[list[HrmRosterRequestResponse]],
+)
+def list_month_requests(
+    monthly_roster_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.list_all_requests_for_month(db, current_user, monthly_roster_id),
+        message="Roster requests retrieved",
+    )
+
+
+@router.get(
+    "/monthly-rosters/{monthly_roster_id}/gaps",
+    response_model=APIResponse[list[HrmGapItem]],
+)
+def get_month_gaps(
+    monthly_roster_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.compute_gaps(db, current_user, monthly_roster_id),
+        message="Staffing gaps computed",
+    )
+
+
+@router.post(
+    "/monthly-rosters/{monthly_roster_id}/auto-fill",
+    response_model=APIResponse[HrmAutoFillResult],
+)
+def auto_fill_month(
+    monthly_roster_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    res = planning_service.auto_fill_month(db, current_user, monthly_roster_id)
+    return APIResponse(
+        data=res,
+        message=f"Auto-filled {res.assigned_count} shift(s), approved {res.approved_off_count} off(s)",
+    )
+
+
+# ----------------- Staffing Requirements (Admin) -----------------
+@router.get(
+    "/staffing-requirements",
+    response_model=APIResponse[list[HrmStaffingRequirementResponse]],
+)
+def list_staffing_requirements(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.list_staffing_requirements(db, current_user, branch_id=branchId),
+        message="Staffing requirements retrieved",
+    )
+
+
+@router.post(
+    "/staffing-requirements",
+    response_model=APIResponse[HrmStaffingRequirementResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_staffing_requirement(
+    payload: HrmStaffingRequirementCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.create_staffing_requirement(db, current_user, payload),
+        message="Staffing requirement saved",
+    )
+
+
+@router.delete("/staffing-requirements/{req_id}", response_model=APIResponse[None])
+def delete_staffing_requirement(
+    req_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    planning_service.delete_staffing_requirement(db, current_user, req_id)
+    return APIResponse(data=None, message="Staffing requirement removed")
+
+
+# ----------------- Self-Service My Roster (All Staff) -----------------
+@router.get("/my-roster/months", response_model=APIResponse[list[HrmMonthlyRosterResponse]])
+def list_my_visible_months(
+    branchId: Optional[int] = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.list_visible_months_for_staff(db, current_user, branch_id=branchId),
+        message="Available roster months retrieved",
+    )
+
+
+@router.get("/my-roster", response_model=APIResponse[HrmMyRosterBundle])
+def get_my_roster(
+    month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
+    branchId: Optional[int] = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.get_my_roster(db, current_user, month, branch_id=branchId),
+        message="My roster retrieved",
+    )
+
+
+@router.post(
+    "/my-roster/requests",
+    response_model=APIResponse[HrmRosterRequestResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_my_roster_request(
+    payload: HrmRosterRequestCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.create_my_roster_request(db, current_user, payload),
+        message="Roster marking saved",
+    )
+
+
+@router.delete("/my-roster/requests/{req_id}", response_model=APIResponse[None])
+def delete_my_roster_request(
+    req_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    planning_service.delete_my_roster_request(db, current_user, req_id)
+    return APIResponse(data=None, message="Roster marking removed")
+
+
+# ----------------- Mutual Off-Day Swaps (Same Role) -----------------
+@router.get("/swaps", response_model=APIResponse[list[HrmOffSwapResponse]])
+def list_my_swaps(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.list_swaps(db, current_user, include_all=False),
+        message="Swap requests retrieved",
+    )
+
+
+@router.get("/swaps/all", response_model=APIResponse[list[HrmOffSwapResponse]])
+def list_all_swaps(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.list_swaps(db, current_user, include_all=True),
+        message="All swap requests retrieved",
+    )
+
+
+@router.post(
+    "/swaps",
+    response_model=APIResponse[HrmOffSwapResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+def create_swap_request(
+    payload: HrmOffSwapCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.create_swap_request(db, current_user, payload),
+        message="Swap request sent to coworker",
+    )
+
+
+@router.post("/swaps/{swap_id}/respond", response_model=APIResponse[HrmOffSwapResponse])
+def respond_to_swap(
+    swap_id: int,
+    payload: HrmOffSwapRespond,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return APIResponse(
+        data=planning_service.respond_to_swap(db, current_user, swap_id, payload.action),
+        message=f"Swap request {payload.action.lower()}ed",
+    )
+
+
+@router.post("/swaps/{swap_id}/review", response_model=APIResponse[HrmOffSwapResponse])
+def review_swap(
+    swap_id: int,
+    payload: HrmOffSwapReview,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_any_permission(HRM_MANAGE)),
+):
+    return APIResponse(
+        data=planning_service.review_swap_by_admin(
+            db, current_user, swap_id, payload.action, payload.admin_note
+        ),
+        message=f"Swap request {payload.action.lower()}ed",
+    )
+
+
+@router.delete("/swaps/{swap_id}", response_model=APIResponse[None])
+def cancel_swap(
+    swap_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    planning_service.cancel_swap(db, current_user, swap_id)
+    return APIResponse(data=None, message="Swap request cancelled")

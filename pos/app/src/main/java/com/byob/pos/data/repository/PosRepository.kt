@@ -83,7 +83,9 @@ class PosRepository(
             val catalog = PosCatalog(
                 branchId = branchId,
                 branchName = "",
-                menus = dto.menus.map { PosMenuInfo(it.id, it.name, it.isBaseMenu) },
+                menus = dto.menus.map {
+                    PosMenuInfo(it.id, it.name, it.isBaseMenu, it.applyServiceCharge)
+                },
                 activeMenuId = dto.activeMenuId,
                 categories = dto.categories.map {
                     PosCategory(it.id, it.name, it.categoryType, it.printStations)
@@ -178,6 +180,7 @@ class PosRepository(
         menuId: Int,
         customerId: Int?,
         tableLabel: String,
+        applyServiceCharge: Boolean? = null,
         items: List<CartItem>
     ): Result<PosOrder> = runCatching {
         val serverOrderId = orderId?.takeIf { it > 0 }
@@ -192,6 +195,7 @@ class PosRepository(
                     menuId = menuId,
                     customerId = serverCustomerId,
                     tableLabel = tableLabel.trim(),
+                    applyServiceCharge = applyServiceCharge,
                     items = items.map { PosOrderItemInputDto(it.product.productId, it.quantity, it.notes) }
                 )
             ).data ?: error("Failed to hold bill")
@@ -295,6 +299,7 @@ class PosRepository(
         tableLabel: String,
         paymentMethod: String,
         discountApprovalId: Int?,
+        applyServiceCharge: Boolean? = null,
         items: List<CartItem>
     ): Result<PosOrder> = runCatching {
         val serverOrderId = orderId?.takeIf { it > 0 }
@@ -313,6 +318,7 @@ class PosRepository(
                     paymentMethod = paymentMethod,
                     discountApprovalId = discountApprovalId,
                     idempotencyKey = idemKey,
+                    applyServiceCharge = applyServiceCharge,
                     items = items.map { PosOrderItemInputDto(it.product.productId, it.quantity, it.notes) }
                 )
             ).data ?: error("Checkout failed")
@@ -605,6 +611,9 @@ class PosRepository(
     private fun VenueSpaceDto.toSpaceDomain() = VenueSpace(
         id = id,
         branchId = branchId,
+        parentId = parentId,
+        parentName = parentName,
+        breadcrumb = breadcrumb ?: name,
         name = name,
         spaceType = spaceType,
         capacity = capacity,

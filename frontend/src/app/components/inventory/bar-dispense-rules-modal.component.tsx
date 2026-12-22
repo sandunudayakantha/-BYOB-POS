@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
 import { Button } from '@/atomic/atm.button';
@@ -40,6 +41,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
   isUpdating,
 }) => {
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+  const { confirm, confirmDialog } = useConfirmAction();
   const [isAddingNew, setIsAddingNew] = useState(false);
 
   // Form states
@@ -162,14 +164,19 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
     }
   };
 
-  const handleDelete = async (ruleId: number, name: string) => {
-    if (!window.confirm(`Delete global bar dispense rule for "${name}"?`)) return;
-    try {
-      await onDeleteRule(ruleId);
-      toast.success(`Rule for "${name}" removed`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete rule');
-    }
+  const handleDelete = (ruleId: number, name: string) => {
+    confirm({
+      title: 'Delete Bar Dispense Rule',
+      message: `Delete global bar dispense rule for "${name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: `Rule for "${name}" removed.`,
+      errorMessage: 'Failed to delete rule.',
+      onConfirm: async () => {
+        await onDeleteRule(ruleId);
+      },
+    });
   };
 
   if (!isOpen) return null;
@@ -506,6 +513,7 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
           </div>
         )}
       </div>
+      {confirmDialog}
     </Modal>
   );
 };

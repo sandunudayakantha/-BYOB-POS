@@ -19,6 +19,7 @@ from app.schemas.booking import (
     VenueBookingUpdate,
     VenueSpaceCreate,
     VenueSpaceResponse,
+    VenueSpaceTreeNode,
     VenueSpaceUpdate,
 )
 from app.services.finance_service import FinanceService
@@ -149,6 +150,205 @@ class BookingService:
             ]
         return spaces
 
+    def _validate_parent_hierarchy(
+        self,
+        db: Session,
+        restaurant_id: int,
+        branch_id: int,
+        space_type: str,
+        parent_id: Optional[int],
+        self_id: Optional[int] = None,
+        require_parent: bool = False,
+    ) -> None:
+        if space_type == "FLOOR":
+            if parent_id is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="A FLOOR must be a top-level space and cannot have a parent",
+                )
+            return
+
+        if parent_id is None:
+            if require_parent:
+                expected = "an AREA" if space_type == "TABLE" else "a FLOOR or AREA" if space_type in ("ROOM", "VIP_ROOM") else "a FLOOR"
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"First create a floor, then assign this {space_type} under {expected}.",
+                )
+            return
+
+        if self_id is not None and parent_id == self_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A space cannot be its own parent",
+            )
+
+        parent = (
+            db.query(VenueSpace)
+            .filter(
+                VenueSpace.id == parent_id,
+                VenueSpace.restaurant_id == restaurant_id,
+                VenueSpace.branch_id == branch_id,
+                VenueSpace.is_deleted == False,
+            )
+            .first()
+        )
+        if not parent:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Parent space not found in this branch",
+            )
+
+        # Prevent circular references when updating an existing space
+        if self_id is not None:
+            curr = parent
+            visited = {self_id}
+            while curr is not None:
+                if curr.id in visited:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Circular hierarchy detected",
+                    )
+                visited.add(curr.id)
+                if curr.parent_id is None:
+                    break
+                curr = (
+                    db.query(VenueSpace)
+                    .filter(VenueSpace.id == curr.parent_id, VenueSpace.is_deleted == False)
+                    .first()
+                )
+
+        allowed_parents: dict[str, set[str]] = {
+            "AREA": {"FLOOR"},
+            "OUTDOOR": {"FLOOR"},
+            "LOUNGE": {"FLOOR"},
+            "ROOM": {"FLOOR", "AREA", "OUTDOOR", "LOUNGE"},
+            "VIP_ROOM": {"FLOOR", "AREA", "OUTDOOR", "LOUNGE"},
+            "TABLE": {"AREA", "OUTDOOR", "LOUNGE"},
+        }
+        allowed = allowed_parents.get(space_type, set())
+        if allowed and parent.space_type not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"{space_type} cannot be placed under {parent.space_type}. Allowed parents: {', '.join(sorted(allowed))}",
+            )
+
+    def _build_space_lookup(
+        self, db: Session, restaurant_id: int, branch_id: Optional[int] = None
+    ) -> dict[int, VenueSpace]:
+        q = db.query(VenueSpace).filter(
+            VenueSpace.restaurant_id == restaurant_id,
+            VenueSpace.is_deleted == False,
+        )
+        if branch_id is not None:
+            q = q.filter(VenueSpace.branch_id == branch_id)
+        return {s.id: s for s in q.all()}
+
+    def _get_hierarchy_maps(
+        self, space_map: dict[int, VenueSpace]
+    ) -> tuple[dict[int, list[int]], dict[int, list[int]]]:
+        children_map: dict[int, list[int]] = {sid: [] for sid in space_map}
+        for s in space_map.values():
+            if s.parent_id and s.parent_id in space_map:
+                children_map[s.parent_id].append(s.id)
+
+        ancestors_map: dict[int, list[int]] = {}
+        for sid in space_map:
+            ancs: list[int] = []
+            curr_id = space_map[sid].parent_id
+            seen = {sid}
+            while curr_id and curr_id in space_map and curr_id not in seen:
+                seen.add(curr_id)
+                ancs.append(curr_id)
+                curr_id = space_map[curr_id].parent_id
+            ancestors_map[sid] = ancs
+
+        descendants_map: dict[int, list[int]] = {}
+        for sid in space_map:
+            descs: list[int] = []
+            stack = list(children_map.get(sid, []))
+            seen = {sid}
+            while stack:
+                cid = stack.pop()
+                if cid in seen:
+                    continue
+                seen.add(cid)
+                descs.append(cid)
+                stack.extend(children_map.get(cid, []))
+            descendants_map[sid] = descs
+
+        return ancestors_map, descendants_map
+
+    def _to_space_response(
+        self, space: VenueSpace, space_map: dict[int, VenueSpace] | None = None
+    ) -> VenueSpaceResponse:
+        parent_name = None
+        breadcrumb = space.name
+        if space_map:
+            parts = [space.name]
+            curr_id = space.parent_id
+            seen = {space.id}
+            while curr_id and curr_id in space_map and curr_id not in seen:
+                seen.add(curr_id)
+                p = space_map[curr_id]
+                if parent_name is None:
+                    parent_name = p.name
+                parts.append(p.name)
+                curr_id = p.parent_id
+            parts.reverse()
+            breadcrumb = " › ".join(parts)
+        return VenueSpaceResponse(
+            id=space.id,
+            restaurant_id=space.restaurant_id,
+            branch_id=space.branch_id,
+            parent_id=space.parent_id,
+            name=space.name,
+            space_type=space.space_type,
+            capacity=space.capacity,
+            condition=space.condition,
+            features=list(space.features or []),
+            images=list(space.images or []),
+            minimum_spend=float(space.minimum_spend or 0),
+            description=space.description or "",
+            is_active=space.is_active,
+            parent_name=parent_name,
+            breadcrumb=breadcrumb,
+        )
+
+    def get_spaces_tree(
+        self,
+        db: Session,
+        user: User,
+        branch_id: Optional[int] = None,
+        include_inactive: bool = False,
+    ) -> list[VenueSpaceTreeNode]:
+        restaurant_id = self._resolve_restaurant_id(user)
+        effective_branch = self._validate_branch_access(db, user, restaurant_id, branch_id)
+        q = db.query(VenueSpace).filter(
+            VenueSpace.restaurant_id == restaurant_id,
+            VenueSpace.is_deleted == False,
+        )
+        if effective_branch is not None:
+            q = q.filter(VenueSpace.branch_id == effective_branch)
+        if not include_inactive:
+            q = q.filter(VenueSpace.is_active == True)
+
+        spaces = q.order_by(VenueSpace.space_type.asc(), VenueSpace.name.asc()).all()
+        space_map = {s.id: s for s in spaces}
+        nodes: dict[int, VenueSpaceTreeNode] = {}
+        for s in spaces:
+            base = self._to_space_response(s, space_map)
+            nodes[s.id] = VenueSpaceTreeNode(**base.model_dump(), children=[])
+
+        roots: list[VenueSpaceTreeNode] = []
+        for s in spaces:
+            node = nodes[s.id]
+            if s.parent_id and s.parent_id in nodes:
+                nodes[s.parent_id].children.append(node)
+            else:
+                roots.append(node)
+        return roots
+
     def create_space(
         self, db: Session, user: User, payload: VenueSpaceCreate
     ) -> VenueSpace:
@@ -162,15 +362,25 @@ class BookingService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="branch_id is required",
             )
+        self._validate_parent_hierarchy(
+            db,
+            restaurant_id,
+            effective_branch,
+            payload.space_type,
+            payload.parent_id,
+            require_parent=True,
+        )
 
         space = VenueSpace(
             restaurant_id=restaurant_id,
             branch_id=effective_branch,
+            parent_id=payload.parent_id,
             name=payload.name.strip(),
             space_type=payload.space_type,
             capacity=payload.capacity,
             condition=payload.condition,
             features=self._normalize_features(payload.features),
+            images=list(payload.images or []),
             minimum_spend=Decimal(str(payload.minimum_spend)),
             description=payload.description.strip(),
             is_active=payload.is_active,
@@ -200,16 +410,24 @@ class BookingService:
             )
         self._validate_branch_access(db, user, restaurant_id, space.branch_id)
 
+        if payload.parent_id is not None or payload.space_type is not None:
+            next_type = payload.space_type if payload.space_type is not None else space.space_type
+            next_parent = payload.parent_id if payload.parent_id is not None else space.parent_id
+            self._validate_parent_hierarchy(
+                db, restaurant_id, space.branch_id, next_type, next_parent, self_id=space.id
+            )
+            space.space_type = next_type
+            space.parent_id = next_parent
         if payload.name is not None:
             space.name = payload.name.strip()
-        if payload.space_type is not None:
-            space.space_type = payload.space_type
         if payload.capacity is not None:
             space.capacity = payload.capacity
         if payload.condition is not None:
             space.condition = payload.condition.strip()
         if payload.features is not None:
             space.features = self._normalize_features(payload.features)
+        if payload.images is not None:
+            space.images = list(payload.images)
         if payload.minimum_spend is not None:
             space.minimum_spend = Decimal(str(payload.minimum_spend))
         if payload.description is not None:
@@ -358,23 +576,43 @@ class BookingService:
         opt.is_active = False
         db.commit()
 
-    # ----------------- Overlap & Availability -----------------
-    def _find_overlapping_bookings(
+    # ----------------- Overlap, Hierarchy Locking & Availability -----------------
+    def _lock_and_find_overlapping_bookings(
         self,
         db: Session,
         restaurant_id: int,
+        branch_id: int,
         space_id: int,
         booking_date: date,
         start_time: time,
         end_time: time,
         exclude_booking_id: Optional[int] = None,
     ) -> list[VenueBooking]:
+        """ACID-safe conflict detection using deterministic sorted row-level FOR UPDATE locks.
+        Prevents concurrent double-booking across the target space, all its ancestors (parent Area/Floor),
+        and all its descendants (child Areas/Rooms/Tables) with zero deadlock risk.
+        """
+        space_map = self._build_space_lookup(db, restaurant_id, branch_id)
+        ancestors_map, descendants_map = self._get_hierarchy_maps(space_map)
+        conflict_ids = sorted(
+            {space_id} | set(ancestors_map.get(space_id, [])) | set(descendants_map.get(space_id, []))
+        )
+
+        # Acquire PostgreSQL row locks in ascending ID order (no-op on SQLite)
+        (
+            db.query(VenueSpace.id)
+            .filter(VenueSpace.id.in_(conflict_ids))
+            .order_by(VenueSpace.id.asc())
+            .with_for_update()
+            .all()
+        )
+
         q = (
             db.query(VenueBooking)
             .options(joinedload(VenueBooking.space), joinedload(VenueBooking.created_by))
             .filter(
                 VenueBooking.restaurant_id == restaurant_id,
-                VenueBooking.space_id == space_id,
+                VenueBooking.space_id.in_(conflict_ids),
                 VenueBooking.booking_date == booking_date,
                 VenueBooking.is_deleted == False,
                 VenueBooking.status.in_(ACTIVE_BOOKING_STATUSES),
@@ -426,13 +664,15 @@ class BookingService:
         if not spaces:
             return []
 
-        space_ids = [s.id for s in spaces]
+        all_space_map = self._build_space_lookup(db, restaurant_id, branch_id)
+        ancestors_map, descendants_map = self._get_hierarchy_maps(all_space_map)
+        all_space_ids = list(all_space_map.keys())
         day_bookings = (
             db.query(VenueBooking)
             .options(joinedload(VenueBooking.space), joinedload(VenueBooking.created_by))
             .filter(
                 VenueBooking.restaurant_id == restaurant_id,
-                VenueBooking.space_id.in_(space_ids),
+                VenueBooking.space_id.in_(all_space_ids),
                 VenueBooking.booking_date == booking_date,
                 VenueBooking.is_deleted == False,
                 VenueBooking.status.in_(ACTIVE_BOOKING_STATUSES),
@@ -441,7 +681,7 @@ class BookingService:
             .all()
         )
 
-        by_space: dict[int, list[VenueBooking]] = {sid: [] for sid in space_ids}
+        by_space: dict[int, list[VenueBooking]] = {sid: [] for sid in all_space_ids}
         for b in day_bookings:
             if start_time is not None and end_time is not None:
                 if b.start_time < end_time and b.end_time > start_time:
@@ -451,10 +691,16 @@ class BookingService:
 
         results: list[SpaceAvailabilityResponse] = []
         for s in spaces:
-            conflicts = by_space.get(s.id, [])
+            conflict_ids = (
+                {s.id} | set(ancestors_map.get(s.id, [])) | set(descendants_map.get(s.id, []))
+            )
+            conflicts: list[VenueBooking] = []
+            for cid in conflict_ids:
+                conflicts.extend(by_space.get(cid, []))
+            conflicts.sort(key=lambda b: b.start_time)
             results.append(
                 SpaceAvailabilityResponse(
-                    space=VenueSpaceResponse.model_validate(s),
+                    space=self._to_space_response(s, all_space_map),
                     is_available=len(conflicts) == 0,
                     conflicting_bookings=[
                         self._to_booking_response(c) for c in conflicts
@@ -610,9 +856,10 @@ class BookingService:
                 detail=f"Guest count exceeds space capacity ({space.capacity})",
             )
 
-        conflicts = self._find_overlapping_bookings(
+        conflicts = self._lock_and_find_overlapping_bookings(
             db,
             restaurant_id,
+            effective_branch,
             space.id,
             payload.booking_date,
             payload.start_time,
@@ -620,12 +867,21 @@ class BookingService:
         )
         if conflicts:
             c = conflicts[0]
+            c_name = c.space.name if c.space else "Space"
+            c_type = c.space.space_type if c.space else ""
+            if c.space_id == space.id:
+                msg = (
+                    f"{c_name} is already booked ({c.booking_code}) from "
+                    f"{c.start_time.strftime('%H:%M')} to {c.end_time.strftime('%H:%M')}"
+                )
+            else:
+                msg = (
+                    f"Cannot book {space.name}: linked {c_type} '{c_name}' is already booked "
+                    f"({c.booking_code}) from {c.start_time.strftime('%H:%M')} to {c.end_time.strftime('%H:%M')}"
+                )
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=(
-                    f"Space already booked ({c.booking_code}) from "
-                    f"{c.start_time.strftime('%H:%M')} to {c.end_time.strftime('%H:%M')}"
-                ),
+                detail=msg,
             )
 
         advance = Decimal(str(payload.advance_paid))
@@ -719,9 +975,10 @@ class BookingService:
             )
 
         if new_status in ACTIVE_BOOKING_STATUSES:
-            conflicts = self._find_overlapping_bookings(
+            conflicts = self._lock_and_find_overlapping_bookings(
                 db,
                 restaurant_id,
+                booking.branch_id,
                 new_space_id,
                 new_date,
                 new_start,

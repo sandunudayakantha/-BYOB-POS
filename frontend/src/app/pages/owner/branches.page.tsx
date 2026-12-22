@@ -9,6 +9,7 @@ import { buildBranchColumns } from '@/app/components/branches/branch-table-colum
 import { BranchFormModal } from '@/app/components/branches/branch-form-modal.component';
 import { BranchImportModal } from '@/app/components/branches/branch-import-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import { PageHeader } from '@/atomic/mol.page-header';
 import toast from 'react-hot-toast';
@@ -18,6 +19,7 @@ import { extractValidationErrors } from '@/utils/errors';
 
 export const BranchesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { confirm, confirmDialog } = useConfirmAction();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBranch, setEditingBranch] = useState<BranchModel | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -166,14 +168,19 @@ export const BranchesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (branch: BranchModel) => {
-    if (!window.confirm(`Delete ${branch.name}?`)) return;
-    try {
-      await deleteBranch({ branchId: branch.id });
-      toast.success('Branch deleted successfully.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete branch.');
-    }
+  const handleDelete = (branch: BranchModel) => {
+    confirm({
+      title: 'Delete Branch',
+      message: `Are you sure you want to delete "${branch.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Branch deleted successfully.',
+      errorMessage: 'Failed to delete branch.',
+      onConfirm: async () => {
+        await deleteBranch({ branchId: branch.id });
+      },
+    });
   };
 
   const handleImportSubmit = async (e: React.FormEvent) => {
@@ -278,6 +285,7 @@ export const BranchesPage: React.FC = () => {
         onSubmit={handleImportSubmit}
         isSubmitting={isImporting}
       />
+      {confirmDialog}
     </div>
   );
 };

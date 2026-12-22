@@ -19,7 +19,8 @@ data class Branch(
 data class PosMenuInfo(
     val id: Int,
     val name: String,
-    val isBaseMenu: Boolean
+    val isBaseMenu: Boolean,
+    val applyServiceCharge: Boolean = true
 )
 
 data class PosCategory(
@@ -158,6 +159,9 @@ data class SalesSummary(
 data class VenueSpace(
     val id: Int,
     val branchId: Int,
+    val parentId: Int? = null,
+    val parentName: String? = null,
+    val breadcrumb: String = "",
     val name: String,
     val spaceType: String,
     val capacity: Int,

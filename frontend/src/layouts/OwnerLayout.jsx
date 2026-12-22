@@ -20,6 +20,8 @@ import {
   NoSymbolIcon,
   CalendarDaysIcon,
   ClockIcon,
+  ClipboardDocumentListIcon,
+  UserIcon,
 } from '@heroicons/react/24/outline';
 
 const OwnerLayout = () => {
@@ -73,11 +75,13 @@ const OwnerLayout = () => {
         { name: 'Inventory & Kitchen', path: '/inventory', icon: ArchiveBoxIcon, perm: 'inventory.manage' },
         { name: 'Print Routing', path: '/print-routing', icon: PrinterIcon, perm: 'print_routing.manage' },
         { name: 'Users & Roles', path: '/users', icon: UsersIcon, perm: 'users.manage' },
+        { name: 'My Roster', path: '/my-roster', icon: UserIcon, perm: null },
+        { name: 'Roster Planning', path: '/roster-planning', icon: ClipboardDocumentListIcon, perm: 'hrm.manage' },
         { name: 'HRM & Roster', path: '/roster', icon: ClockIcon, perm: 'hrm.manage' },
         { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon, perm: 'finance.manage' },
         { name: 'Voided Bills', path: '/voided-bills', icon: NoSymbolIcon, perm: 'finance.manage' },
         { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon, perm: 'bookings.manage' },
-      ].filter((item) => hasPerm(item.perm)),
+      ].filter((item) => !item.perm || hasPerm(item.perm)),
     },
     {
       title: 'QR Menu Suite',

@@ -80,12 +80,38 @@ def test_space_crud_and_role_guards(client, db: Session):
     )
     assert r_forbidden.status_code == 403
 
-    # Owner creates VIP Room & Floor
+    # Owner cannot create VIP Room directly without a Floor parent
+    r_orphan = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "Orphan VIP",
+            "space_type": "VIP_ROOM",
+            "capacity": 8,
+        },
+    )
+    assert r_orphan.status_code == 400
+
+    # Owner creates Floor first, then VIP Room inside it
+    floor = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "Ground Floor",
+            "space_type": "FLOOR",
+            "capacity": 40,
+            "condition": "AC",
+        },
+    ).json()["data"]
+
     r_create = client.post(
         "/api/v1/bookings/spaces",
         headers=owner_headers,
         json={
             "branch_id": branch.id,
+            "parent_id": floor["id"],
             "name": "Royal VIP Suite",
             "space_type": "VIP_ROOM",
             "capacity": 12,
@@ -100,10 +126,10 @@ def test_space_crud_and_role_guards(client, db: Session):
     assert space["features"] == ["TV", "Karaoke", "Shisha"]
     assert space["capacity"] == 12
 
-    # POS user can list spaces
+    # POS user can list spaces (Floor + VIP Room)
     r_list = client.get("/api/v1/bookings/spaces", headers=pos_headers)
     assert r_list.status_code == 200
-    assert len(r_list.json()["data"]) == 1
+    assert len(r_list.json()["data"]) == 2
 
     # Owner updates space
     r_patch = client.patch(
@@ -121,7 +147,7 @@ def test_space_crud_and_role_guards(client, db: Session):
     )
     assert r_del.status_code == 200
     r_list_after = client.get("/api/v1/bookings/spaces", headers=owner_headers)
-    assert len(r_list_after.json()["data"]) == 0
+    assert len(r_list_after.json()["data"]) == 1
 
 
 def test_booking_lifecycle_overlap_and_finance_advance(client, db: Session):
@@ -129,11 +155,24 @@ def test_booking_lifecycle_overlap_and_finance_advance(client, db: Session):
     owner_headers = _login(client, owner.email)
     pos_headers = _login(client, pos_user.email)
 
+    floor = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "Rooftop Floor",
+            "space_type": "FLOOR",
+            "capacity": 30,
+            "condition": "NON_AC",
+        },
+    ).json()["data"]
+
     s_res = client.post(
         "/api/v1/bookings/spaces",
         headers=owner_headers,
         json={
             "branch_id": branch.id,
+            "parent_id": floor["id"],
             "name": "Rooftop Shisha Lounge",
             "space_type": "LOUNGE",
             "capacity": 8,
@@ -275,11 +314,24 @@ def test_booking_tenant_isolation(client, db: Session):
     headers_a = _login(client, owner_a.email)
     headers_b = _login(client, owner_b.email)
 
+    floor_a = client.post(
+        "/api/v1/bookings/spaces",
+        headers=headers_a,
+        json={
+            "branch_id": branch_a.id,
+            "name": "Floor A",
+            "space_type": "FLOOR",
+            "capacity": 20,
+            "condition": "AC",
+        },
+    ).json()["data"]
+
     s_a = client.post(
         "/api/v1/bookings/spaces",
         headers=headers_a,
         json={
             "branch_id": branch_a.id,
+            "parent_id": floor_a["id"],
             "name": "A VIP",
             "space_type": "VIP_ROOM",
             "capacity": 6,
@@ -353,12 +405,25 @@ def test_custom_space_options_conditions_and_functions(client, db: Session):
     )
     assert r_dup.status_code == 409
 
-    # Space can be created with custom condition & custom function
+    # Space can be created under a Floor with custom condition & custom function
+    opts_floor = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "Gaming Floor",
+            "space_type": "FLOOR",
+            "capacity": 24,
+            "condition": "Semi-Outdoor",
+        },
+    ).json()["data"]
+
     r_space = client.post(
         "/api/v1/bookings/spaces",
         headers=owner_headers,
         json={
             "branch_id": branch.id,
+            "parent_id": opts_floor["id"],
             "name": "Gaming Terrace",
             "space_type": "LOUNGE",
             "capacity": 6,
@@ -372,3 +437,210 @@ def test_custom_space_options_conditions_and_functions(client, db: Session):
     # Delete custom condition
     r_del = client.delete(f"/api/v1/bookings/options/{cond_id}", headers=owner_headers)
     assert r_del.status_code == 200
+
+
+def test_hierarchy_images_tree_and_parent_child_conflict_blocking(client, db: Session):
+    _, branch, owner, pos_user = _setup_restaurant_and_users(db, "Hier")
+    owner_headers = _login(client, owner.email)
+    pos_headers = _login(client, pos_user.email)
+
+    # Unsafe image URL rejected
+    r_bad_img = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "Bad Floor",
+            "space_type": "FLOOR",
+            "capacity": 100,
+            "images": ["javascript:alert(1)"],
+        },
+    )
+    assert r_bad_img.status_code == 422
+
+    # Create Floor with images
+    floor = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "name": "2nd Floor",
+            "space_type": "FLOOR",
+            "capacity": 60,
+            "images": ["https://cdn.example.com/floor2.jpg"],
+        },
+    ).json()["data"]
+
+    # TABLE cannot be placed directly under FLOOR
+    r_bad_parent = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "parent_id": floor["id"],
+            "name": "T-Invalid",
+            "space_type": "TABLE",
+            "capacity": 4,
+        },
+    )
+    assert r_bad_parent.status_code == 400
+
+    # Create Area under Floor
+    area = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "parent_id": floor["id"],
+            "name": "Balcony Area",
+            "space_type": "AREA",
+            "capacity": 20,
+            "images": ["https://cdn.example.com/balcony.jpg"],
+        },
+    ).json()["data"]
+
+    # Create Room directly under Floor
+    room = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "parent_id": floor["id"],
+            "name": "VIP Room A",
+            "space_type": "ROOM",
+            "capacity": 12,
+            "images": ["https://cdn.example.com/vip-a.jpg"],
+        },
+    ).json()["data"]
+
+    # Create two Tables under Balcony Area
+    t1 = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "parent_id": area["id"],
+            "name": "Table 1",
+            "space_type": "TABLE",
+            "capacity": 4,
+            "images": ["https://cdn.example.com/t1.jpg"],
+        },
+    ).json()["data"]
+    t2 = client.post(
+        "/api/v1/bookings/spaces",
+        headers=owner_headers,
+        json={
+            "branch_id": branch.id,
+            "parent_id": area["id"],
+            "name": "Table 2",
+            "space_type": "TABLE",
+            "capacity": 4,
+        },
+    ).json()["data"]
+
+    # Tree endpoint returns nested Floor -> [Area -> [T1, T2], Room]
+    r_tree = client.get(f"/api/v1/bookings/spaces/tree?branchId={branch.id}", headers=pos_headers)
+    assert r_tree.status_code == 200
+    tree = r_tree.json()["data"]
+    assert len(tree) == 1
+    assert tree[0]["images"] == ["https://cdn.example.com/floor2.jpg"]
+    area_node = next(c for c in tree[0]["children"] if c["space_type"] == "AREA")
+    assert len(area_node["children"]) == 2
+    assert area_node["children"][0]["breadcrumb"] == "2nd Floor › Balcony Area › Table 1"
+
+    target_date = (date.today() + timedelta(days=2)).isoformat()
+
+    # 1. Book Table 1 (19:00 - 21:00)
+    r_t1 = client.post(
+        "/api/v1/bookings",
+        headers=pos_headers,
+        json={
+            "branch_id": branch.id,
+            "space_id": t1["id"],
+            "customer_name": "Guest One",
+            "customer_phone": "0771111111",
+            "guest_count": 4,
+            "booking_date": target_date,
+            "start_time": "19:00",
+            "end_time": "21:00",
+        },
+    )
+    assert r_t1.status_code == 201
+
+    # Parent Area and grandparent Floor are BLOCKED in 19:00-21:00
+    for blocked_id in (t1["id"], area["id"], floor["id"]):
+        r_blk = client.post(
+            "/api/v1/bookings",
+            headers=pos_headers,
+            json={
+                "branch_id": branch.id,
+                "space_id": blocked_id,
+                "customer_name": "Blocked Guest",
+                "customer_phone": "0772222222",
+                "guest_count": 2,
+                "booking_date": target_date,
+                "start_time": "19:30",
+                "end_time": "20:30",
+            },
+        )
+        assert r_blk.status_code == 409
+
+    # Sibling Table 2 and Room A are still ALLOWED in 19:00-21:00
+    for free_id in (t2["id"], room["id"]):
+        r_ok = client.post(
+            "/api/v1/bookings",
+            headers=pos_headers,
+            json={
+                "branch_id": branch.id,
+                "space_id": free_id,
+                "customer_name": "Sibling Guest",
+                "customer_phone": "0773333333",
+                "guest_count": 4,
+                "booking_date": target_date,
+                "start_time": "19:00",
+                "end_time": "21:00",
+            },
+        )
+        assert r_ok.status_code == 201
+
+    # 2. Book whole Floor for Lunch (12:00 - 14:00) -> blocks Area, Room, T1, T2
+    r_floor = client.post(
+        "/api/v1/bookings",
+        headers=pos_headers,
+        json={
+            "branch_id": branch.id,
+            "space_id": floor["id"],
+            "customer_name": "Corporate Event",
+            "customer_phone": "0774444444",
+            "guest_count": 50,
+            "booking_date": target_date,
+            "start_time": "12:00",
+            "end_time": "14:00",
+        },
+    )
+    assert r_floor.status_code == 201
+
+    for child_id in (area["id"], room["id"], t1["id"], t2["id"]):
+        r_child_blk = client.post(
+            "/api/v1/bookings",
+            headers=pos_headers,
+            json={
+                "branch_id": branch.id,
+                "space_id": child_id,
+                "customer_name": "Child Blocked",
+                "customer_phone": "0775555555",
+                "guest_count": 2,
+                "booking_date": target_date,
+                "start_time": "12:30",
+                "end_time": "13:30",
+            },
+        )
+        assert r_child_blk.status_code == 409
+
+    # Availability marks Floor + all descendants unavailable for 12:30-13:30
+    r_avail = client.get(
+        f"/api/v1/bookings/availability?branchId={branch.id}&bookingDate={target_date}&startTime=12:30&endTime=13:30",
+        headers=pos_headers,
+    )
+    assert r_avail.status_code == 200
+    assert all(not item["is_available"] for item in r_avail.json()["data"])

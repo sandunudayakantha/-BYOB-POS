@@ -26,9 +26,10 @@ STAGED_BACKEND=$(git diff --cached --name-only --diff-filter=ACM -- 'backend/app
 
 if [ -n "$STAGED_BACKEND" ]; then
   echo "🐍 Running Backend Python Syntax & Test Gate..."
+  REL_BACKEND=$(echo "$STAGED_BACKEND" | sed 's|^backend/||')
   (
     cd "$ROOT_DIR/backend"
-    .venv/bin/python -m py_compile $STAGED_BACKEND || true
+    .venv/bin/python -m py_compile $REL_BACKEND
     .venv/bin/pytest -q
   )
 fi

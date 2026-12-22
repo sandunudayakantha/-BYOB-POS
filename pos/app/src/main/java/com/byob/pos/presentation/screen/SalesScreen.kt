@@ -23,6 +23,7 @@ import com.byob.pos.core.ui.atomic.atoms.PosBadgeTone
 import com.byob.pos.core.ui.atomic.atoms.PosButton
 import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosTextField
+import com.byob.pos.core.ui.atomic.molecules.PosInputDialog
 import com.byob.pos.core.ui.theme.PosColors
 import com.byob.pos.domain.model.PosOrder
 import com.byob.pos.domain.model.SalesSummary
@@ -124,73 +125,18 @@ fun SalesScreen(
         var reason by remember { mutableStateOf("") }
         var selectedApproverId by remember { mutableStateOf<Int?>(null) }
         var otpCode by remember { mutableStateOf("") }
-        AlertDialog(
+        PosInputDialog(
+            title = "Void Checked-Out Bill (${target.orderNumber})",
             onDismissRequest = { voidTargetOrder = null },
-            containerColor = PosColors.Surface,
-            title = {
-                Text(
-                    "Void Checked-Out Bill (${target.orderNumber})",
-                    color = PosColors.Ink,
-                    fontWeight = FontWeight.Bold
+            minWidth = 400.dp,
+            maxWidth = 540.dp,
+            footer = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { voidTargetOrder = null }
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Amount: Rs. ${target.totalAmount.fmt()} • Restores deducted stock & updates Finance.",
-                        color = PosColors.InkMuted,
-                        fontSize = 12.sp
-                    )
-                    PosTextField(
-                        value = reason,
-                        onValueChange = { reason = it },
-                        label = "Void Reason (Required)",
-                        placeholder = "e.g., Wrong payment method"
-                    )
-                    if (state.approvers.isNotEmpty() && state.verifiedApprovalId == null) {
-                        Text("Manager OTP (if required for cashier):", color = PosColors.InkMuted, fontSize = 11.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.approvers.take(3).forEach { app ->
-                                FilterChip(
-                                    selected = selectedApproverId == app.id,
-                                    onClick = { selectedApproverId = app.id },
-                                    label = { Text(app.name, fontSize = 11.sp) }
-                                )
-                            }
-                        }
-                        if (selectedApproverId != null && state.otpSession == null) {
-                            PosButton(
-                                text = "Send Manager OTP",
-                                variant = PosButtonVariant.SECONDARY,
-                                enabled = reason.trim().length >= 2 && !state.isVoiding,
-                                onClick = { viewModel.requestVoidOtp(selectedApproverId!!, reason.trim()) }
-                            )
-                        }
-                        if (state.otpSession != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PosTextField(
-                                    value = otpCode,
-                                    onValueChange = { otpCode = it },
-                                    label = "6-digit OTP",
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PosButton(
-                                    text = "Verify",
-                                    enabled = otpCode.trim().length >= 4 && !state.isVoiding,
-                                    onClick = { viewModel.verifyVoidOtp(otpCode.trim()) }
-                                )
-                            }
-                        }
-                    }
-                    if (state.verifiedApprovalId != null) {
-                        PosBadge(text = "Manager OTP Verified", tone = PosBadgeTone.SUCCESS)
-                    }
-                    state.error?.let {
-                        Text(it, color = PosColors.Danger, fontSize = 12.sp)
-                    }
-                }
-            },
-            confirmButton = {
+                Spacer(Modifier.width(8.dp))
                 PosButton(
                     text = if (state.isVoiding) "Voiding..." else "Confirm Void",
                     variant = PosButtonVariant.DANGER,
@@ -201,59 +147,79 @@ fun SalesScreen(
                         }
                     }
                 )
-            },
-            dismissButton = {
-                PosButton(
-                    text = "Cancel",
-                    variant = PosButtonVariant.SECONDARY,
-                    onClick = { voidTargetOrder = null }
-                )
             }
-        )
+        ) {
+            Text(
+                "Amount: Rs. ${target.totalAmount.fmt()} • Restores deducted stock & updates Finance.",
+                color = PosColors.InkMuted,
+                fontSize = 12.sp
+            )
+            PosTextField(
+                value = reason,
+                onValueChange = { reason = it },
+                label = "Void Reason (Required)",
+                placeholder = "e.g., Wrong payment method"
+            )
+            if (state.approvers.isNotEmpty() && state.verifiedApprovalId == null) {
+                Text("Manager OTP (if required for cashier):", color = PosColors.InkMuted, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.approvers.take(3).forEach { app ->
+                        FilterChip(
+                            selected = selectedApproverId == app.id,
+                            onClick = { selectedApproverId = app.id },
+                            label = { Text(app.name, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                if (selectedApproverId != null && state.otpSession == null) {
+                    PosButton(
+                        text = "Send Manager OTP",
+                        variant = PosButtonVariant.SECONDARY,
+                        enabled = reason.trim().length >= 2 && !state.isVoiding,
+                        onClick = { viewModel.requestVoidOtp(selectedApproverId!!, reason.trim()) }
+                    )
+                }
+                if (state.otpSession != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PosTextField(
+                            value = otpCode,
+                            onValueChange = { otpCode = it },
+                            label = "6-digit OTP",
+                            modifier = Modifier.weight(1f)
+                        )
+                        PosButton(
+                            text = "Verify",
+                            enabled = otpCode.trim().length >= 4 && !state.isVoiding,
+                            onClick = { viewModel.verifyVoidOtp(otpCode.trim()) }
+                        )
+                    }
+                }
+            }
+            if (state.verifiedApprovalId != null) {
+                PosBadge(text = "Manager OTP Verified", tone = PosBadgeTone.SUCCESS)
+            }
+            state.error?.let {
+                Text(it, color = PosColors.Danger, fontSize = 12.sp)
+            }
+        }
     }
 
     if (showEodDialog) {
         var actualCashText by remember { mutableStateOf("") }
         var closingNotes by remember { mutableStateOf("") }
         var forceClose by remember { mutableStateOf(false) }
-        AlertDialog(
+        PosInputDialog(
+            title = "Close Business Day (${state.activeBusinessDay?.businessDate ?: ""})",
             onDismissRequest = { showEodDialog = false },
-            containerColor = PosColors.Surface,
-            title = {
-                Text(
-                    "Close Business Day (${state.activeBusinessDay?.businessDate ?: ""})",
-                    color = PosColors.Ink,
-                    fontWeight = FontWeight.Bold
+            minWidth = 400.dp,
+            maxWidth = 520.dp,
+            footer = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { showEodDialog = false }
                 )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PosTextField(
-                        value = actualCashText,
-                        onValueChange = { actualCashText = it },
-                        label = "Actual Cash in Drawer (Rs.)",
-                        placeholder = "0.00"
-                    )
-                    PosTextField(
-                        value = closingNotes,
-                        onValueChange = { closingNotes = it },
-                        label = "Closing Notes (Optional)",
-                        placeholder = "Shift closed at 1:00 AM"
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = forceClose, onCheckedChange = { forceClose = it })
-                        Text(
-                            "Force close even if HELD orders exist",
-                            color = PosColors.InkMuted,
-                            fontSize = 12.sp
-                        )
-                    }
-                    state.error?.let {
-                        Text(it, color = PosColors.Danger, fontSize = 12.sp)
-                    }
-                }
-            },
-            confirmButton = {
+                Spacer(Modifier.width(8.dp))
                 PosButton(
                     text = if (state.isClosingDay) "Closing..." else "Confirm EOD Close",
                     variant = PosButtonVariant.DANGER,
@@ -267,15 +233,32 @@ fun SalesScreen(
                         showEodDialog = false
                     }
                 )
-            },
-            dismissButton = {
-                PosButton(
-                    text = "Cancel",
-                    variant = PosButtonVariant.SECONDARY,
-                    onClick = { showEodDialog = false }
+            }
+        ) {
+            PosTextField(
+                value = actualCashText,
+                onValueChange = { actualCashText = it },
+                label = "Actual Cash in Drawer (Rs.)",
+                placeholder = "0.00"
+            )
+            PosTextField(
+                value = closingNotes,
+                onValueChange = { closingNotes = it },
+                label = "Closing Notes (Optional)",
+                placeholder = "Shift closed at 1:00 AM"
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = forceClose, onCheckedChange = { forceClose = it })
+                Text(
+                    "Force close even if HELD orders exist",
+                    color = PosColors.InkMuted,
+                    fontSize = 12.sp
                 )
             }
-        )
+            state.error?.let {
+                Text(it, color = PosColors.Danger, fontSize = 12.sp)
+            }
+        }
     }
 
     if (showDatePicker) {

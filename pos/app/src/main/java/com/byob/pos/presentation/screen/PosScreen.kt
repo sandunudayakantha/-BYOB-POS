@@ -52,6 +52,7 @@ fun PosScreen(
     var showCustomerSheet by remember { mutableStateOf(false) }
     var showCheckoutSuccess by remember { mutableStateOf(false) }
     var pendingMenuSwitch by remember { mutableStateOf<PosMenuInfo?>(null) }
+    var showRemoveServiceChargeConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.checkoutSuccess) {
         if (state.checkoutSuccess) showCheckoutSuccess = true
@@ -227,6 +228,13 @@ fun PosScreen(
             onSelectCustomer = { showCustomerSheet = true },
             onClearCustomer = { posVm.setCustomer(null) },
             onSetPayment = posVm::setPaymentMethod,
+            onToggleServiceCharge = {
+                if (state.applyServiceCharge) {
+                    showRemoveServiceChargeConfirm = true
+                } else {
+                    posVm.toggleServiceCharge()
+                }
+            },
             onDiscount = {
                 posVm.loadApprovers()
                 showDiscountSheet = true
@@ -299,6 +307,46 @@ fun PosScreen(
                     text = "Cancel",
                     variant = PosButtonVariant.SECONDARY,
                     onClick = { pendingMenuSwitch = null }
+                )
+            }
+        )
+    }
+
+    if (showRemoveServiceChargeConfirm) {
+        val scPct = state.catalog?.serviceChargePercent ?: 0.0
+        val scAmt = posVm.cartServiceChargeAmount()
+        val pctLabel = if (scPct % 1.0 == 0.0) "${scPct.toInt()}%" else "$scPct%"
+        AlertDialog(
+            onDismissRequest = { showRemoveServiceChargeConfirm = false },
+            containerColor = PosColors.Surface,
+            title = {
+                Text(
+                    "Remove Service Charge?",
+                    color = PosColors.Ink,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    "This will remove the $pctLabel service charge (Rs. ${String.format("%.2f", scAmt)}) from the current bill.",
+                    color = PosColors.InkMuted
+                )
+            },
+            confirmButton = {
+                PosButton(
+                    text = "Remove",
+                    variant = PosButtonVariant.DANGER,
+                    onClick = {
+                        posVm.toggleServiceCharge()
+                        showRemoveServiceChargeConfirm = false
+                    }
+                )
+            },
+            dismissButton = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { showRemoveServiceChargeConfirm = false }
                 )
             }
         )
@@ -450,6 +498,7 @@ private fun CartPanel(
     onSelectCustomer: () -> Unit,
     onClearCustomer: () -> Unit,
     onSetPayment: (String) -> Unit,
+    onToggleServiceCharge: () -> Unit,
     onDiscount: () -> Unit,
     onHold: () -> Unit,
     onPreBill: () -> Unit,
@@ -536,8 +585,9 @@ private fun CartPanel(
             val subtotal = state.cart.sumOf { it.lineTotal }
             val discount = state.discountAmount
             val netAfterDiscount = (subtotal - discount).coerceAtLeast(0.0)
-            val serviceChargePct = state.catalog?.serviceChargePercent ?: 0.0
-            val serviceChargeAmt = netAfterDiscount * serviceChargePct / 100.0
+            val branchScPct = state.catalog?.serviceChargePercent ?: 0.0
+            val effectiveScPct = if (state.applyServiceCharge) branchScPct else 0.0
+            val serviceChargeAmt = netAfterDiscount * effectiveScPct / 100.0
             val total = netAfterDiscount + serviceChargeAmt
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -545,9 +595,36 @@ private fun CartPanel(
                 if (discount > 0) {
                     SummaryRow("Discount", "- Rs. ${String.format("%.0f", discount)}", valueColor = PosColors.Danger)
                 }
-                if (serviceChargePct > 0) {
-                    val pctLabel = if (serviceChargePct % 1.0 == 0.0) "${serviceChargePct.toInt()}%" else "$serviceChargePct%"
-                    SummaryRow("Service Charge ($pctLabel)", "Rs. ${String.format("%.0f", serviceChargeAmt)}")
+                if (branchScPct > 0) {
+                    val pctLabel = if (branchScPct % 1.0 == 0.0) "${branchScPct.toInt()}%" else "$branchScPct%"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (state.applyServiceCharge) "Service Charge ($pctLabel)" else "Service Charge (Off)",
+                                color = if (state.applyServiceCharge) PosColors.InkSecondary else PosColors.InkMuted,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                text = if (state.applyServiceCharge) "Remove" else "Add",
+                                color = PosColors.Primary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable(onClick = onToggleServiceCharge)
+                            )
+                        }
+                        Text(
+                            text = if (state.applyServiceCharge) "Rs. ${String.format("%.0f", serviceChargeAmt)}" else "Rs. 0",
+                            color = if (state.applyServiceCharge) PosColors.Ink else PosColors.InkMuted,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
                 SummaryRow("Total", "Rs. ${String.format("%.0f", total)}", bold = true, valueColor = PosColors.Primary)
             }

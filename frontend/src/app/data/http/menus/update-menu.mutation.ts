@@ -12,6 +12,7 @@ export interface UpdateMenuMutationInput {
   description?: string;
   status?: string;
   isBaseMenu?: boolean;
+  applyServiceCharge?: boolean;
 }
 
 export async function updateMenuMutation(input: UpdateMenuMutationInput): Promise<MenuModel> {
@@ -20,6 +21,7 @@ export async function updateMenuMutation(input: UpdateMenuMutationInput): Promis
     description: input.description,
     status: input.status,
     isBaseMenu: input.isBaseMenu,
+    applyServiceCharge: input.applyServiceCharge,
   });
   const response = await apiClient.put<MenuDto | { data: MenuDto }>(`/menus/${input.menuId}`, payload);
   const data = (response.data as any)?.data || response.data;

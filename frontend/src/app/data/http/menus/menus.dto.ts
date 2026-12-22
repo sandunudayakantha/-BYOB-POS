@@ -26,6 +26,8 @@ export interface MenuDto {
   status?: string;
   is_base_menu?: boolean;
   isBaseMenu?: boolean;
+  apply_service_charge?: boolean;
+  applyServiceCharge?: boolean;
   item_count?: number;
   items?: MenuItemDto[];
   created_at?: string;
@@ -38,6 +40,7 @@ export interface CreateMenuRequestDto {
   description?: string;
   status?: string;
   is_base_menu?: boolean;
+  apply_service_charge?: boolean;
 }
 
 export interface UpdateMenuRequestDto {
@@ -45,6 +48,7 @@ export interface UpdateMenuRequestDto {
   description?: string;
   status?: string;
   is_base_menu?: boolean;
+  apply_service_charge?: boolean;
 }
 
 export interface AdjustMenuPricesRequestDto {
@@ -132,6 +136,7 @@ export function mapMenuDtoToModel(dto: MenuDto): MenuModel {
     description: dto.description ?? undefined,
     status: (dto.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
     isBaseMenu: Boolean(dto.is_base_menu ?? dto.isBaseMenu ?? false),
+    applyServiceCharge: Boolean(dto.apply_service_charge ?? dto.applyServiceCharge ?? true),
     itemCount: dto.item_count ?? (dto.items ? dto.items.length : 0),
     items: dto.items ? dto.items.map(mapMenuItemDtoToModel) : undefined,
     createdAt: dto.created_at,
@@ -145,6 +150,7 @@ export function mapCreateMenuInputToDto(input: {
   description?: string;
   status?: string;
   isBaseMenu?: boolean;
+  applyServiceCharge?: boolean;
 }): CreateMenuRequestDto {
   return {
     name: input.name.trim(),
@@ -152,6 +158,7 @@ export function mapCreateMenuInputToDto(input: {
     description: input.description?.trim(),
     status: input.status || 'ACTIVE',
     is_base_menu: input.isBaseMenu ?? false,
+    apply_service_charge: input.applyServiceCharge ?? true,
   };
 }
 
@@ -160,12 +167,14 @@ export function mapUpdateMenuInputToDto(input: {
   description?: string;
   status?: string;
   isBaseMenu?: boolean;
+  applyServiceCharge?: boolean;
 }): UpdateMenuRequestDto {
   return {
     name: input.name.trim(),
     description: input.description?.trim(),
     status: input.status || 'ACTIVE',
     is_base_menu: input.isBaseMenu ?? false,
+    apply_service_charge: input.applyServiceCharge ?? true,
   };
 }
 

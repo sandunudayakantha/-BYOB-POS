@@ -9,6 +9,7 @@ import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
 import { Button } from '@/atomic/atm.button';
@@ -89,6 +90,7 @@ export const FinancePage: React.FC = () => {
 
   // Entry Modal State
   const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirmAction();
   const [editingEntry, setEditingEntry] = useState<FinanceEntryModel | null>(null);
   const [formType, setFormType] = useState<FinanceEntryType>('EXPENSE');
   const [formCategoryId, setFormCategoryId] = useState<string>('');
@@ -241,14 +243,19 @@ export const FinancePage: React.FC = () => {
     }
   };
 
-  const handleDeleteEntry = async (entry: FinanceEntryModel) => {
-    if (!window.confirm(`Delete "${entry.title}" (${fmtMoney(entry.amount)})?`)) return;
-    try {
-      await deleteEntry(entry.id);
-      toast.success('Entry deleted');
-    } catch (err: any) {
-      toast.error(err?.response?.data?.detail || 'Failed to delete entry');
-    }
+  const handleDeleteEntry = (entry: FinanceEntryModel) => {
+    confirm({
+      title: 'Delete Finance Entry',
+      message: `Delete "${entry.title}" (${fmtMoney(entry.amount)})? This action cannot be undone.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Finance entry deleted.',
+      errorMessage: 'Failed to delete entry.',
+      onConfirm: async () => {
+        await deleteEntry(entry.id);
+      },
+    });
   };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
@@ -1095,6 +1102,7 @@ export const FinancePage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      {confirmDialog}
     </div>
   );
 };

@@ -4,6 +4,7 @@ import { Button } from '@/atomic/atm.button';
 import { Badge } from '@/atomic/atm.badge';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { BeverageRecipeModal } from './beverage-recipe-modal.component';
 import { BarDispenseRulesModal } from '@/app/components/inventory/bar-dispense-rules-modal.component';
 import { ProductFormModal } from '@/app/components/products/product-form-modal.component';
@@ -33,6 +34,7 @@ export interface BarBeveragesTabProps {
 
 export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) => {
   const queryClient = useQueryClient();
+  const { confirm, confirmDialog } = useConfirmAction();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedProductForRecipe, setSelectedProductForRecipe] = useState<ProductModel | null>(null);
@@ -219,17 +221,22 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
     }
   };
 
-  const handleDeleteProduct = async (prod: ProductModel) => {
-    if (!window.confirm(`Delete ${prod.name}?`)) return;
-    try {
-      await deleteProduct({ productId: prod.id });
-      toast.success('Beverage deleted.');
-      queryClient.invalidateQueries({ queryKey: ['branchProductsAll', branchId] });
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete beverage.');
-    }
+  const handleDeleteProduct = (prod: ProductModel) => {
+    confirm({
+      title: 'Delete Beverage',
+      message: `Are you sure you want to delete "${prod.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Beverage deleted.',
+      errorMessage: 'Failed to delete beverage.',
+      onConfirm: async () => {
+        await deleteProduct({ productId: prod.id });
+        queryClient.invalidateQueries({ queryKey: ['branchProductsAll', branchId] });
+        queryClient.invalidateQueries({ queryKey: ['products'] });
+        queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      },
+    });
   };
 
   return (
@@ -494,6 +501,7 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           isSubmitting={isCreatingProduct || isUpdatingProduct}
         />
       )}
+      {confirmDialog}
     </div>
   );
 };

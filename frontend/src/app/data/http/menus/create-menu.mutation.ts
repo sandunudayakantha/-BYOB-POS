@@ -12,6 +12,7 @@ export interface CreateMenuMutationInput {
   description?: string;
   status?: string;
   isBaseMenu?: boolean;
+  applyServiceCharge?: boolean;
 }
 
 export async function createMenuMutation(input: CreateMenuMutationInput): Promise<MenuModel> {

@@ -1,4 +1,4 @@
-export type VenueSpaceType = 'VIP_ROOM' | 'FLOOR' | 'OUTDOOR' | 'LOUNGE';
+export type VenueSpaceType = 'FLOOR' | 'AREA' | 'ROOM' | 'VIP_ROOM' | 'TABLE' | 'OUTDOOR' | 'LOUNGE';
 export type RoomCondition = string;
 export type SpaceOptionType = 'CONDITION' | 'FUNCTION';
 export type BookingStatus = 'CONFIRMED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
@@ -16,11 +16,15 @@ export interface VenueSpaceModel {
   id: number;
   restaurantId: number;
   branchId: number;
+  parentId: number | null;
+  parentName?: string | null;
+  breadcrumb?: string | null;
   name: string;
   spaceType: VenueSpaceType;
   capacity: number;
   condition: RoomCondition;
   features: string[];
+  images: string[];
   minimumSpend: number;
   description: string;
   isActive: boolean;

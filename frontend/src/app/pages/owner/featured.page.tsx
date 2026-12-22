@@ -9,6 +9,7 @@ import { buildFeaturedColumns } from '@/app/components/featured/featured-table-c
 import { FeaturedFormModal } from '@/app/components/featured/featured-form-modal.component';
 import { FeaturedProductsManagerModal } from '@/app/components/featured/featured-products-manager-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import toast from 'react-hot-toast';
 import type { FeaturedSectionModel } from '@/app/models/featured.model';
@@ -16,6 +17,7 @@ import { PlusIcon } from '@heroicons/react/24/outline';
 
 export const FeaturedPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,52 +116,67 @@ export const FeaturedPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (sec: FeaturedSectionModel) => {
-    if (!window.confirm(`Delete ${sec.title}?`)) return;
-    try {
-      await deleteSection({ sectionId: sec.id });
-      toast.success('Featured banner deleted.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete section.');
-    }
+  const handleDelete = (sec: FeaturedSectionModel) => {
+    confirm({
+      title: 'Delete Featured Banner',
+      message: `Are you sure you want to delete "${sec.title}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Featured banner deleted.',
+      errorMessage: 'Failed to delete section.',
+      onConfirm: async () => {
+        await deleteSection({ sectionId: sec.id });
+      },
+    });
   };
 
-  const handleToggleStatus = async (sec: FeaturedSectionModel) => {
-    try {
-      await updateSection({
-        sectionId: sec.id,
-        isActive: !sec.isActive,
-      });
-      toast.success(!sec.isActive ? 'Featured banner activated!' : 'Featured banner deactivated.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to toggle status.');
-    }
+  const handleToggleStatus = (sec: FeaturedSectionModel) => {
+    const deactivating = sec.isActive;
+    confirm({
+      title: deactivating ? 'Deactivate Banner' : 'Activate Banner',
+      message: deactivating
+        ? `Deactivate "${sec.title}"? It will be hidden from the customer QR menu.`
+        : `Activate "${sec.title}" on the customer QR menu?`,
+      confirmLabel: deactivating ? 'Deactivate' : 'Activate',
+      loadingLabel: deactivating ? 'Deactivating...' : 'Activating...',
+      variant: 'warning',
+      successMessage: deactivating ? 'Featured banner deactivated.' : 'Featured banner activated!',
+      errorMessage: 'Failed to toggle status.',
+      onConfirm: async () => {
+        await updateSection({
+          sectionId: sec.id,
+          isActive: !sec.isActive,
+        });
+      },
+    });
   };
 
-  const handleToggleProduct = async (pId: number | string, pName: string) => {
+  const handleToggleProduct = (pId: number | string, pName: string) => {
     if (!editingSection) return;
     const isSelected = formData.products.map(String).includes(String(pId));
-    const confirmMsg = isSelected
-      ? `Are you sure you want to remove "${pName}" from "${editingSection.title}"?`
-      : `Are you sure you want to add "${pName}" to "${editingSection.title}"?`;
-
-    if (!window.confirm(confirmMsg)) return;
-
     const nextProducts = isSelected
       ? formData.products.filter((id) => String(id) !== String(pId))
       : [...formData.products, pId];
 
-    setFormData((prev) => ({ ...prev, products: nextProducts }));
-
-    try {
-      await updateSection({
-        sectionId: editingSection.id,
-        products: nextProducts,
-      });
-      toast.success('Banner products updated!');
-    } catch {
-      toast.error('Failed to update products.');
-    }
+    confirm({
+      title: isSelected ? 'Remove Product from Banner' : 'Add Product to Banner',
+      message: isSelected
+        ? `Remove "${pName}" from "${editingSection.title}"?`
+        : `Add "${pName}" to "${editingSection.title}"?`,
+      confirmLabel: isSelected ? 'Remove' : 'Add',
+      loadingLabel: 'Updating...',
+      variant: isSelected ? 'danger' : 'warning',
+      successMessage: 'Banner products updated!',
+      errorMessage: 'Failed to update banner products.',
+      onConfirm: async () => {
+        await updateSection({
+          sectionId: editingSection.id,
+          products: nextProducts,
+        });
+        setFormData((prev) => ({ ...prev, products: nextProducts }));
+      },
+    });
   };
 
   const columns = useMemo(() => {
@@ -219,6 +236,7 @@ export const FeaturedPage: React.FC = () => {
         onToggleProduct={handleToggleProduct}
         selectedProductIds={formData.products}
       />
+      {confirmDialog}
     </div>
   );
 };

@@ -32,5 +32,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/tests/setup.js',
     css: true,
+    exclude: ['node_modules', 'dist', 'e2e/**'],
   },
 });

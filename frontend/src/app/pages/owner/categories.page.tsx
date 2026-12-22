@@ -7,6 +7,7 @@ import { useDeleteCategoryUseCase } from '@/app/domain/products/use-delete-categ
 import { buildCategoryColumns } from '@/app/components/categories/category-table-columns';
 import { CategoryFormModal } from '@/app/components/categories/category-form-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
@@ -19,6 +20,7 @@ export interface CategoriesPageProps {
 
 export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false }) => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -86,14 +88,19 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
     }
   };
 
-  const handleDelete = async (cat: CategoryModel) => {
-    if (!window.confirm(`Delete ${cat.name}?`)) return;
-    try {
-      await deleteCategory({ categoryId: cat.id });
-      toast.success('Category deleted.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete category.');
-    }
+  const handleDelete = (cat: CategoryModel) => {
+    confirm({
+      title: 'Delete Category',
+      message: `Are you sure you want to delete "${cat.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Category deleted.',
+      errorMessage: 'Failed to delete category.',
+      onConfirm: async () => {
+        await deleteCategory({ categoryId: cat.id });
+      },
+    });
   };
 
   const filteredCategories = useMemo(() => {
@@ -208,6 +215,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ embedded = false
         onSubmit={handleSubmit}
         isSubmitting={isCreating || isUpdating}
       />
+      {confirmDialog}
     </div>
   );
 };

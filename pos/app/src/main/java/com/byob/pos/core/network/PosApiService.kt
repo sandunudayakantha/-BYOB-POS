@@ -57,7 +57,8 @@ data class BranchDto(
 data class PosMenuDto(
     val id: Int,
     val name: String,
-    @SerializedName("is_base_menu") val isBaseMenu: Boolean = false
+    @SerializedName("is_base_menu") val isBaseMenu: Boolean = false,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean = true
 )
 
 data class PosCategoryDto(
@@ -168,6 +169,7 @@ data class PosHoldOrderRequestDto(
     @SerializedName("customer_id") val customerId: Int? = null,
     @SerializedName("table_label") val tableLabel: String = "",
     @SerializedName("business_date") val businessDate: String? = null,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean? = null,
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
 )
@@ -182,6 +184,7 @@ data class PosCheckoutRequestDto(
     @SerializedName("discount_approval_id") val discountApprovalId: Int? = null,
     @SerializedName("idempotency_key") val idempotencyKey: String,
     @SerializedName("business_date") val businessDate: String? = null,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean? = null,
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
 )
@@ -243,11 +246,15 @@ data class VenueSpaceDto(
     val id: Int,
     @SerializedName("restaurant_id") val restaurantId: Int,
     @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    @SerializedName("parent_name") val parentName: String? = null,
+    val breadcrumb: String? = null,
     val name: String,
     @SerializedName("space_type") val spaceType: String,
     val capacity: Int,
     val condition: String,
     val features: List<String> = emptyList(),
+    val images: List<String> = emptyList(),
     @SerializedName("minimum_spend") val minimumSpend: Double = 0.0,
     val description: String = "",
     @SerializedName("is_active") val isActive: Boolean = true

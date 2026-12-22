@@ -28,6 +28,7 @@ data class PosUiState(
     val tableLabel: String = "",
     val selectedCustomer: Customer? = null,
     val paymentMethod: String = "CASH",
+    val applyServiceCharge: Boolean = true,
     val discountAmount: Double = 0.0,
     val discountApprovalId: Int? = null,
     val heldOrders: List<PosOrder> = emptyList(),
@@ -78,9 +79,11 @@ class PosViewModel(
             val cached = repository.getCachedCatalog(branchId, menuId)
             if (cached != null) {
                 activeMenuId = cached.activeMenuId ?: menuId
+                val menuApplySc = cached.menus.find { it.id == activeMenuId }?.applyServiceCharge ?: true
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     catalog = cached,
+                    applyServiceCharge = if (_uiState.value.cart.isEmpty()) menuApplySc else _uiState.value.applyServiceCharge,
                     filteredProducts = applyFilters(cached.items, _uiState.value.selectedCategoryId, _uiState.value.selectedProductType, _uiState.value.searchQuery)
                 )
             } else {
@@ -104,9 +107,11 @@ class PosViewModel(
             repository.getPosCatalog(branchId, menuId)
                 .onSuccess { catalog ->
                     activeMenuId = catalog.activeMenuId ?: menuId
+                    val menuApplySc = catalog.menus.find { it.id == activeMenuId }?.applyServiceCharge ?: true
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         catalog = catalog,
+                        applyServiceCharge = if (_uiState.value.cart.isEmpty()) menuApplySc else _uiState.value.applyServiceCharge,
                         filteredProducts = applyFilters(catalog.items, _uiState.value.selectedCategoryId, _uiState.value.selectedProductType, _uiState.value.searchQuery)
                     )
                 }
@@ -206,9 +211,13 @@ class PosViewModel(
         }
     }
     fun setPaymentMethod(method: String) { _uiState.value = _uiState.value.copy(paymentMethod = method) }
+    fun toggleServiceCharge() {
+        _uiState.value = _uiState.value.copy(applyServiceCharge = !_uiState.value.applyServiceCharge)
+    }
 
     fun cartSubtotal(): Double = _uiState.value.cart.sumOf { it.lineTotal }
-    fun cartServiceChargePercent(): Double = _uiState.value.catalog?.serviceChargePercent ?: 0.0
+    fun cartServiceChargePercent(): Double =
+        if (_uiState.value.applyServiceCharge) _uiState.value.catalog?.serviceChargePercent ?: 0.0 else 0.0
     fun cartServiceChargeAmount(): Double {
         val net = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0)
         return net * cartServiceChargePercent() / 100.0
@@ -228,6 +237,7 @@ class PosViewModel(
                 menuId = menuId,
                 customerId = state.selectedCustomer?.id,
                 tableLabel = state.tableLabel,
+                applyServiceCharge = state.applyServiceCharge,
                 items = state.cart
             ).onSuccess { order ->
                 val branchName = state.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
@@ -264,6 +274,7 @@ class PosViewModel(
                 tableLabel = state.tableLabel,
                 paymentMethod = state.paymentMethod,
                 discountApprovalId = state.discountApprovalId,
+                applyServiceCharge = state.applyServiceCharge,
                 items = state.cart
             ).onSuccess { order ->
                 val branchName = state.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
@@ -293,9 +304,11 @@ class PosViewModel(
     fun clearCart() {
         activeHeldOrderId = null
         draftSaveJob?.cancel()
+        val menuDefaultSc = _uiState.value.catalog?.menus?.find { it.id == activeMenuId }?.applyServiceCharge ?: true
         _uiState.value = _uiState.value.copy(
             isLoading = false, isSubmitting = false,
             cart = emptyList(), tableLabel = "", selectedCustomer = null,
+            applyServiceCharge = menuDefaultSc,
             discountAmount = 0.0, discountApprovalId = null, checkoutSuccess = false, lastOrder = null
         )
         _discountState.value = DiscountState.Idle

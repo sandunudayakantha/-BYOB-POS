@@ -10,6 +10,7 @@ class MenuBase(BaseModel):
     description: str | None = Field(default="", max_length=1000)
     status: GeneralStatus = GeneralStatus.ACTIVE
     is_base_menu: bool = False
+    apply_service_charge: bool = True
 
     @model_validator(mode="before")
     @classmethod
@@ -17,12 +18,16 @@ class MenuBase(BaseModel):
         if isinstance(data, dict):
             if "isBaseMenu" in data and "is_base_menu" not in data:
                 data["is_base_menu"] = data["isBaseMenu"]
+            if "applyServiceCharge" in data and "apply_service_charge" not in data:
+                data["apply_service_charge"] = data["applyServiceCharge"]
             if "branchId" in data and "branch_id" not in data:
                 data["branch_id"] = data["branchId"]
             if "restaurantId" in data and "restaurant_id" not in data:
                 data["restaurant_id"] = data["restaurantId"]
             if isinstance(data.get("is_base_menu"), str):
                 data["is_base_menu"] = data["is_base_menu"].lower() in ("true", "1", "yes")
+            if isinstance(data.get("apply_service_charge"), str):
+                data["apply_service_charge"] = data["apply_service_charge"].lower() in ("true", "1", "yes")
         return data
 
 class MenuCreate(MenuBase):
@@ -35,12 +40,16 @@ class MenuCreate(MenuBase):
         if isinstance(data, dict):
             if "isBaseMenu" in data and "is_base_menu" not in data:
                 data["is_base_menu"] = data["isBaseMenu"]
+            if "applyServiceCharge" in data and "apply_service_charge" not in data:
+                data["apply_service_charge"] = data["applyServiceCharge"]
             if "branchId" in data and "branch_id" not in data:
                 data["branch_id"] = data["branchId"]
             if "restaurantId" in data and "restaurant_id" not in data:
                 data["restaurant_id"] = data["restaurantId"]
             if isinstance(data.get("is_base_menu"), str):
                 data["is_base_menu"] = data["is_base_menu"].lower() in ("true", "1", "yes")
+            if isinstance(data.get("apply_service_charge"), str):
+                data["apply_service_charge"] = data["apply_service_charge"].lower() in ("true", "1", "yes")
         return data
 
 class MenuUpdate(BaseModel):
@@ -50,6 +59,7 @@ class MenuUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     status: GeneralStatus | None = None
     is_base_menu: bool | None = None
+    apply_service_charge: bool | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -57,8 +67,12 @@ class MenuUpdate(BaseModel):
         if isinstance(data, dict):
             if "isBaseMenu" in data and "is_base_menu" not in data:
                 data["is_base_menu"] = data["isBaseMenu"]
+            if "applyServiceCharge" in data and "apply_service_charge" not in data:
+                data["apply_service_charge"] = data["applyServiceCharge"]
             if isinstance(data.get("is_base_menu"), str):
                 data["is_base_menu"] = data["is_base_menu"].lower() in ("true", "1", "yes")
+            if isinstance(data.get("apply_service_charge"), str):
+                data["apply_service_charge"] = data["apply_service_charge"].lower() in ("true", "1", "yes")
         return data
 
 class MenuItemBase(BaseModel):
@@ -144,6 +158,8 @@ class MenuResponse(BaseModel):
     status: str
     is_base_menu: bool = False
     isBaseMenu: bool | None = None
+    apply_service_charge: bool = True
+    applyServiceCharge: bool | None = None
     items: list[MenuItemResponse] = []
     item_count: int = 0
     itemCount: int | None = None
@@ -154,6 +170,7 @@ class MenuResponse(BaseModel):
         self.restaurantId = self.restaurant_id
         self.branchId = self.branch_id
         self.isBaseMenu = self.is_base_menu
+        self.applyServiceCharge = self.apply_service_charge
         self.itemCount = len(self.items) if self.items else self.item_count
         return self
 

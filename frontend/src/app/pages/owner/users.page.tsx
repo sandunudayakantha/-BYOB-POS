@@ -10,6 +10,7 @@ import { Tabs } from '@/atomic/mol.tabs';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
 import { Checkbox } from '@/atomic/atm.checkbox';
@@ -30,6 +31,7 @@ import type { CustomerModel, RoleModel, StaffUserModel } from '@/app/models/pos.
 
 export const UsersPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
 
   const [activeTab, setActiveTab] = useState<'staff' | 'roles' | 'customers'>('staff');
@@ -409,15 +411,20 @@ export const UsersPage: React.FC = () => {
             variant="ghost"
             size="icon"
             rounded="lg"
-            onClick={async () => {
-              if (!window.confirm(`Delete user ${row.name}?`)) return;
-              try {
-                await deleteUser(row.id);
-                toast.success('User deleted.');
-              } catch (err: any) {
-                toast.error(err?.message || 'Cannot delete user.');
-              }
-            }}
+            onClick={() =>
+              confirm({
+                title: 'Delete User',
+                message: `Delete user "${row.name}"?`,
+                confirmLabel: 'Delete',
+                loadingLabel: 'Deleting...',
+                variant: 'danger',
+                successMessage: 'User deleted.',
+                errorMessage: 'Cannot delete user.',
+                onConfirm: async () => {
+                  await deleteUser(row.id);
+                },
+              })
+            }
             className="border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete User"
           >
@@ -510,15 +517,20 @@ export const UsersPage: React.FC = () => {
                 variant="ghost"
                 size="icon"
                 rounded="lg"
-                onClick={async () => {
-                  if (!window.confirm(`Delete role ${row.name}?`)) return;
-                  try {
-                    await deleteRole(row.id);
-                    toast.success('Role deleted.');
-                  } catch (err: any) {
-                    toast.error(err?.response?.data?.message || err?.message || 'Cannot delete role.');
-                  }
-                }}
+                onClick={() =>
+                  confirm({
+                    title: 'Delete Role',
+                    message: `Delete role "${row.name}"?`,
+                    confirmLabel: 'Delete',
+                    loadingLabel: 'Deleting...',
+                    variant: 'danger',
+                    successMessage: 'Role deleted.',
+                    errorMessage: 'Cannot delete role.',
+                    onConfirm: async () => {
+                      await deleteRole(row.id);
+                    },
+                  })
+                }
                 className="border border-danger-border text-danger hover:bg-danger-bg"
                 title="Delete Role"
               >
@@ -583,15 +595,20 @@ export const UsersPage: React.FC = () => {
             variant="ghost"
             size="icon"
             rounded="lg"
-            onClick={async () => {
-              if (!window.confirm(`Delete customer ${row.name}?`)) return;
-              try {
-                await deleteCustomer(row.id);
-                toast.success('Customer deleted.');
-              } catch (err: any) {
-                toast.error(err?.message || 'Cannot delete customer.');
-              }
-            }}
+            onClick={() =>
+              confirm({
+                title: 'Delete Customer',
+                message: `Delete customer "${row.name}"?`,
+                confirmLabel: 'Delete',
+                loadingLabel: 'Deleting...',
+                variant: 'danger',
+                successMessage: 'Customer deleted.',
+                errorMessage: 'Cannot delete customer.',
+                onConfirm: async () => {
+                  await deleteCustomer(row.id);
+                },
+              })
+            }
             className="border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete Customer"
           >
@@ -1052,6 +1069,7 @@ export const UsersPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      {confirmDialog}
     </div>
   );
 };

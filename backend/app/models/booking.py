@@ -16,11 +16,17 @@ class VenueSpace(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     branch_id: Mapped[int] = mapped_column(
         ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    parent_id: Mapped[int | None] = mapped_column(
+        ForeignKey("venue_spaces.id", name="fk_venue_spaces_parent_id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
-    space_type: Mapped[str] = mapped_column(String(30), default="VIP_ROOM", nullable=False)  # VIP_ROOM | FLOOR | OUTDOOR | LOUNGE
+    space_type: Mapped[str] = mapped_column(String(30), default="VIP_ROOM", nullable=False)  # FLOOR | AREA | ROOM | VIP_ROOM | TABLE | OUTDOOR | LOUNGE
     capacity: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
     condition: Mapped[str] = mapped_column(String(20), default="AC", nullable=False)  # AC | NON_AC
     features: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)  # e.g. ["TV", "Karaoke", "Shisha"]
+    images: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)  # list of safe image URLs
     minimum_spend: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

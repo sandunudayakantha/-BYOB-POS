@@ -23,6 +23,7 @@ import { EditRawItemModal } from '@/app/components/inventory/edit-raw-item-modal
 import { InwardStockModal } from '@/app/components/inventory/inward-stock-modal.component';
 import { PrepDefinitionModal } from '@/app/components/inventory/prep-definition-modal.component';
 import { LogPrepBatchModal } from '@/app/components/inventory/log-prep-batch-modal.component';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import type { InventoryItemModel, KitchenPrepDefinitionModel } from '@/app/models/inventory.model';
 import { useCategoriesUseCase } from '@/app/domain/products/use-categories.use-case';
 import { Button } from '@/atomic/atm.button';
@@ -31,6 +32,7 @@ import toast from 'react-hot-toast';
 
 export const InventoryPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
   const isBranchLoading = !activeBranch || !branchId;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -117,21 +119,22 @@ export const InventoryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteRawItem = async (item: InventoryItemModel) => {
-    const confirmed = window.confirm(
-      `Delete "${item.name}"? Historical batches and audit logs will be preserved, but it will be removed from active inventory and preps.`
-    );
-    if (!confirmed) return;
-
-    try {
-      await deleteRawItem({ itemId: item.id });
-      toast.success(`"${item.name}" has been deleted.`);
-      if (selectedItemId === item.id) {
-        handleBackFromDetail();
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete raw material');
-    }
+  const handleDeleteRawItem = (item: InventoryItemModel) => {
+    confirm({
+      title: 'Delete Raw Material',
+      message: `Delete "${item.name}"? Historical batches and audit logs will be preserved, but it will be removed from active inventory and preps.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: `"${item.name}" has been deleted.`,
+      errorMessage: 'Failed to delete raw material.',
+      onConfirm: async () => {
+        await deleteRawItem({ itemId: item.id });
+        if (selectedItemId === item.id) {
+          handleBackFromDetail();
+        }
+      },
+    });
   };
 
   const handleInwardStock = async (data: any) => {
@@ -393,6 +396,7 @@ export const InventoryPage: React.FC = () => {
         }}
         onSubmit={handleLogBatch}
       />
+      {confirmDialog}
     </div>
   );
 };

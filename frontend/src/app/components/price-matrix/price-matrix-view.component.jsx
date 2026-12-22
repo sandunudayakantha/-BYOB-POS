@@ -13,6 +13,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { Input } from '@/atomic/atm.input';
 import { Button } from '@/atomic/atm.button';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid';
 
 import { PriceAdjustModal } from '@/app/components/price-matrix/price-adjust-modal.component';
@@ -22,6 +23,7 @@ import { PriceCreateMenuModal } from '@/app/components/price-matrix/price-create
 import { PriceMatrixTable } from '@/app/components/price-matrix/price-matrix-table.component';
 
 const PriceMatrixView = ({ branchId }) => {
+  const { confirm, confirmDialog } = useConfirmAction();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
@@ -287,7 +289,7 @@ const PriceMatrixView = ({ branchId }) => {
           </Button>
           {categories.map((cat) => (
             <Button
-              key={cat._id}
+              key={cat._id || cat.id}
               type="button"
               variant="ghost"
               size="sm"
@@ -483,14 +485,21 @@ const PriceMatrixView = ({ branchId }) => {
           const targetMenuId = fillModalMenu?.id || fillModalMenu?._id;
           if (!targetMenuId) return;
           const pVal = Number(fillPercentage);
-          const confirmMsg = fillOverwrite
-            ? `Are you sure you want to populate "${fillModalMenu.name}" with a +${pVal}% markup and OVERWRITE existing prices?`
-            : `Are you sure you want to populate missing items into "${fillModalMenu.name}" with a +${pVal}% markup?`;
-          if (!window.confirm(confirmMsg)) return;
-          fillMissingMutation.mutate({
-            menuId: parseInt(targetMenuId, 10),
-            percentage: pVal,
-            overwriteExisting: fillOverwrite,
+          confirm({
+            title: fillOverwrite ? 'Overwrite Menu Prices' : 'Populate Missing Items',
+            message: fillOverwrite
+              ? `Populate "${fillModalMenu.name}" with a +${pVal}% markup and OVERWRITE existing prices?`
+              : `Populate missing items into "${fillModalMenu.name}" with a +${pVal}% markup?`,
+            confirmLabel: fillOverwrite ? 'Overwrite' : 'Populate',
+            loadingLabel: 'Updating prices...',
+            variant: fillOverwrite ? 'danger' : 'warning',
+            onConfirm: async () => {
+              await fillMissingMutation.mutateAsync({
+                menuId: parseInt(targetMenuId, 10),
+                percentage: pVal,
+                overwriteExisting: fillOverwrite,
+              });
+            },
           });
         }}
         isPending={fillMissingMutation.isPending}
@@ -519,9 +528,16 @@ const PriceMatrixView = ({ branchId }) => {
           });
         }}
         onRemoveItem={(menuItemId) => {
-          if (window.confirm(`Remove ${editingCell.productName} from ${editingCell.menuName}?`)) {
-            removeProductMutation.mutate(menuItemId);
-          }
+          confirm({
+            title: 'Remove Product from Menu',
+            message: `Remove "${editingCell.productName}" from "${editingCell.menuName}"?`,
+            confirmLabel: 'Remove',
+            loadingLabel: 'Removing...',
+            variant: 'danger',
+            onConfirm: async () => {
+              await removeProductMutation.mutateAsync(menuItemId);
+            },
+          });
         }}
         isSaving={updatePriceMutation.isPending}
         isRemoving={removeProductMutation.isPending}
@@ -539,6 +555,7 @@ const PriceMatrixView = ({ branchId }) => {
         isSubmitting={createMenuMutation.isPending}
         menusCount={menus.length}
       />
+      {confirmDialog}
     </div>
   );
 };

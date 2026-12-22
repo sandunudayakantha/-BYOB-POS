@@ -164,7 +164,17 @@ class PosService:
         stations = self.list_print_stations(db, current_user, branch_id)
         return {
             "branch": {"id": branch.id, "name": branch.name},
-            "menus": [{"id": m.id, "name": m.name, "is_base_menu": m.is_base_menu} for m in menus],
+            "menus": [
+                {
+                    "id": m.id,
+                    "name": m.name,
+                    "is_base_menu": m.is_base_menu,
+                    "apply_service_charge": bool(
+                        True if m.apply_service_charge is None else m.apply_service_charge
+                    ),
+                }
+                for m in menus
+            ],
             "active_menu_id": selected_menu.id if selected_menu else None,
             "categories": [
                 {
@@ -1149,6 +1159,31 @@ class PosService:
         )
         return [self._format_business_day(d) for d in days]
 
+    def _resolve_service_charge_percent(
+        self,
+        db: Session,
+        branch: Branch,
+        menu_id: int,
+        apply_service_charge_override: bool | None,
+    ) -> Decimal:
+        """Resolve effective service charge % for an order.
+
+        Priority:
+        1. Explicit per-bill override (`apply_service_charge` in payload)
+        2. Menu setting (`Menu.apply_service_charge`, default True)
+        """
+        if apply_service_charge_override is False:
+            return Decimal("0.00")
+        if apply_service_charge_override is None:
+            menu = (
+                db.query(Menu.apply_service_charge)
+                .filter(Menu.id == menu_id, Menu.branch_id == branch.id, Menu.is_deleted == False)
+                .first()
+            )
+            if menu is not None and menu[0] is False:
+                return Decimal("0.00")
+        return Decimal(str(branch.service_charge_percent or 0))
+
     def hold_order(
         self, db: Session, current_user: User, payload: PosHoldOrderRequest
     ) -> dict:
@@ -1195,7 +1230,9 @@ class PosService:
         order.customer_id = payload.customer_id
         order.table_label = payload.table_label or ""
         order.notes = payload.notes or ""
-        sc_pct = Decimal(str(branch.service_charge_percent or 0))
+        sc_pct = self._resolve_service_charge_percent(
+            db, branch, payload.menu_id, payload.apply_service_charge
+        )
         sc_amt = (subtotal * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
         order.subtotal = subtotal
         order.service_charge_percent = sc_pct
@@ -1417,7 +1454,9 @@ class PosService:
             approval.status = "USED"
 
         net_after_discount = max(Decimal("0.00"), subtotal - discount_amount)
-        sc_pct = Decimal(str(branch.service_charge_percent or 0))
+        sc_pct = self._resolve_service_charge_percent(
+            db, branch, payload.menu_id, payload.apply_service_charge
+        )
         sc_amt = (net_after_discount * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
         total_amount = net_after_discount + sc_amt
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import { FireIcon, CheckIcon, PlusIcon } from '@heroicons/react/24/outline';
 
@@ -18,6 +19,7 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
   featuredSections,
   onToggleFeature,
 }) => {
+  const { confirm, confirmDialog } = useConfirmAction();
   if (!product) return null;
 
   return (
@@ -43,17 +45,25 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
                 <div
                   key={section._id}
                   onClick={() => {
-                    const confirmMsg = isIncluded
-                      ? `Are you sure you want to remove "${product.name}" from "${section.title}"?`
-                      : `Are you sure you want to add "${product.name}" to "${section.title}"?`;
-
-                    if (!window.confirm(confirmMsg)) return;
-
                     const updatedIds = isIncluded
                       ? currentProductIds.filter((id: number) => id !== targetProductId)
                       : [...currentProductIds, targetProductId];
 
-                    onToggleFeature(section._id, updatedIds.map(String));
+                    confirm({
+                      title: isIncluded ? 'Remove from Banner' : 'Add to Banner',
+                      message: isIncluded
+                        ? `Remove "${product.name}" from "${section.title}"?`
+                        : `Add "${product.name}" to "${section.title}"?`,
+                      confirmLabel: isIncluded ? 'Remove' : 'Add',
+                      loadingLabel: 'Updating...',
+                      variant: isIncluded ? 'danger' : 'warning',
+                      successMessage: isIncluded
+                        ? `Removed "${product.name}" from "${section.title}".`
+                        : `Added "${product.name}" to "${section.title}".`,
+                      onConfirm: async () => {
+                        await onToggleFeature(section._id, updatedIds.map(String));
+                      },
+                    });
                   }}
 
                   className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 cursor-pointer ${
@@ -109,6 +119,7 @@ export const ProductFeatureModal: React.FC<ProductFeatureModalProps> = ({
           </Button>
         </div>
       </div>
+      {confirmDialog}
     </Modal>
   );
 };

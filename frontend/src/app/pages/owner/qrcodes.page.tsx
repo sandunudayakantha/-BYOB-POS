@@ -9,6 +9,7 @@ import { buildQRColumns } from '@/app/components/qrcodes/qr-table-columns';
 import { QRFormModal } from '@/app/components/qrcodes/qr-form-modal.component';
 import QRModal from '@/app/components/qrcodes/qr-modal.component';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import toast from 'react-hot-toast';
 import type { QRCodeModel } from '@/app/models/qrcode.model';
@@ -16,6 +17,7 @@ import { PlusIcon } from '@heroicons/react/24/outline';
 
 export const QRCodesPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -85,14 +87,19 @@ export const QRCodesPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (qr: QRCodeModel) => {
-    if (!window.confirm('Delete this QR code?')) return;
-    try {
-      await deleteQRCode({ qrId: qr.id });
-      toast.success('QR Code deleted.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete QR code.');
-    }
+  const handleDelete = (qr: QRCodeModel) => {
+    confirm({
+      title: 'Delete QR Code',
+      message: `Delete QR code "${qr.tableName || qr.token}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'QR Code deleted.',
+      errorMessage: 'Failed to delete QR code.',
+      onConfirm: async () => {
+        await deleteQRCode({ qrId: qr.id });
+      },
+    });
   };
 
   const columns = useMemo(() => {
@@ -155,6 +162,7 @@ export const QRCodesPage: React.FC = () => {
           brandName={activeBranch?.name}
         />
       )}
+      {confirmDialog}
     </div>
   );
 };

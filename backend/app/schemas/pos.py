@@ -208,6 +208,7 @@ class PosHoldOrderRequest(BaseModel):
     customer_id: Optional[int] = Field(default=None, gt=0)
     table_label: Optional[str] = Field(default="", max_length=100)
     business_date: Optional[date] = None
+    apply_service_charge: Optional[bool] = None
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
 
@@ -224,6 +225,7 @@ class PosCheckoutRequest(BaseModel):
     discount_approval_id: Optional[int] = Field(default=None, gt=0)
     idempotency_key: Optional[str] = Field(default=None, max_length=100)
     business_date: Optional[date] = None
+    apply_service_charge: Optional[bool] = None
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
 

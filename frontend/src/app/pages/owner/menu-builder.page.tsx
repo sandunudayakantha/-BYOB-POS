@@ -13,6 +13,7 @@ import { EditMenuItemModal } from '@/app/components/menus/edit-menu-item-modal.c
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import type { MenuItemModel } from '@/app/models/menu.model';
 import { Button } from '@/atomic/atm.button';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import toast from 'react-hot-toast';
 import {
   ArrowLeftIcon,
@@ -26,6 +27,7 @@ import {
 
 export const MenuBuilderPage: React.FC = () => {
   const { menuId = '' } = useParams<{ menuId: string }>();
+  const { confirm, confirmDialog } = useConfirmAction();
   const navigate = useNavigate();
   const { activeBranch } = useBranch();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
@@ -116,14 +118,19 @@ export const MenuBuilderPage: React.FC = () => {
     }
   };
 
-  const handleRemove = async (item: MenuItemModel) => {
-    if (!window.confirm(`Remove ${item.productName || 'item'} from this menu?`)) return;
-    try {
-      await removeMenuItem({ itemId: item.id });
-      toast.success('Product removed from menu.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to remove item.');
-    }
+  const handleRemove = (item: MenuItemModel) => {
+    confirm({
+      title: 'Remove Menu Item',
+      message: `Remove "${item.productName || 'item'}" from this menu?`,
+      confirmLabel: 'Remove',
+      loadingLabel: 'Removing...',
+      variant: 'danger',
+      successMessage: 'Product removed from menu.',
+      errorMessage: 'Failed to remove item.',
+      onConfirm: async () => {
+        await removeMenuItem({ itemId: item.id });
+      },
+    });
   };
 
   return (
@@ -290,6 +297,7 @@ export const MenuBuilderPage: React.FC = () => {
         onSubmit={handleEditSubmit}
         isSubmitting={isUpdating}
       />
+      {confirmDialog}
     </div>
   );
 };
