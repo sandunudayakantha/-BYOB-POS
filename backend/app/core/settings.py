@@ -55,6 +55,10 @@ class Settings(BaseSettings):
 
     RBAC_SEED_ON_STARTUP: bool = True
     LOOKUPS_SEED_ON_STARTUP: bool = True
+    SUPER_ADMIN_SEED_ON_STARTUP: bool = True
+    SUPER_ADMIN_NAME: str = "Super Admin"
+    SUPER_ADMIN_EMAIL: str = ""
+    SUPER_ADMIN_PASSWORD: str = ""
 
     INVOICE_AUDIT_LOG_PATH: str = "logs/invoice-audit.jsonl"
     INVOICE_AUDIT_MAX_BYTES: int = Field(default=10 * 1024 * 1024, ge=1)

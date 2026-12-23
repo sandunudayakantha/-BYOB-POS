@@ -1,15 +1,23 @@
 import type { RestaurantModel, PlatformStatsModel } from "@/app/models/restaurant.model";
 
 export interface RestaurantDto {
-  id?: string;
-  _id?: string;
+  id?: string | number;
+  _id?: string | number;
   name: string;
+  owner?: {
+    id?: string | number;
+    name?: string;
+    email?: string;
+    status?: string;
+  } | null;
   owner_name?: string;
   ownerName?: string;
   owner_email?: string;
   ownerEmail?: string;
   max_branches?: number;
   maxBranches?: number;
+  branch_count?: number;
+  branchCount?: number;
   branches_count?: number;
   branchesCount?: number;
   status?: string;
@@ -61,10 +69,10 @@ export function mapRestaurantDtoToModel(dto: RestaurantDto): RestaurantModel {
     id: resolvedId,
     _id: resolvedId,
     name: dto.name,
-    ownerName: dto.owner_name || dto.ownerName || undefined,
-    ownerEmail: dto.owner_email || dto.ownerEmail || undefined,
+    ownerName: dto.owner_name || dto.ownerName || dto.owner?.name || undefined,
+    ownerEmail: dto.owner_email || dto.ownerEmail || dto.owner?.email || undefined,
     maxBranches: Number(dto.max_branches ?? dto.maxBranches ?? 3),
-    branchesCount: Number(dto.branches_count ?? dto.branchesCount ?? 0),
+    branchesCount: Number(dto.branch_count ?? dto.branchCount ?? dto.branches_count ?? dto.branchesCount ?? 0),
     status: (dto.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE') as 'ACTIVE' | 'SUSPENDED',
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,

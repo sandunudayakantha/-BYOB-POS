@@ -11,6 +11,7 @@ os.environ["APP_DEBUG"] = "true"
 os.environ["APP_ENV"] = "development"
 os.environ["RBAC_SEED_ON_STARTUP"] = "false"
 os.environ["LOOKUPS_SEED_ON_STARTUP"] = "false"
+os.environ["SUPER_ADMIN_SEED_ON_STARTUP"] = "false"
 os.environ.setdefault("JWT_SECRET_KEY", "e2e-test-secret-key-at-least-32-chars-long")
 
 from sqlalchemy import create_engine  # noqa: E402

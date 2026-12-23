@@ -24,6 +24,7 @@ from app.models.product import Product  # noqa: E402
 from app.models.rbac import Permission, Role, RolePermission  # noqa: E402
 from app.models.restaurant import Restaurant  # noqa: E402
 from app.models.user import User  # noqa: E402
+from app.services.rbac_seed_service import sync_rbac_seed  # noqa: E402
 from datetime import time  # noqa: E402
 
 
@@ -37,6 +38,18 @@ def main() -> None:
     db = SessionLocal()
 
     try:
+        sync_rbac_seed(db)
+
+        super_admin = User(
+            name="E2E Super Admin",
+            email="e2e_superadmin@test.com",
+            password_hash=get_password_hash("Password123!"),
+            role="SUPER_ADMIN",
+            status="ACTIVE",
+            restaurant_id=None,
+        )
+        db.add(super_admin)
+
         owner = User(
             name="E2E Owner",
             email="e2e_owner@test.com",
@@ -63,9 +76,7 @@ def main() -> None:
         db.add(branch)
         db.flush()
 
-        pos_perm = Permission(area="pos.access", name="POS Access", description="Access POS")
-        db.add(pos_perm)
-        db.flush()
+        pos_perm = db.query(Permission).filter(Permission.area == "pos.access").one()
 
         waiter_role = Role(
             restaurant_id=rest.id,
