@@ -28,7 +28,7 @@ test.describe('Full-Stack Tenant Onboarding Flow', () => {
 
     // Branches
     await page.goto('/branches');
-    await expect(page.getByText('Main Branch')).toBeVisible();
+    await expect(page.getByRole('table').getByText('Main Branch')).toBeVisible();
 
     await page.getByRole('button', { name: /Create Branch/i }).click();
     const branchDialog = page.getByRole('dialog');

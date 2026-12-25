@@ -553,6 +553,17 @@ class FinanceService:
         daily_cogs: dict[str, float] = defaultdict(float)
 
         if branch_ids:
+            voided_refs = {
+                row[0]
+                for row in db.query(PosOrder.order_number)
+                .filter(
+                    PosOrder.branch_id.in_(branch_ids),
+                    PosOrder.status == "VOIDED",
+                    PosOrder.is_deleted == False,
+                )
+                .all()
+                if row[0]
+            }
             txs = (
                 db.query(InventoryTransaction)
                 .filter(
@@ -570,6 +581,11 @@ class FinanceService:
                 .all()
             )
             for tx in txs:
+                if (
+                    tx.transaction_type == InventoryTransactionType.SALE_DEDUCTION.value
+                    and tx.reference_id in voided_refs
+                ):
+                    continue
                 cost = abs(float(tx.quantity_delta or 0)) * float(tx.unit_cost_at_time or 0)
                 if tx.transaction_type == InventoryTransactionType.SALE_DEDUCTION.value:
                     cogs += cost

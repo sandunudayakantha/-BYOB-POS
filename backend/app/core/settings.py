@@ -60,6 +60,10 @@ class Settings(BaseSettings):
     SUPER_ADMIN_EMAIL: str = ""
     SUPER_ADMIN_PASSWORD: str = ""
 
+    APP_TIMEZONE: str = "Asia/Colombo"
+    BUSINESS_DAY_AUTO_CLOSE_ENABLED: bool = True
+    BUSINESS_DAY_AUTO_CLOSE_HOUR: int = Field(default=6, ge=0, le=23)
+
     INVOICE_AUDIT_LOG_PATH: str = "logs/invoice-audit.jsonl"
     INVOICE_AUDIT_MAX_BYTES: int = Field(default=10 * 1024 * 1024, ge=1)
     INVOICE_AUDIT_BACKUPS: int = Field(default=30, ge=1)

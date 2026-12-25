@@ -2,8 +2,12 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import hashlib
 import hmac
+import logging
 import secrets
 from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+logger = logging.getLogger(__name__)
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -90,6 +94,20 @@ class PosService:
             and branch.restaurant_id != current_user.restaurant_id
         ):
             raise AuthorizationException("Access denied for this branch")
+        if current_user.role not in (UserRole.SUPER_ADMIN.value, UserRole.RESTAURANT_OWNER.value):
+            from app.models.user import UserBranch
+
+            assigned_ids = [
+                row[0]
+                for row in db.query(UserBranch.branch_id)
+                .filter(
+                    UserBranch.user_id == current_user.id,
+                    UserBranch.is_deleted.is_(False),
+                )
+                .all()
+            ]
+            if assigned_ids and branch_id not in assigned_ids:
+                raise AuthorizationException("You are not assigned to this branch")
         return branch
 
     def _get_restaurant_id(self, current_user: User) -> int:
@@ -361,7 +379,52 @@ class PosService:
 
         return resolved_name, resolved_id
 
+    def _sync_user_branches(
+        self, db: Session, user: User, rest_id: int, branch_ids: list[int]
+    ) -> None:
+        from app.models.user import UserBranch
+
+        unique_ids = sorted({int(bid) for bid in branch_ids if bid})
+        if unique_ids:
+            valid_rows = (
+                db.query(Branch.id)
+                .filter(
+                    Branch.id.in_(unique_ids),
+                    Branch.restaurant_id == rest_id,
+                    Branch.is_deleted.is_(False),
+                )
+                .all()
+            )
+            valid_ids = {row[0] for row in valid_rows}
+            missing = set(unique_ids) - valid_ids
+            if missing:
+                raise BadRequestException("One or more selected branches do not belong to this restaurant")
+
+        existing = (
+            db.query(UserBranch)
+            .filter(UserBranch.user_id == user.id)
+            .all()
+        )
+        existing_map = {link.branch_id: link for link in existing}
+        target_set = set(unique_ids)
+
+        for link in existing:
+            if link.branch_id in target_set:
+                link.is_deleted = False
+            else:
+                link.is_deleted = True
+
+        for bid in unique_ids:
+            if bid not in existing_map:
+                db.add(UserBranch(user_id=user.id, branch_id=bid))
+
     def _format_staff_user(self, u: User) -> dict:
+        active_links = [
+            link
+            for link in (u.branch_links or [])
+            if not link.is_deleted and link.branch and not link.branch.is_deleted
+        ]
+        active_links.sort(key=lambda l: l.branch.name)
         return {
             "id": u.id,
             "name": u.name,
@@ -370,6 +433,8 @@ class PosService:
             "role": u.role,
             "role_id": u.role_id,
             "role_name": u.role_rel.name if u.role_rel else u.role,
+            "branch_ids": [link.branch_id for link in active_links],
+            "branch_names": [link.branch.name for link in active_links],
             "status": u.status,
             "restaurant_id": u.restaurant_id,
             "created_at": u.created_at,
@@ -412,6 +477,9 @@ class PosService:
             restaurant_id=rest_id,
         )
         db.add(user)
+        db.flush()
+        if payload.branch_ids:
+            self._sync_user_branches(db, user, rest_id, payload.branch_ids)
         db.commit()
         db.refresh(user)
         return self._format_staff_user(user)
@@ -463,6 +531,8 @@ class PosService:
                 revoke_sessions = True
             user.role = resolved_role
             user.role_id = resolved_role_id
+        if payload.branch_ids is not None:
+            self._sync_user_branches(db, user, rest_id, payload.branch_ids)
         if payload.status is not None:
             if (
                 tenant is not None
@@ -999,8 +1069,112 @@ class PosService:
             "closing_notes": day.closing_notes or "",
         }
 
-    def _get_open_business_day(self, db: Session, branch_id: int) -> PosBusinessDay | None:
-        return (
+    def _auto_close_cutoff_utc(self, business_date: date) -> datetime:
+        tz_name = settings.APP_TIMEZONE or "UTC"
+        try:
+            tz = ZoneInfo(tz_name)
+        except Exception:
+            tz = timezone.utc
+        cutoff_hour = int(settings.BUSINESS_DAY_AUTO_CLOSE_HOUR)
+        local_cutoff = datetime.combine(
+            business_date + timedelta(days=1),
+            time(hour=cutoff_hour, minute=0, second=0),
+            tzinfo=tz,
+        )
+        return local_cutoff.astimezone(timezone.utc)
+
+    def _auto_close_day_if_expired(
+        self,
+        db: Session,
+        day: PosBusinessDay,
+        now_utc: datetime | None = None,
+        commit: bool = True,
+    ) -> bool:
+        if not settings.BUSINESS_DAY_AUTO_CLOSE_ENABLED or day.status != "OPEN":
+            return False
+        current_utc = now_utc or datetime.now(timezone.utc)
+        if current_utc.tzinfo is None:
+            current_utc = current_utc.replace(tzinfo=timezone.utc)
+        cutoff_utc = self._auto_close_cutoff_utc(day.business_date)
+        if current_utc < cutoff_utc:
+            return False
+
+        paid_orders = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == day.branch_id,
+                PosOrder.business_day_id == day.id,
+                PosOrder.status == "PAID",
+                PosOrder.is_deleted == False,
+            )
+            .all()
+        )
+        cash_sales = sum(
+            (Decimal(str(o.total_amount)) for o in paid_orders if o.payment_method == "CASH"),
+            Decimal("0.00"),
+        )
+        held_count = (
+            db.query(PosOrder)
+            .filter(
+                PosOrder.branch_id == day.branch_id,
+                PosOrder.status == "HELD",
+                PosOrder.is_deleted == False,
+            )
+            .count()
+        )
+        expected_cash = Decimal(str(day.opening_cash or 0)) + cash_sales
+        cutoff_hour = int(settings.BUSINESS_DAY_AUTO_CLOSE_HOUR)
+        tz_name = settings.APP_TIMEZONE or "UTC"
+        note = f"[AUTO-CLOSED at {cutoff_hour:02d}:00 {tz_name} cutoff — forgot EOD close]"
+        if held_count > 0:
+            note += f" ({held_count} unpaid HELD order(s) remained)"
+
+        day.status = "CLOSED"
+        day.closed_at = current_utc
+        day.closed_by_id = None
+        day.expected_cash = expected_cash
+        day.actual_cash = None
+        day.cash_variance = None
+        day.closing_notes = f"{day.closing_notes}\n{note}".strip() if day.closing_notes else note
+
+        if commit:
+            db.commit()
+            db.refresh(day)
+        else:
+            db.flush()
+        logger.info(
+            "Auto-closed expired POS business day id=%s branch_id=%s date=%s",
+            day.id,
+            day.branch_id,
+            day.business_date,
+        )
+        return True
+
+    def auto_close_expired_business_days(
+        self, db: Session, now_utc: datetime | None = None
+    ) -> int:
+        if not settings.BUSINESS_DAY_AUTO_CLOSE_ENABLED:
+            return 0
+        open_days = (
+            db.query(PosBusinessDay)
+            .filter(
+                PosBusinessDay.status == "OPEN",
+                PosBusinessDay.is_deleted == False,
+            )
+            .all()
+        )
+        closed_count = 0
+        for day in open_days:
+            if self._auto_close_day_if_expired(db, day, now_utc=now_utc, commit=False):
+                closed_count += 1
+        if closed_count > 0:
+            db.commit()
+        return closed_count
+
+    def _get_open_business_day(
+        self, db: Session, branch_id: int, now_utc: datetime | None = None
+    ) -> PosBusinessDay | None:
+        open_day = (
             db.query(PosBusinessDay)
             .filter(
                 PosBusinessDay.branch_id == branch_id,
@@ -1010,6 +1184,9 @@ class PosService:
             .order_by(PosBusinessDay.opened_at.desc())
             .first()
         )
+        if open_day and self._auto_close_day_if_expired(db, open_day, now_utc=now_utc, commit=True):
+            return None
+        return open_day
 
     def _get_or_open_business_day(
         self,
@@ -1147,6 +1324,8 @@ class PosService:
         self, db: Session, current_user: User, branch_id: int, limit: int = 30
     ) -> list[dict]:
         self._verify_branch_access(db, branch_id, current_user)
+        # Lazily auto-close an expired open day before returning history
+        self._get_open_business_day(db, branch_id)
         days = (
             db.query(PosBusinessDay)
             .filter(

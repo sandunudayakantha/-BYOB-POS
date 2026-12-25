@@ -36,7 +36,10 @@ data class UserDto(
     val name: String,
     val email: String,
     val role: String,
-    @SerializedName("restaurant_id") val restaurantId: Int? = null
+    @SerializedName("restaurant_id") val restaurantId: Int? = null,
+    @SerializedName("branch_ids") val branchIds: List<Int>? = null,
+    @SerializedName("branch_names") val branchNames: List<String>? = null,
+    val permissions: List<String>? = null
 )
 
 data class LoginResponseDto(

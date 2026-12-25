@@ -91,6 +91,7 @@ class StaffUserCreate(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     role: str = Field(default="STAFF", min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
+    branch_ids: list[int] = Field(default_factory=list)
 
     @field_validator("password")
     @classmethod
@@ -114,6 +115,7 @@ class StaffUserUpdate(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     role: Optional[str] = Field(default=None, min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
+    branch_ids: Optional[list[int]] = None
     status: Optional[Literal["ACTIVE", "SUSPENDED"]] = None
 
     @field_validator("password")
@@ -141,6 +143,8 @@ class StaffUserResponse(BaseModel):
     role: str
     role_id: Optional[int] = None
     role_name: Optional[str] = None
+    branch_ids: list[int] = Field(default_factory=list)
+    branch_names: list[str] = Field(default_factory=list)
     status: str
     restaurant_id: Optional[int] = None
     created_at: datetime

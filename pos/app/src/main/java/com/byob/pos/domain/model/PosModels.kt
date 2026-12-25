@@ -5,7 +5,10 @@ data class AuthUser(
     val name: String,
     val email: String,
     val role: String,
-    val restaurantId: Int?
+    val restaurantId: Int?,
+    val branchIds: List<Int> = emptyList(),
+    val branchNames: List<String> = emptyList(),
+    val permissions: List<String> = emptyList()
 )
 
 data class Branch(

@@ -14,9 +14,13 @@ import {
   CakeIcon,
 } from '@heroicons/react/24/outline';
 
+export type InventoryTypeFilter = 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE';
+
 export interface RawMaterialsTabProps {
   items: InventoryItemModel[];
   isLoading: boolean;
+  typeFilter?: InventoryTypeFilter;
+  onTypeFilterChange?: (filter: InventoryTypeFilter) => void;
   onSelectItem: (item: InventoryItemModel) => void;
   onOpenAddModal: () => void;
   onOpenStockModal: (item: InventoryItemModel) => void;
@@ -26,13 +30,23 @@ export interface RawMaterialsTabProps {
 export const RawMaterialsTab: React.FC<RawMaterialsTabProps> = ({
   items,
   isLoading,
+  typeFilter: controlledTypeFilter,
+  onTypeFilterChange,
   onSelectItem,
   onOpenAddModal,
   onOpenStockModal,
   onDeleteItem,
 }) => {
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [typeFilter, setTypeFilter] = React.useState<'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE'>('ALL');
+  const [localTypeFilter, setLocalTypeFilter] = React.useState<InventoryTypeFilter>('ALL');
+  const typeFilter = controlledTypeFilter ?? localTypeFilter;
+  const setTypeFilter = (next: InventoryTypeFilter) => {
+    if (onTypeFilterChange) {
+      onTypeFilterChange(next);
+    } else {
+      setLocalTypeFilter(next);
+    }
+  };
 
   const kitchenCount = items.filter((i) => i.itemType === 'RAW_MATERIAL' || !i.itemType).length;
   const resaleCount = items.filter((i) => i.itemType === 'DIRECT_RESALE').length;

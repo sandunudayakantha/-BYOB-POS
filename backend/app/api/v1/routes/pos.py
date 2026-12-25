@@ -44,7 +44,7 @@ def get_pos_catalog(
     branchId: int = Query(..., gt=0),
     menuId: Optional[int] = Query(default=None, gt=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     data = service.get_pos_catalog(db, current_user, branchId, menu_id=menuId)
     return APIResponse(data=data, message="POS catalog retrieved")
@@ -291,7 +291,7 @@ def verify_discount_otp(
 def hold_order(
     payload: PosHoldOrderRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.hold_order(db, current_user, payload),
@@ -303,7 +303,7 @@ def hold_order(
 def list_held_orders(
     branchId: int = Query(..., gt=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.list_held_orders(db, current_user, branchId),
@@ -315,7 +315,7 @@ def list_held_orders(
 def mark_order_printed(
     order_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.mark_order_printed(db, current_user, order_id),
@@ -328,7 +328,7 @@ def void_order(
     order_id: int,
     payload: Optional[PosVoidOrderRequest] = Body(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS, FINANCE_MANAGE)),
 ):
     return APIResponse(
         data=service.void_order(
@@ -346,7 +346,7 @@ def void_order(
 def checkout_order(
     payload: PosCheckoutRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.checkout_order(db, current_user, payload),
@@ -387,7 +387,7 @@ def get_sales_summary(
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS, FINANCE_MANAGE)),
 ):
     return APIResponse(
         data=service.get_sales_summary(
@@ -402,7 +402,7 @@ def get_sales_summary(
 def get_current_business_day(
     branchId: int = Query(..., gt=0),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS, FINANCE_MANAGE)),
 ):
     return APIResponse(
         data=service.get_current_business_day(db, current_user, branchId),
@@ -414,7 +414,7 @@ def get_current_business_day(
 def open_business_day(
     payload: BusinessDayOpenRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.open_business_day(db, current_user, payload),
@@ -426,7 +426,7 @@ def open_business_day(
 def close_business_day(
     payload: BusinessDayCloseRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS)),
 ):
     return APIResponse(
         data=service.close_business_day(db, current_user, payload),
@@ -439,7 +439,7 @@ def list_business_days(
     branchId: int = Query(..., gt=0),
     limit: int = Query(default=30, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_any_permission(POS_ACCESS, FINANCE_MANAGE)),
 ):
     return APIResponse(
         data=service.list_business_days(db, current_user, branchId, limit=limit),

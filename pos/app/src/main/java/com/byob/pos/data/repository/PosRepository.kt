@@ -45,8 +45,18 @@ class PosRepository(
             localDb.clearSessionCache(wipeUnsynced = true)
         }
         tokenStore.saveRestaurantId(u.restaurantId)
+        tokenStore.savePermissions(u.permissions ?: emptyList())
         syncManager.refreshPendingCount()
-        AuthUser(u.id, u.name, u.email, u.role, u.restaurantId)
+        AuthUser(
+            id = u.id,
+            name = u.name,
+            email = u.email,
+            role = u.role,
+            restaurantId = u.restaurantId,
+            branchIds = u.branchIds ?: emptyList(),
+            branchNames = u.branchNames ?: emptyList(),
+            permissions = u.permissions ?: emptyList()
+        )
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
     suspend fun logout() {
@@ -58,7 +68,17 @@ class PosRepository(
 
     suspend fun getMe(): Result<AuthUser> = runCatching {
         val u = apiClient.service().getMe().data ?: error("Session expired")
-        AuthUser(u.id, u.name, u.email, u.role, u.restaurantId)
+        tokenStore.savePermissions(u.permissions ?: emptyList())
+        AuthUser(
+            id = u.id,
+            name = u.name,
+            email = u.email,
+            role = u.role,
+            restaurantId = u.restaurantId,
+            branchIds = u.branchIds ?: emptyList(),
+            branchNames = u.branchNames ?: emptyList(),
+            permissions = u.permissions ?: emptyList()
+        )
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
     suspend fun getBranches(): Result<List<Branch>> = runCatching {

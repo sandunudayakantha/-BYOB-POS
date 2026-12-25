@@ -30,7 +30,7 @@ import {
 import type { CustomerModel, RoleModel, StaffUserModel } from '@/app/models/pos.model';
 
 export const UsersPage: React.FC = () => {
-  const { activeBranch } = useBranch();
+  const { activeBranch, branches } = useBranch();
   const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
 
@@ -80,6 +80,7 @@ export const UsersPage: React.FC = () => {
   const [userPhone, setUserPhone] = useState('');
   const [userPassword, setUserPassword] = useState('');
   const [userRoleValue, setUserRoleValue] = useState<string>('STAFF');
+  const [userBranchIds, setUserBranchIds] = useState<number[]>([]);
   const [userStatus, setUserStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE');
 
   // Role Modal State
@@ -179,6 +180,7 @@ export const UsersPage: React.FC = () => {
         setUserRoleValue(matched ? `id:${matched.id}` : `name:${u.role}`);
       }
       setUserStatus(u.status);
+      setUserBranchIds(Array.isArray(u.branchIds) ? u.branchIds : []);
     } else {
       setUserName('');
       setUserEmail('');
@@ -187,6 +189,8 @@ export const UsersPage: React.FC = () => {
       const staffRole = roles.find((r) => r.name === 'STAFF');
       setUserRoleValue(staffRole ? `id:${staffRole.id}` : 'name:STAFF');
       setUserStatus('ACTIVE');
+      // Default new staff to the currently active branch
+      setUserBranchIds(branchId > 0 ? [branchId] : []);
     }
     setIsUserModalOpen(true);
   };
@@ -271,6 +275,7 @@ export const UsersPage: React.FC = () => {
             password: userPassword.trim() || undefined,
             role: roleStr,
             roleId,
+            branchIds: userBranchIds,
             status: userStatus,
           },
         });
@@ -287,6 +292,7 @@ export const UsersPage: React.FC = () => {
           password: userPassword.trim(),
           role: roleStr,
           roleId,
+          branchIds: userBranchIds,
         });
         toast.success('User created!');
       }
@@ -379,6 +385,28 @@ export const UsersPage: React.FC = () => {
           {(row.roleName || row.role).replace(/_/g, ' ')}
         </Badge>
       ),
+    },
+    {
+      key: 'branches',
+      header: 'Assigned Branches',
+      render: (row) => {
+        if (row.role === 'RESTAURANT_OWNER' || !row.branchNames || row.branchNames.length === 0) {
+          return (
+            <Badge variant="info" size="sm">
+              All Branches
+            </Badge>
+          );
+        }
+        return (
+          <div className="flex flex-wrap gap-1 max-w-[200px]">
+            {row.branchNames.map((bName) => (
+              <Badge key={bName} variant="default" size="sm">
+                {bName}
+              </Badge>
+            ))}
+          </div>
+        );
+      },
     },
     {
       key: 'status',
@@ -844,6 +872,45 @@ export const UsersPage: React.FC = () => {
               />
             )}
           </div>
+          {branches.length > 0 && !userRoleValue.includes('RESTAURANT_OWNER') && (
+            <div className="space-y-2 rounded-xl border border-theme bg-surface-subtle/50 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                  Assigned Branches ({userBranchIds.length === 0 ? 'All Branches' : userBranchIds.length})
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setUserBranchIds([])}
+                >
+                  All Branches
+                </Button>
+              </div>
+              <p className="text-[11px] text-ink-muted">
+                Leave unchecked to grant access to all branches. Assign 1 branch to lock POS directly to that branch.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                {branches.map((b: any) => {
+                  const bid = Number(b._id || b.id);
+                  const checked = userBranchIds.includes(bid);
+                  return (
+                    <Checkbox
+                      key={bid}
+                      id={`staff-branch-${bid}`}
+                      checked={checked}
+                      onChange={() =>
+                        setUserBranchIds((prev) =>
+                          prev.includes(bid) ? prev.filter((id) => id !== bid) : [...prev, bid],
+                        )
+                      }
+                      label={b.name}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"

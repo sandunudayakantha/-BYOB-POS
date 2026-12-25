@@ -59,6 +59,20 @@ class BranchService(BaseCRUDService[Branch]):
             .filter(Branch.restaurant_id == target_restaurant_id, Branch.is_deleted.is_(False))
             .order_by(Branch.created_at.desc())
         )
+        if user.role not in (UserRole.SUPER_ADMIN.value, UserRole.RESTAURANT_OWNER.value):
+            from app.models.user import UserBranch
+
+            assigned_ids = [
+                row[0]
+                for row in db.query(UserBranch.branch_id)
+                .filter(
+                    UserBranch.user_id == user.id,
+                    UserBranch.is_deleted.is_(False),
+                )
+                .all()
+            ]
+            if assigned_ids:
+                query = query.filter(Branch.id.in_(assigned_ids))
         total = query.count()
         items = query.offset(skip).limit(limit).all()
         return total, items

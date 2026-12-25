@@ -31,6 +31,8 @@ function mapStaffUser(raw: any): StaffUserModel {
     role: raw.role || 'STAFF',
     roleId: raw.role_id ?? null,
     roleName: raw.role_name || raw.role || 'STAFF',
+    branchIds: Array.isArray(raw.branch_ids) ? raw.branch_ids.map(Number) : [],
+    branchNames: Array.isArray(raw.branch_names) ? raw.branch_names : [],
     status: raw.status || 'ACTIVE',
     restaurantId: raw.restaurant_id ?? null,
     createdAt: raw.created_at || '',
@@ -114,6 +116,7 @@ export async function createStaffUserApi(payload: {
   password: string;
   role?: string;
   roleId?: number;
+  branchIds?: number[];
 }): Promise<StaffUserModel> {
   const res: any = await apiClient.post('/pos/users', {
     name: payload.name,
@@ -122,6 +125,7 @@ export async function createStaffUserApi(payload: {
     password: payload.password,
     role: payload.role || 'STAFF',
     ...(payload.roleId ? { role_id: payload.roleId } : {}),
+    ...(payload.branchIds ? { branch_ids: payload.branchIds } : {}),
   });
   return mapStaffUser(res?.data?.data ?? res?.data);
 }
@@ -135,6 +139,7 @@ export async function updateStaffUserApi(
     password?: string;
     role?: string;
     roleId?: number;
+    branchIds?: number[];
     status?: 'ACTIVE' | 'SUSPENDED';
   }
 ): Promise<StaffUserModel> {
@@ -145,6 +150,7 @@ export async function updateStaffUserApi(
     ...(payload.password ? { password: payload.password } : {}),
     role: payload.role,
     ...(payload.roleId ? { role_id: payload.roleId } : {}),
+    ...(payload.branchIds !== undefined ? { branch_ids: payload.branchIds } : {}),
     status: payload.status,
   });
   return mapStaffUser(res?.data?.data ?? res?.data);

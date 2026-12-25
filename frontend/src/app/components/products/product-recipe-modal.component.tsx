@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '@/atomic/obj.modal';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
+import { Checkbox } from '@/atomic/atm.checkbox';
 import { useInventoryItemsUseCase } from '@/app/domain/inventory/use-inventory-items.use-case';
 import { useUomsUseCase } from '@/app/domain/inventory/use-uoms.use-case';
 import {
@@ -19,6 +20,21 @@ interface ProductRecipeModalProps {
   branchId: number | string;
 }
 
+const getItemTypeLabel = (itemType?: string) => {
+  switch (itemType) {
+    case 'BAR_BEVERAGE':
+      return 'Bar Liquid';
+    case 'DIRECT_RESALE':
+      return 'Resale';
+    case 'RAW_MATERIAL':
+      return 'Raw';
+    case 'PREPARED_ITEM':
+      return 'Prepped';
+    default:
+      return itemType ? itemType.replace(/_/g, ' ') : 'Raw';
+  }
+};
+
 export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
   isOpen,
   onClose,
@@ -26,10 +42,20 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
   branchId,
 }) => {
   const [ingredients, setIngredients] = useState<any[]>([]);
+  const [includeRaw, setIncludeRaw] = useState(false);
 
   const { items: inventoryItems } = useInventoryItemsUseCase({
     branchId: isOpen && branchId ? Number(branchId) : 0,
   });
+
+  const selectableItems = useMemo(() => {
+    return inventoryItems.filter((item: any) => {
+      const t = item.itemType || item.item_type;
+      if (t === 'PREPARED_ITEM') return true;
+      if (includeRaw && (!t || t === 'RAW_MATERIAL')) return true;
+      return false;
+    });
+  }, [inventoryItems, includeRaw]);
   const { uoms } = useUomsUseCase();
   const productId = product?._id || product?.id;
   const { data: existingRecipe = [] } = useProductRecipeUseCase(productId, isOpen && !!product);
@@ -68,12 +94,17 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
   };
 
   const handleAddIngredient = () => {
-    if (inventoryItems.length === 0 || uoms.length === 0) {
-      toast.error('Please configure inventory items and units first.');
+    if (selectableItems.length === 0 || uoms.length === 0) {
+      toast.error(
+        includeRaw
+          ? 'No prepped or raw inventory items found. Please configure inventory first.'
+          : 'No prepped items found. Enable "Include Raw Materials" or create a prep item first.'
+      );
       return;
     }
-    const defaultItem = inventoryItems[0];
-    const defaultUomId = defaultItem.dispenseUomId || defaultItem.uomId || uoms[0].id;
+    const defaultItem: any = selectableItems[0];
+    const defaultUomId =
+      defaultItem.dispenseUomId ?? defaultItem.dispense_uom_id ?? defaultItem.uomId ?? defaultItem.uom_id ?? uoms[0].id;
     setIngredients([
       ...ingredients,
       {
@@ -138,8 +169,10 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
 
         {/* Recipe Ingredients List */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">Ingredients & Prepped Items</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              {includeRaw ? 'Prepped & Raw Ingredients' : 'Prepped Ingredients'} ({selectableItems.length})
+            </span>
             <Button
               type="button"
               variant="primary"
@@ -151,6 +184,16 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
               <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Add Ingredient</span>
             </Button>
+          </div>
+
+          <div className="px-3 py-2 rounded-xl bg-surface-subtle border border-theme">
+            <Checkbox
+              id="recipe-include-raw"
+              checked={includeRaw}
+              onChange={(e) => setIncludeRaw(e.target.checked)}
+              label="Include Raw Materials"
+              description="By default only Prepped kitchen items are shown."
+            />
           </div>
 
           {ingredients.length === 0 ? (
@@ -189,35 +232,37 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
                             const newId = Number(e.target.value);
                             const found: any = inventoryItems.find((i: any) => i.id === newId);
                             const updated = [...ingredients];
-                            if (found?.dispense_uom_id) {
+                            const dispenseUomId = found?.dispenseUomId ?? found?.dispense_uom_id;
+                            const baseUomId = found?.uomId ?? found?.uom_id;
+                            if (dispenseUomId) {
                               updated[idx] = {
                                 ...updated[idx],
                                 inventory_item_id: newId,
-                                uom_id: found.dispense_uom_id,
+                                uom_id: dispenseUomId,
                                 quantity: updated[idx].quantity || 100,
                               };
                             } else {
                               updated[idx] = {
                                 ...updated[idx],
                                 inventory_item_id: newId,
-                                uom_id: found?.uom_id || updated[idx].uom_id || uoms[0]?.id,
+                                uom_id: baseUomId || updated[idx].uom_id || uoms[0]?.id,
                               };
                             }
                             setIngredients(updated);
                           }}
                           className="text-xs font-semibold py-2 rounded-xl"
-                          options={inventoryItems.map((item: any) => ({
-                            value: item.id,
-                            label: `${item.name} (${
-                              item.item_type === 'BAR_BEVERAGE'
-                                ? 'Bar Liquid'
-                                : item.item_type === 'DIRECT_RESALE'
-                                ? 'Resale'
-                                : item.item_type === 'RAW_MATERIAL'
-                                ? 'Raw'
-                                : 'Prepped'
-                            })`,
-                          }))}
+                          options={(() => {
+                            const currentId = Number(ing.inventory_item_id);
+                            const rowItems = selectableItems.some((i: any) => i.id === currentId)
+                              ? selectableItems
+                              : selectedItem
+                                ? [selectedItem, ...selectableItems]
+                                : selectableItems;
+                            return rowItems.map((item: any) => ({
+                              value: item.id,
+                              label: `${item.name} (${getItemTypeLabel(item.itemType || item.item_type)})`,
+                            }));
+                          })()}
                         />
                       </div>
 

@@ -26,7 +26,7 @@ import {
 
 const OwnerLayout = () => {
   const { user, logout } = useAuth();
-  const { branches, activeBranch, switchBranch } = useBranch();
+  const { branches, activeBranch, switchBranch, isBranchLocked } = useBranch();
   const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
   const branchDropdownRef = useRef(null);
   const navigate = useNavigate();
@@ -101,6 +101,14 @@ const OwnerLayout = () => {
   const branchSelector =
     branches.length > 0 ? (
       <div ref={branchDropdownRef} className="relative">
+        {isBranchLocked ? (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-muted border border-theme text-xs font-bold text-ink">
+            <BuildingOffice2Icon className="w-4 h-4 text-primary shrink-0" />
+            <span className="leading-none truncate max-w-[160px]">
+              {activeBranch ? activeBranch.name : 'Assigned Branch'}
+            </span>
+          </div>
+        ) : (
         <Button
           type="button"
           variant="secondary"
@@ -114,8 +122,9 @@ const OwnerLayout = () => {
           </span>
           <ChevronDownIcon className="w-3.5 h-3.5 text-ink-muted shrink-0" />
         </Button>
+        )}
 
-        {branchDropdownOpen && (
+        {!isBranchLocked && branchDropdownOpen && (
           <div className="absolute left-0 mt-2 w-60 bg-surface rounded-2xl shadow-modal border border-theme py-1.5 z-40">
             <div className="px-3 py-1.5 text-[10px] font-bold text-ink-muted uppercase tracking-wider">
               Select Active Location

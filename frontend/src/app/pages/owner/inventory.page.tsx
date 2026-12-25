@@ -40,6 +40,25 @@ export const InventoryPage: React.FC = () => {
   const currentTab = searchParams.get('tab') || 'items';
   const rawItemIdParam = searchParams.get('itemId');
   const selectedItemId = rawItemIdParam ? Number(rawItemIdParam) : null;
+  const rawTypeParam = searchParams.get('type');
+  const typeFilter: 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE' =
+    rawTypeParam === 'RAW_MATERIAL' ||
+    rawTypeParam === 'DIRECT_RESALE' ||
+    rawTypeParam === 'BAR_BEVERAGE'
+      ? rawTypeParam
+      : 'ALL';
+
+  const handleTypeFilterChange = (nextType: 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE') => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextType === 'ALL') {
+        next.delete('type');
+      } else {
+        next.set('type', nextType);
+      }
+      return next;
+    });
+  };
 
   // Modal states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -277,6 +296,8 @@ export const InventoryPage: React.FC = () => {
         <RawMaterialsTab
           items={rawStockItems}
           isLoading={itemsLoading || isBranchLoading}
+          typeFilter={typeFilter}
+          onTypeFilterChange={handleTypeFilterChange}
           onSelectItem={handleSelectItem}
           onOpenAddModal={() => setIsCreateModalOpen(true)}
           onOpenStockModal={(item) => setStockModalItem(item)}
