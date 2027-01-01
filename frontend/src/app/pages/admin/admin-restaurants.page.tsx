@@ -14,12 +14,14 @@ import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
 import type { RestaurantModel } from '@/app/models/restaurant.model';
 import { PlusIcon } from '@heroicons/react/24/outline';
+import { AdminSmsSettingsModal } from '@/app/components/admin/admin-sms-settings-modal.component';
 
 export const AdminRestaurantsPage: React.FC = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const { confirm, confirmDialog } = useConfirmAction();
   const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [smsModalOpen, setSmsModalOpen] = useState(false);
   const [selectedRest, setSelectedRest] = useState<RestaurantModel | null>(null);
 
   const [formData, setFormData] = useState({
@@ -113,6 +115,10 @@ export const AdminRestaurantsPage: React.FC = () => {
         setSelectedRest(r);
         setNewMaxBranches(r.maxBranches || 3);
         setLimitModalOpen(true);
+      },
+      onOpenSmsModal: (r) => {
+        setSelectedRest(r);
+        setSmsModalOpen(true);
       },
       onToggleStatus: handleToggleStatus,
       onDelete: handleDelete,
@@ -246,6 +252,12 @@ export const AdminRestaurantsPage: React.FC = () => {
           </Button>
         </form>
       </Modal>
+      <AdminSmsSettingsModal
+        isOpen={smsModalOpen}
+        onClose={() => setSmsModalOpen(false)}
+        restaurantId={selectedRest ? Number(selectedRest.id) : null}
+        restaurantName={selectedRest?.name || ''}
+      />
       {confirmDialog}
     </div>
   );

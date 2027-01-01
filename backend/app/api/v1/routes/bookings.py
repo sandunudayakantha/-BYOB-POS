@@ -19,7 +19,7 @@ from app.schemas.booking import (
     VenueSpaceTreeNode,
     VenueSpaceUpdate,
 )
-from app.schemas.common import APIResponse
+from app.schemas.common import APIResponse, PaginatedData
 from app.services.booking_service import BookingService
 
 router = APIRouter()
@@ -181,7 +181,7 @@ def get_availability(
 
 
 # ----------------- Bookings -----------------
-@router.get("", response_model=APIResponse[list[VenueBookingResponse]])
+@router.get("", response_model=APIResponse[list[VenueBookingResponse] | PaginatedData[VenueBookingResponse]])
 def list_bookings(
     branchId: Optional[int] = Query(default=None, gt=0),
     spaceId: Optional[int] = Query(default=None, gt=0),
@@ -190,10 +190,12 @@ def list_bookings(
     endDate: Optional[date] = Query(default=None),
     statusFilter: Optional[str] = Query(default=None, alias="status"),
     search: Optional[str] = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_booking_access),
 ):
-    bookings = service.list_bookings(
+    result = service.list_bookings(
         db,
         current_user,
         branch_id=branchId,
@@ -203,8 +205,16 @@ def list_bookings(
         end_date=endDate,
         status_filter=statusFilter,
         search=search,
+        skip=skip,
+        limit=limit,
     )
-    return APIResponse(data=bookings, message="Bookings retrieved")
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Bookings retrieved",
+        )
+    return APIResponse(data=result, message="Bookings retrieved")
 
 
 @router.post(

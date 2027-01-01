@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_db, require_any_permission
 from app.api.permissions import HRM_MANAGE
 from app.models.user import User
-from app.schemas.common import APIResponse
+from app.schemas.common import APIResponse, PaginatedData
 from app.schemas.hrm import (
     HrmAutoFillResult,
     HrmBulkRosterAssign,
@@ -397,15 +397,21 @@ def list_my_swaps(
     )
 
 
-@router.get("/swaps/all", response_model=APIResponse[list[HrmOffSwapResponse]])
+@router.get("/swaps/all", response_model=APIResponse[list[HrmOffSwapResponse] | PaginatedData[HrmOffSwapResponse]])
 def list_all_swaps(
+    skip: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_any_permission(HRM_MANAGE)),
 ):
-    return APIResponse(
-        data=planning_service.list_swaps(db, current_user, include_all=True),
-        message="All swap requests retrieved",
-    )
+    result = planning_service.list_swaps(db, current_user, include_all=True, skip=skip, limit=limit)
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="All swap requests retrieved",
+        )
+    return APIResponse(data=result, message="All swap requests retrieved")
 
 
 @router.post(

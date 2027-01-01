@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.api.route_guards import require_finance_manage
 from app.models.user import User
-from app.schemas.common import APIResponse
+from app.schemas.common import APIResponse, PaginatedData
 from app.schemas.finance import (
     FinanceCategoryCreate,
     FinanceCategoryResponse,
@@ -61,7 +61,7 @@ def delete_finance_category(
     return APIResponse(data={"deleted": True}, message="Finance category deleted")
 
 
-@router.get("/entries", response_model=APIResponse[list[FinanceEntryResponse]])
+@router.get("/entries", response_model=APIResponse[list[FinanceEntryResponse] | PaginatedData[FinanceEntryResponse]])
 def list_finance_entries(
     branchId: Optional[int] = Query(default=None, gt=0),
     entryType: Optional[str] = Query(default=None),
@@ -69,22 +69,30 @@ def list_finance_entries(
     paymentStatus: Optional[str] = Query(default=None),
     dateFrom: Optional[date] = Query(default=None),
     dateTo: Optional[date] = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_finance_manage),
 ):
-    return APIResponse(
-        data=service.list_entries(
-            db,
-            current_user,
-            branch_id=branchId,
-            entry_type=entryType,
-            category_id=categoryId,
-            payment_status=paymentStatus,
-            date_from=dateFrom,
-            date_to=dateTo,
-        ),
-        message="Finance entries retrieved",
+    result = service.list_entries(
+        db,
+        current_user,
+        branch_id=branchId,
+        entry_type=entryType,
+        category_id=categoryId,
+        payment_status=paymentStatus,
+        date_from=dateFrom,
+        date_to=dateTo,
+        skip=skip,
+        limit=limit,
     )
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Finance entries retrieved",
+        )
+    return APIResponse(data=result, message="Finance entries retrieved")
 
 
 @router.post(

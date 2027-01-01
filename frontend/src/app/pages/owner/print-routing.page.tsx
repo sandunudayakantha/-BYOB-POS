@@ -188,6 +188,7 @@ export const PrintRoutingPage: React.FC = () => {
                   variant={isSelected ? 'primary' : 'outline'}
                   size="xs"
                   rounded="full"
+                  className="min-w-[68px] justify-center"
                   onClick={() => handleToggleProductStation(row, st.code)}
                 >
                   {isSelected && <CheckIcon className="w-3 h-3 stroke-[2.5]" />}
@@ -195,19 +196,20 @@ export const PrintRoutingPage: React.FC = () => {
                 </Button>
               );
             })}
-            {(row.printStations || []).length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                rounded="full"
-                onClick={() => assignProductStation({ productId: row.id, printStations: [] })}
-                className="text-ink-muted hover:text-ink"
-                title="Clear override & inherit category"
-              >
-                Reset
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              rounded="full"
+              disabled={(row.printStations || []).length === 0}
+              onClick={() => assignProductStation({ productId: row.id, printStations: [] })}
+              className={`w-14 justify-center text-ink-muted hover:text-ink ${
+                (row.printStations || []).length === 0 ? 'invisible pointer-events-none' : ''
+              }`}
+              title="Clear override & inherit category"
+            >
+              Reset
+            </Button>
           </div>
         ),
     },
@@ -255,6 +257,7 @@ export const PrintRoutingPage: React.FC = () => {
                   variant={isSelected ? 'primary' : 'outline'}
                   size="xs"
                   rounded="full"
+                  className="min-w-[68px] justify-center"
                   onClick={() => handleToggleCategoryStation(row, st.code)}
                 >
                   {isSelected && <CheckIcon className="w-3 h-3 stroke-[2.5]" />}

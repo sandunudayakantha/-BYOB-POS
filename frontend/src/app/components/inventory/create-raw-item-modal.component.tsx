@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { Modal } from "@/atomic/obj.modal";
+import { useBranch } from "@/contexts/BranchContext";
+import { PrintStationsPicker } from "@/app/components/products/print-stations-picker.component";
 import { Input } from "@/atomic/atm.input";
 import { Select } from "@/atomic/atm.select";
 import { Button } from "@/atomic/atm.button";
@@ -38,6 +40,8 @@ export interface CreateRawItemModalProps {
     packSize?: number;
     dispenseUomId?: number;
     autoCreateMenuProduct?: boolean;
+    requiresRecipe?: boolean;
+    printStations?: string[];
     sellingPrice?: number;
     categoryId?: number;
     recordAsExpense?: boolean;
@@ -75,7 +79,11 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
   const [enableDualUnit, setEnableDualUnit] = useState<boolean>(false);
 
   // Direct Resale / Beverage POS auto-catalog states
+  const { activeBranch } = useBranch();
+  const activeBranchId = Number(activeBranch?._id || activeBranch?.id || 0);
   const [autoCreateMenuProduct, setAutoCreateMenuProduct] = useState<boolean>(true);
+  const [requiresRecipe, setRequiresRecipe] = useState<boolean>(false);
+  const [printStations, setPrintStations] = useState<string[]>([]);
   const [categoryId, setCategoryId] = useState<string>("");
 
   // Optional initial stock expense recording
@@ -225,6 +233,14 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
           : undefined,
       autoCreateMenuProduct:
         classificationMode === "BEVERAGE_RETAIL" ? autoCreateMenuProduct : undefined,
+      requiresRecipe:
+        classificationMode === "BEVERAGE_RETAIL" && autoCreateMenuProduct
+          ? requiresRecipe
+          : undefined,
+      printStations:
+        classificationMode === "BEVERAGE_RETAIL" && autoCreateMenuProduct
+          ? printStations
+          : undefined,
       categoryId:
         classificationMode === "BEVERAGE_RETAIL" && autoCreateMenuProduct && categoryId
           ? Number(categoryId)
@@ -750,7 +766,7 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
               </div>
 
               {autoCreateMenuProduct && (
-                <div className="pt-1">
+                <div className="pt-1 space-y-3">
                   <Select
                     label="Menu Category"
                     value={categoryId}
@@ -763,6 +779,24 @@ export const CreateRawItemModal: React.FC<CreateRawItemModalProps> = ({
                       })),
                     ]}
                   />
+                  <div className="p-2.5 rounded-xl bg-surface border border-theme space-y-1">
+                    <Checkbox
+                      id="inv-requires-recipe"
+                      checked={requiresRecipe}
+                      onChange={(e) => setRequiresRecipe(e.target.checked)}
+                      label="Allow Mixology Recipe (Mixed Drink / Cocktail)"
+                    />
+                    <p className="text-[11px] text-ink-muted pl-6">
+                      Keep OFF for direct-sale items like Gal Arrack, Coca-Cola, or bottled water.
+                    </p>
+                  </div>
+                  {activeBranchId > 0 && (
+                    <PrintStationsPicker
+                      branchId={activeBranchId}
+                      selectedCodes={printStations}
+                      onChange={setPrintStations}
+                    />
+                  )}
                 </div>
               )}
 

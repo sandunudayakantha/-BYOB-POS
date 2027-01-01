@@ -61,6 +61,33 @@ export async function getCustomersApi(search?: string): Promise<CustomerModel[]>
   return Array.isArray(list) ? list.map(mapCustomer) : [];
 }
 
+export async function getCustomersPaginatedApi(params: {
+  search?: string;
+  skip: number;
+  limit: number;
+}): Promise<{ items: CustomerModel[]; total: number; skip: number; limit: number }> {
+  const query: Record<string, any> = { skip: params.skip, limit: params.limit };
+  if (params.search && params.search.trim()) query.search = params.search.trim();
+  const res: any = await apiClient.get('/pos/customers', { params: query });
+  const pagination = res?.pagination;
+  const d = res?.data?.data ?? res?.data;
+  if (Array.isArray(d)) {
+    const mapped = d.map(mapCustomer);
+    return {
+      items: mapped,
+      total: Number(pagination?.total ?? mapped.length),
+      skip: Number(pagination?.skip ?? params.skip),
+      limit: Number(pagination?.limit ?? params.limit),
+    };
+  }
+  return {
+    items: Array.isArray(d?.items) ? d.items.map(mapCustomer) : [],
+    total: Number(d?.total ?? pagination?.total ?? 0),
+    skip: Number(d?.skip ?? pagination?.skip ?? params.skip),
+    limit: Number(d?.limit ?? pagination?.limit ?? params.limit),
+  };
+}
+
 export async function createCustomerApi(payload: {
   branchId?: number;
   name: string;

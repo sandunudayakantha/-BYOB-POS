@@ -9,6 +9,7 @@ import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { PaginationBar } from '@/app/components/shared/pagination-bar.component';
 import { Modal } from '@/atomic/obj.modal';
 import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
@@ -28,14 +29,17 @@ import {
   PhoneIcon,
 } from '@heroicons/react/24/outline';
 import type { CustomerModel, RoleModel, StaffUserModel } from '@/app/models/pos.model';
+import { OtpApproversTab } from '@/app/components/pos/otp-approvers-tab.component';
 
 export const UsersPage: React.FC = () => {
   const { activeBranch, branches } = useBranch();
   const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
 
-  const [activeTab, setActiveTab] = useState<'staff' | 'roles' | 'customers'>('staff');
+  const [activeTab, setActiveTab] = useState<'staff' | 'roles' | 'customers' | 'otp_approvers'>('staff');
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerPage, setCustomerPage] = useState(1);
+  const customerPageSize = 20;
 
   const {
     users,
@@ -55,12 +59,16 @@ export const UsersPage: React.FC = () => {
 
   const {
     customers,
+    total: customersTotal,
     isLoading: isCustomersLoading,
     createCustomer,
     updateCustomer,
     deleteCustomer,
     isSaving: isSavingCustomer,
-  } = useCustomersUseCase(customerSearch);
+  } = useCustomersUseCase(customerSearch, {
+    skip: (customerPage - 1) * customerPageSize,
+    limit: customerPageSize,
+  });
 
   const {
     permissions,
@@ -656,22 +664,30 @@ export const UsersPage: React.FC = () => {
         actions={
           <Tabs
             activeKey={activeTab}
-            onChange={(k) => setActiveTab(k as 'staff' | 'roles' | 'customers')}
+            onChange={(k) => setActiveTab(k as 'staff' | 'roles' | 'customers' | 'otp_approvers')}
             items={[
               { key: 'staff', label: 'Staff & Approvers', count: users.length, icon: UsersIcon },
               { key: 'roles', label: 'Roles & Permissions', count: roles.length, icon: ShieldCheckIcon },
-              { key: 'customers', label: 'Customers', count: customers.length, icon: UserGroupIcon },
+              { key: 'otp_approvers', label: 'POS OTP Approvers', icon: PhoneIcon },
+              { key: 'customers', label: 'Customers', count: customersTotal, icon: UserGroupIcon },
             ]}
           />
         }
       />
 
+      {activeTab !== 'otp_approvers' && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {activeTab === 'customers' ? (
           <SearchBar
             value={customerSearch}
-            onChange={setCustomerSearch}
-            onClear={() => setCustomerSearch('')}
+            onChange={(val) => {
+              setCustomerSearch(val);
+              setCustomerPage(1);
+            }}
+            onClear={() => {
+              setCustomerSearch('');
+              setCustomerPage(1);
+            }}
             placeholder="Search customers by name or mobile..."
             className="max-w-sm w-full"
           />
@@ -740,6 +756,7 @@ export const UsersPage: React.FC = () => {
           </span>
         </Button>
       </div>
+      )}
 
       {activeTab === 'staff' && selectedUserIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
@@ -796,14 +813,29 @@ export const UsersPage: React.FC = () => {
           isLoading={isRolesLoading}
           emptyMessage="No roles defined yet."
         />
-      ) : (
-        <DataTable
-          columns={customerColumns}
-          data={customers}
-          keyExtractor={(r) => String(r.id)}
-          isLoading={isCustomersLoading}
-          emptyMessage="No customers registered yet."
+      ) : activeTab === 'otp_approvers' ? (
+        <OtpApproversTab
+          branchId={branchId}
+          branchName={activeBranch?.name || ''}
+          users={users}
         />
+      ) : (
+        <>
+          <DataTable
+            columns={customerColumns}
+            data={customers}
+            keyExtractor={(r) => String(r.id)}
+            isLoading={isCustomersLoading}
+            emptyMessage="No customers registered yet."
+          />
+          <PaginationBar
+            page={customerPage}
+            pageSize={customerPageSize}
+            total={customersTotal}
+            onPageChange={setCustomerPage}
+            itemLabel="customers"
+          />
+        </>
       )}
 
       {/* Staff Modal */}

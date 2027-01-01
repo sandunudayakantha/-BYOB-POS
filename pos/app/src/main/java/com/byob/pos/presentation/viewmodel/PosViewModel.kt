@@ -31,17 +31,21 @@ data class PosUiState(
     val applyServiceCharge: Boolean = true,
     val discountAmount: Double = 0.0,
     val discountApprovalId: Int? = null,
+    val reductionApprovalId: Int? = null,
+    val reductionReason: String = "",
     val heldOrders: List<PosOrder> = emptyList(),
     val error: String? = null,
     val infoMessage: String? = null,
     val checkoutSuccess: Boolean = false,
-    val lastOrder: PosOrder? = null
+    val lastOrder: PosOrder? = null,
+    val lastCashReceived: Double? = null,
+    val lastChangeAmount: Double? = null
 )
 
 sealed class DiscountState {
     object Idle : DiscountState()
     object Loading : DiscountState()
-    data class AwaitingOtp(val approvalId: Int) : DiscountState()
+    data class AwaitingOtp(val approvalId: Int, val error: String? = null) : DiscountState()
     object Applied : DiscountState()
     data class Error(val message: String) : DiscountState()
 }
@@ -58,6 +62,8 @@ class PosViewModel(
     val uiState: StateFlow<PosUiState> = _uiState.asStateFlow()
 
     val syncStatus: StateFlow<SyncStatus> = syncManager.status
+    val previewTickets = printerManager.previewQueue
+    fun clearPreviewTickets() = printerManager.clearPreviewQueue()
 
     private val _discountState = MutableStateFlow<DiscountState>(DiscountState.Idle)
     val discountState: StateFlow<DiscountState> = _discountState.asStateFlow()
@@ -69,6 +75,60 @@ class PosViewModel(
     private var activeHeldOrderId: Int? = null
     private var activeMenuId: Int? = null
     private var draftSaveJob: Job? = null
+
+    fun isPrivilegedUser(): Boolean {
+        val role = tokenStore.getUserRole().uppercase()
+        return role == "RESTAURANT_OWNER" || role == "BRANCH_MANAGER" || role == "SUPER_ADMIN"
+    }
+
+    fun hasReductionApproval(): Boolean = _uiState.value.reductionApprovalId != null
+
+    fun requestReductionOtp(approverId: Int, reason: String) {
+        val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
+        _discountState.value = DiscountState.Loading
+        viewModelScope.launch {
+            repository.requestDiscountOtp(
+                branchId = branchId,
+                approverId = approverId,
+                discountType = "FIXED",
+                discountValue = 1.0,
+                reason = "REDUCE_PRINTED_ITEM:$reason"
+            )
+                .onSuccess { session ->
+                    _discountState.value = DiscountState.AwaitingOtp(session.approvalId)
+                }
+                .onFailure { _discountState.value = DiscountState.Error(it.message ?: "Failed to send OTP") }
+        }
+    }
+
+    fun verifyReductionOtp(approvalId: Int, otpCode: String, reason: String, onApproved: () -> Unit) {
+        _discountState.value = DiscountState.Loading
+        viewModelScope.launch {
+            repository.verifyDiscountOtp(approvalId, otpCode)
+                .onSuccess { approval ->
+                    _uiState.value = _uiState.value.copy(
+                        reductionApprovalId = approval.approvalId,
+                        reductionReason = reason
+                    )
+                    _discountState.value = DiscountState.Applied
+                    onApproved()
+                }
+                .onFailure {
+                    val msg = it.message ?: "Invalid OTP"
+                    val mustResend = msg.contains("expired", ignoreCase = true) ||
+                        msg.contains("maximum", ignoreCase = true)
+                    _discountState.value = if (mustResend) {
+                        DiscountState.Error(msg)
+                    } else {
+                        DiscountState.AwaitingOtp(approvalId, error = msg)
+                    }
+                }
+        }
+    }
+
+    fun resetReductionOtpState() {
+        _discountState.value = DiscountState.Idle
+    }
 
     fun syncNow() = syncManager.syncNow()
 
@@ -168,13 +228,60 @@ class PosViewModel(
             .filter { if (catId != null) it.categoryId == catId else true }
             .filter { if (query.isBlank()) true else it.name.contains(query, ignoreCase = true) }
 
-    fun addToCart(product: PosProduct) {
+    fun addToCart(
+        product: PosProduct,
+        modifiers: List<SelectedModifier> = emptyList(),
+        notes: String = ""
+    ) {
         val cart = _uiState.value.cart.toMutableList()
-        val idx = cart.indexOfFirst { it.product.productId == product.productId }
+        val candidate = CartItem(product = product, quantity = 1, notes = notes.trim(), modifiers = modifiers)
+        val idx = cart.indexOfFirst { it.lineKey == candidate.lineKey }
         if (idx >= 0) {
             cart[idx] = cart[idx].copy(quantity = cart[idx].quantity + 1)
         } else {
-            cart.add(CartItem(product = product, quantity = 1))
+            cart.add(candidate)
+        }
+        _uiState.value = _uiState.value.copy(cart = cart)
+        persistDraftCart()
+    }
+
+    fun updateCartItem(
+        oldLineKey: String,
+        modifiers: List<SelectedModifier>,
+        notes: String
+    ) {
+        val cart = _uiState.value.cart.toMutableList()
+        val idx = cart.indexOfFirst { it.lineKey == oldLineKey }
+        if (idx < 0) return
+        val existing = cart[idx]
+        val updated = existing.copy(modifiers = modifiers, notes = notes.trim())
+        val mergeIdx = cart.indexOfFirst { it.lineKey == updated.lineKey && it !== existing }
+        if (mergeIdx >= 0 && mergeIdx != idx) {
+            val target = cart[mergeIdx]
+            cart[mergeIdx] = target.copy(quantity = target.quantity + existing.quantity)
+            cart.removeAt(idx)
+        } else {
+            cart[idx] = updated
+        }
+        _uiState.value = _uiState.value.copy(cart = cart)
+        persistDraftCart()
+    }
+
+    fun updateCartItemNote(lineKey: String, notes: String) {
+        val cart = _uiState.value.cart.toMutableList()
+        val idx = cart.indexOfFirst { it.lineKey == lineKey }
+        if (idx < 0) return
+        cart[idx] = cart[idx].copy(notes = notes.trim())
+        _uiState.value = _uiState.value.copy(cart = cart)
+        persistDraftCart()
+    }
+
+    fun updateQuantityByKey(lineKey: String, qty: Int) {
+        val cart = _uiState.value.cart.toMutableList()
+        val idx = cart.indexOfFirst { it.lineKey == lineKey }
+        if (idx >= 0) {
+            if (qty <= 0) cart.removeAt(idx)
+            else cart[idx] = cart[idx].copy(quantity = qty)
         }
         _uiState.value = _uiState.value.copy(cart = cart)
         persistDraftCart()
@@ -218,10 +325,8 @@ class PosViewModel(
     fun cartSubtotal(): Double = _uiState.value.cart.sumOf { it.lineTotal }
     fun cartServiceChargePercent(): Double =
         if (_uiState.value.applyServiceCharge) _uiState.value.catalog?.serviceChargePercent ?: 0.0 else 0.0
-    fun cartServiceChargeAmount(): Double {
-        val net = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0)
-        return net * cartServiceChargePercent() / 100.0
-    }
+    fun cartServiceChargeAmount(): Double =
+        cartSubtotal() * cartServiceChargePercent() / 100.0
     fun cartTotal(): Double = (cartSubtotal() - _uiState.value.discountAmount).coerceAtLeast(0.0) + cartServiceChargeAmount()
 
     fun holdOrder() {
@@ -238,19 +343,29 @@ class PosViewModel(
                 customerId = state.selectedCustomer?.id,
                 tableLabel = state.tableLabel,
                 applyServiceCharge = state.applyServiceCharge,
+                reductionApprovalId = state.reductionApprovalId,
+                reductionReason = state.reductionReason,
                 items = state.cart
             ).onSuccess { order ->
                 val branchName = state.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
-                val printErrors = printerManager.printStationTickets(branchName, order, onlyPending = true)
-                if (order.items.any { it.pendingPrintQuantity > 0 }) {
+                val stationResult = printerManager.printStationTicketsWithResult(branchName, order, onlyPending = true)
+                if (stationResult.errors.isEmpty() && order.items.any { it.pendingPrintQuantity > 0 }) {
                     repository.markOrderPrinted(order.id)
                 }
+                val printedSummary = stationResult.printedTargets
+                val allErrors = stationResult.errors
                 activeHeldOrderId = null
                 clearCart()
                 loadHeldOrders()
-                if (printErrors.isNotEmpty()) {
+                if (allErrors.isNotEmpty()) {
+                    val partialNote = if (printedSummary.isNotEmpty()) " (Printed: ${printedSummary.joinToString(", ")})" else ""
                     _uiState.value = _uiState.value.copy(
-                        error = "Order held, but print warning: ${printErrors.joinToString("; ")}"
+                        error = "Order held$partialNote, print warning: ${allErrors.joinToString("; ")}"
+                    )
+                } else {
+                    val detail = if (printedSummary.isNotEmpty()) "Printed: ${printedSummary.joinToString(", ")}" else "No new KOT/BOT items"
+                    _uiState.value = _uiState.value.copy(
+                        infoMessage = "Order ${order.orderNumber} held • $detail"
                     )
                 }
             }.onFailure {
@@ -259,7 +374,7 @@ class PosViewModel(
         }
     }
 
-    fun checkout() {
+    fun checkout(cashReceived: Double? = null) {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
         val menuId = activeMenuId ?: return
         val state = _uiState.value
@@ -275,23 +390,47 @@ class PosViewModel(
                 paymentMethod = state.paymentMethod,
                 discountApprovalId = state.discountApprovalId,
                 applyServiceCharge = state.applyServiceCharge,
+                reductionApprovalId = state.reductionApprovalId,
+                reductionReason = state.reductionReason,
                 items = state.cart
             ).onSuccess { order ->
+                val isCash = order.paymentMethod == "CASH"
+                val tender = if (isCash && cashReceived != null && cashReceived > 0.0) cashReceived else null
+                val change = if (tender != null) (tender - order.totalAmount).coerceAtLeast(0.0) else null
                 val branchName = state.catalog?.branchName?.ifBlank { "BYOB POS" } ?: "BYOB POS"
-                val stationErrors = printerManager.printStationTickets(branchName, order, onlyPending = true)
-                val billErrors = printerManager.printCustomerBill(branchName, order)
-                val allErrors = stationErrors + billErrors
+                val stationResult = printerManager.printStationTicketsWithResult(branchName, order, onlyPending = true)
+                val billErrors = printerManager.printCustomerBill(
+                    branchName,
+                    order,
+                    cashReceived = tender,
+                    changeAmount = change
+                )
+                val printedSummary = buildList {
+                    addAll(stationResult.printedTargets)
+                    if (billErrors.isEmpty()) add("Customer Bill")
+                }
+                val allErrors = stationResult.errors + billErrors
                 activeHeldOrderId = null
                 _uiState.value = _uiState.value.copy(
                     isSubmitting = false,
                     checkoutSuccess = true,
                     lastOrder = order,
+                    lastCashReceived = tender,
+                    lastChangeAmount = change,
                     cart = emptyList(),
                     tableLabel = "",
                     selectedCustomer = null,
                     discountAmount = 0.0,
                     discountApprovalId = null,
-                    error = if (allErrors.isNotEmpty()) "Paid, print warning: ${allErrors.joinToString("; ")}" else null
+                    reductionApprovalId = null,
+                    reductionReason = "",
+                    infoMessage = if (allErrors.isEmpty()) {
+                        "Paid ${order.orderNumber} • Printed: ${printedSummary.joinToString(", ")}"
+                    } else null,
+                    error = if (allErrors.isNotEmpty()) {
+                        val partial = if (printedSummary.isNotEmpty()) " (Printed: ${printedSummary.joinToString(", ")})" else ""
+                        "Paid$partial, print warning: ${allErrors.joinToString("; ")}"
+                    } else null
                 )
                 _discountState.value = DiscountState.Idle
                 localDb.clearDraftCart(branchId)
@@ -309,7 +448,9 @@ class PosViewModel(
             isLoading = false, isSubmitting = false,
             cart = emptyList(), tableLabel = "", selectedCustomer = null,
             applyServiceCharge = menuDefaultSc,
-            discountAmount = 0.0, discountApprovalId = null, checkoutSuccess = false, lastOrder = null
+            discountAmount = 0.0, discountApprovalId = null,
+            reductionApprovalId = null, reductionReason = "",
+            checkoutSuccess = false, lastOrder = null
         )
         _discountState.value = DiscountState.Idle
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
@@ -416,7 +557,22 @@ class PosViewModel(
                     productType = item.productType, categoryId = 0, categoryName = "",
                     price = item.unitPrice
                 )
-            CartItem(product = product, quantity = item.quantity, printedQuantity = item.printedQuantity)
+            CartItem(
+                product = product,
+                quantity = item.quantity,
+                printedQuantity = item.printedQuantity,
+                notes = item.notes,
+                modifiers = item.safeModifiers.mapNotNull { mod ->
+                    val optId = mod.modifierOptionId ?: return@mapNotNull null
+                    SelectedModifier(
+                        optionId = optId,
+                        groupName = mod.modifierGroupName,
+                        name = mod.modifierName,
+                        priceDelta = mod.unitPrice,
+                        quantity = mod.quantity
+                    )
+                }
+            )
         }
         _uiState.value = _uiState.value.copy(
             cart = cartItems,
@@ -438,24 +594,24 @@ class PosViewModel(
     }
 
     // --- Discount OTP flow ---
-    fun loadApprovers() {
+    fun loadApprovers(action: String? = null) {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
         viewModelScope.launch {
-            repository.getDiscountApprovers(branchId)
+            repository.getDiscountApprovers(branchId, action)
                 .onSuccess { _approvers.value = it }
         }
     }
 
-    fun requestDiscount(approverId: Int, discountAmount: Double) {
+    fun requestDiscount(approverId: Int, discountPercent: Double) {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
         _discountState.value = DiscountState.Loading
         viewModelScope.launch {
             repository.requestDiscountOtp(
                 branchId = branchId,
                 approverId = approverId,
-                discountType = "FIXED",
-                discountValue = discountAmount,
-                reason = "POS discount"
+                discountType = "PERCENT",
+                discountValue = discountPercent,
+                reason = "POS discount (${discountPercent}%)"
             )
                 .onSuccess { session ->
                     _discountState.value = DiscountState.AwaitingOtp(session.approvalId)
@@ -464,18 +620,28 @@ class PosViewModel(
         }
     }
 
-    fun verifyDiscountOtp(approvalId: Int, otp: String, discountAmount: Double) {
+    fun verifyDiscountOtp(approvalId: Int, otp: String, discountPercent: Double) {
         _discountState.value = DiscountState.Loading
         viewModelScope.launch {
             repository.verifyDiscountOtp(approvalId, otp)
                 .onSuccess {
+                    val computedAmount = (cartSubtotal() * (discountPercent / 100.0)).coerceAtLeast(0.0)
                     _uiState.value = _uiState.value.copy(
-                        discountAmount = discountAmount,
+                        discountAmount = computedAmount,
                         discountApprovalId = approvalId
                     )
                     _discountState.value = DiscountState.Applied
                 }
-                .onFailure { _discountState.value = DiscountState.Error(it.message ?: "Invalid OTP") }
+                .onFailure {
+                    val msg = it.message ?: "Invalid OTP"
+                    val mustResend = msg.contains("expired", ignoreCase = true) ||
+                        msg.contains("maximum", ignoreCase = true)
+                    _discountState.value = if (mustResend) {
+                        DiscountState.Error(msg)
+                    } else {
+                        DiscountState.AwaitingOtp(approvalId, error = msg)
+                    }
+                }
         }
     }
 

@@ -22,6 +22,7 @@ import {
   ClockIcon,
   ClipboardDocumentListIcon,
   UserIcon,
+  MegaphoneIcon,
 } from '@heroicons/react/24/outline';
 
 const OwnerLayout = () => {
@@ -81,6 +82,7 @@ const OwnerLayout = () => {
         { name: 'Finance & Profit', path: '/finance', icon: BanknotesIcon, perm: 'finance.manage' },
         { name: 'Voided Bills', path: '/voided-bills', icon: NoSymbolIcon, perm: 'finance.manage' },
         { name: 'VIP & Bookings', path: '/bookings', icon: CalendarDaysIcon, perm: 'bookings.manage' },
+        { name: 'Campaigns & Promos', path: '/campaigns', icon: MegaphoneIcon, perm: 'campaigns.manage' },
       ].filter((item) => !item.perm || hasPerm(item.perm)),
     },
     {

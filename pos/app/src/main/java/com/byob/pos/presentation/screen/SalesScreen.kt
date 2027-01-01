@@ -162,24 +162,26 @@ fun SalesScreen(
             )
             if (state.approvers.isNotEmpty() && state.verifiedApprovalId == null) {
                 Text("Manager OTP (if required for cashier):", color = PosColors.InkMuted, fontSize = 11.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    state.approvers.take(3).forEach { app ->
-                        FilterChip(
-                            selected = selectedApproverId == app.id,
-                            onClick = { selectedApproverId = app.id },
-                            label = { Text(app.name, fontSize = 11.sp) }
+                if (state.otpSession == null) {
+                    ApproverPickerSection(
+                        approvers = state.approvers,
+                        selectedApproverId = selectedApproverId,
+                        onSelect = { selectedApproverId = it.id }
+                    )
+                    if (selectedApproverId != null) {
+                        PosButton(
+                            text = "Send Manager OTP",
+                            variant = PosButtonVariant.SECONDARY,
+                            enabled = reason.trim().length >= 2 && !state.isVoiding,
+                            onClick = { viewModel.requestVoidOtp(selectedApproverId!!, reason.trim()) }
                         )
                     }
-                }
-                if (selectedApproverId != null && state.otpSession == null) {
-                    PosButton(
-                        text = "Send Manager OTP",
-                        variant = PosButtonVariant.SECONDARY,
-                        enabled = reason.trim().length >= 2 && !state.isVoiding,
-                        onClick = { viewModel.requestVoidOtp(selectedApproverId!!, reason.trim()) }
+                } else {
+                    Text(
+                        "OTP sent to ${state.otpSession?.approverName ?: "approver"} (${state.otpSession?.maskedPhone ?: ""})",
+                        color = PosColors.InkMuted,
+                        fontSize = 11.sp
                     )
-                }
-                if (state.otpSession != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         PosTextField(
                             value = otpCode,
@@ -192,6 +194,16 @@ fun SalesScreen(
                             enabled = otpCode.trim().length >= 4 && !state.isVoiding,
                             onClick = { viewModel.verifyVoidOtp(otpCode.trim()) }
                         )
+                    }
+                    if (state.approvers.size > 1) {
+                        TextButton(
+                            onClick = {
+                                otpCode = ""
+                                viewModel.resetVoidOtpSession()
+                            }
+                        ) {
+                            Text("Change Approver / Resend", fontSize = 12.sp)
+                        }
                     }
                 }
             }

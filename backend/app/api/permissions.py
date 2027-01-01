@@ -1,6 +1,7 @@
 # Permission area string constants
 DASHBOARD_VIEW = "dashboard.view"
 POS_ACCESS = "pos.access"
+POS_APPROVE_OTP = "pos.approve_otp"
 FINANCE_MANAGE = "finance.manage"
 BOOKINGS_MANAGE = "bookings.manage"
 INVENTORY_MANAGE = "inventory.manage"
@@ -14,11 +15,13 @@ FEATURED_MANAGE = "featured.manage"
 PRINT_ROUTING_MANAGE = "print_routing.manage"
 HRM_MANAGE = "hrm.manage"
 USERS_MANAGE = "users.manage"
+CAMPAIGNS_MANAGE = "campaigns.manage"
 SYSTEM_SETTINGS = "system.settings"
 
 ALL_PERMISSION_AREAS: frozenset[str] = frozenset({
     DASHBOARD_VIEW,
     POS_ACCESS,
+    POS_APPROVE_OTP,
     FINANCE_MANAGE,
     BOOKINGS_MANAGE,
     INVENTORY_MANAGE,
@@ -32,6 +35,7 @@ ALL_PERMISSION_AREAS: frozenset[str] = frozenset({
     PRINT_ROUTING_MANAGE,
     HRM_MANAGE,
     USERS_MANAGE,
+    CAMPAIGNS_MANAGE,
     SYSTEM_SETTINGS,
 })
 

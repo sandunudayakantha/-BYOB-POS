@@ -2,15 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '@/atomic/obj.modal';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
-import { Checkbox } from '@/atomic/atm.checkbox';
+import { Button } from '@/atomic/atm.button';
+import { IngredientPicker } from '@/app/components/shared/ingredient-picker.component';
 import { useInventoryItemsUseCase } from '@/app/domain/inventory/use-inventory-items.use-case';
+import { usePrepDefinitionsUseCase } from '@/app/domain/inventory/use-prep-definitions.use-case';
 import { useUomsUseCase } from '@/app/domain/inventory/use-uoms.use-case';
 import {
   useProductRecipeUseCase,
   useSaveProductRecipeUseCase,
 } from '@/app/domain/inventory/use-product-recipe.use-case';
+import type { InventoryItemModel, KitchenPrepDefinitionModel } from '@/app/models/inventory.model';
 import toast from 'react-hot-toast';
-import { Button } from '@/atomic/atm.button';
 import { PlusIcon, TrashIcon, CalculatorIcon } from '@heroicons/react/24/outline';
 
 interface ProductRecipeModalProps {
@@ -20,21 +22,6 @@ interface ProductRecipeModalProps {
   branchId: number | string;
 }
 
-const getItemTypeLabel = (itemType?: string) => {
-  switch (itemType) {
-    case 'BAR_BEVERAGE':
-      return 'Bar Liquid';
-    case 'DIRECT_RESALE':
-      return 'Resale';
-    case 'RAW_MATERIAL':
-      return 'Raw';
-    case 'PREPARED_ITEM':
-      return 'Prepped';
-    default:
-      return itemType ? itemType.replace(/_/g, ' ') : 'Raw';
-  }
-};
-
 export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
   isOpen,
   onClose,
@@ -42,24 +29,34 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
   branchId,
 }) => {
   const [ingredients, setIngredients] = useState<any[]>([]);
-  const [includeRaw, setIncludeRaw] = useState(false);
+  const [showPicker, setShowPicker] = useState(false);
 
-  const { items: inventoryItems } = useInventoryItemsUseCase({
-    branchId: isOpen && branchId ? Number(branchId) : 0,
-  });
-
-  const selectableItems = useMemo(() => {
-    return inventoryItems.filter((item: any) => {
-      const t = item.itemType || item.item_type;
-      if (t === 'PREPARED_ITEM') return true;
-      if (includeRaw && (!t || t === 'RAW_MATERIAL')) return true;
-      return false;
-    });
-  }, [inventoryItems, includeRaw]);
+  const numericBranchId = isOpen && branchId ? Number(branchId) : 0;
+  const { items: inventoryItems } = useInventoryItemsUseCase({ branchId: numericBranchId });
+  const { prepDefinitions } = usePrepDefinitionsUseCase({ branchId: numericBranchId });
   const { uoms } = useUomsUseCase();
+
   const productId = product?._id || product?.id;
   const { data: existingRecipe = [] } = useProductRecipeUseCase(productId, isOpen && !!product);
   const saveRecipeMutation = useSaveProductRecipeUseCase(productId);
+
+  const prepByOutputId = useMemo(() => {
+    const byId = new Map<number, KitchenPrepDefinitionModel>();
+    const byName = new Map<string, KitchenPrepDefinitionModel>();
+    for (const p of prepDefinitions) {
+      if (p.outputItemId) byId.set(Number(p.outputItemId), p);
+      if (p.name) byName.set(p.name.trim().toLowerCase(), p);
+    }
+    return { byId, byName };
+  }, [prepDefinitions]);
+
+  const getPrepForItem = (item?: InventoryItemModel) => {
+    if (!item || item.itemType !== 'PREPARED_ITEM') return undefined;
+    return (
+      prepByOutputId.byId.get(Number(item.id)) ??
+      prepByOutputId.byName.get(item.name.trim().toLowerCase())
+    );
+  };
 
   useEffect(() => {
     if (existingRecipe.length > 0) {
@@ -71,8 +68,10 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
           wastage_factor_percent: r.wastage_factor_percent || 0,
         }))
       );
+      setShowPicker(false);
     } else {
       setIngredients([]);
+      setShowPicker(true);
     }
   }, [existingRecipe, isOpen]);
 
@@ -93,26 +92,18 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
     }
   };
 
-  const handleAddIngredient = () => {
-    if (selectableItems.length === 0 || uoms.length === 0) {
-      toast.error(
-        includeRaw
-          ? 'No prepped or raw inventory items found. Please configure inventory first.'
-          : 'No prepped items found. Enable "Include Raw Materials" or create a prep item first.'
-      );
-      return;
-    }
-    const defaultItem: any = selectableItems[0];
+  const handlePickIngredient = (item: InventoryItemModel, prep?: KitchenPrepDefinitionModel) => {
+    if (ingredients.some((i) => Number(i.inventory_item_id) === Number(item.id))) return;
     const defaultUomId =
-      defaultItem.dispenseUomId ?? defaultItem.dispense_uom_id ?? defaultItem.uomId ?? defaultItem.uom_id ?? uoms[0].id;
-    setIngredients([
-      ...ingredients,
+      prep?.uomId ?? item.dispenseUomId ?? item.uomId ?? uoms[0]?.id;
+    setIngredients((prev) => [
+      ...prev,
       {
-        inventory_item_id: defaultItem.id,
+        inventory_item_id: item.id,
         uom_id: defaultUomId,
         quantity: 1,
         wastage_factor_percent: 0,
-      }
+      },
     ]);
   };
 
@@ -126,14 +117,12 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
     setIngredients(updated);
   };
 
-  // Calculate live dynamic food cost
   const totalCost = ingredients.reduce((sum, ing) => {
     const item = inventoryItems.find((i) => i.id === Number(ing.inventory_item_id));
     const uom: any = uoms.find((u) => u.id === Number(ing.uom_id));
     if (!item) return sum;
 
     let effectiveUnitCost = Number(item.unitCost || 0);
-    // If dispensing from a bar beverage package in liquid units (e.g. ml from bottle)
     if (
       item.packSize &&
       item.dispenseUomId &&
@@ -144,183 +133,172 @@ export const ProductRecipeModal: React.FC<ProductRecipeModalProps> = ({
 
     const factor = Number(uom?.conversionFactor ?? uom?.conversion_factor ?? 1);
     const wasteFactor = 1 + Number(ing.wastage_factor_percent || 0) / 100;
-    const itemCost = Number(ing.quantity || 0) * factor * effectiveUnitCost * wasteFactor;
-    return sum + itemCost;
+    return sum + Number(ing.quantity || 0) * factor * effectiveUnitCost * wasteFactor;
   }, 0);
 
   if (!product) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Recipe & Food Costing: ${product.name}`}>
-      <div className="space-y-5">
+    <Modal isOpen={isOpen} onClose={onClose} title={`Recipe & Food Costing: ${product.name}`} maxWidth="max-w-2xl">
+      <div className="space-y-4">
         {/* Cost Summary Banner */}
-        <div className="p-4 rounded-2xl bg-primary-light/60 border border-primary-border flex items-center justify-between">
+        <div className="p-3.5 rounded-2xl bg-primary-light/60 border border-primary-border flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-light text-primary flex items-center justify-center border border-primary-border">
               <CalculatorIcon className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider block">Calculated Food Cost (COGS)</span>
+              <span className="text-[10px] uppercase font-bold text-ink-muted tracking-wider block">
+                Calculated Food Cost (COGS)
+              </span>
               <span className="text-xl font-black text-primary">Rs. {totalCost.toFixed(2)}</span>
             </div>
           </div>
-          <span className="text-xs text-ink-muted font-semibold">{ingredients.length} Ingredients</span>
+          <span className="text-xs text-ink-muted font-semibold">
+            {ingredients.length} ingredient{ingredients.length === 1 ? '' : 's'}
+          </span>
         </div>
 
-        {/* Recipe Ingredients List */}
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-              {includeRaw ? 'Prepped & Raw Ingredients' : 'Prepped Ingredients'} ({selectableItems.length})
-            </span>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              rounded="full"
-              onClick={handleAddIngredient}
-              className="flex items-center gap-1.5 font-bold shadow-none"
-            >
-              <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Add Ingredient</span>
-            </Button>
+        {/* Ingredients Header + Toggle Picker */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+            Selected Ingredients
+          </span>
+          <Button
+            type="button"
+            variant={showPicker ? 'secondary' : 'primary'}
+            size="sm"
+            rounded="full"
+            onClick={() => setShowPicker((prev) => !prev)}
+            className="flex items-center gap-1.5 font-bold shadow-none"
+          >
+            <PlusIcon className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>{showPicker ? 'Hide Picker' : 'Add Ingredient'}</span>
+          </Button>
+        </div>
+
+        {/* Searchable Grouped Ingredient Picker */}
+        {showPicker && (
+          <IngredientPicker
+            items={inventoryItems}
+            preps={prepDefinitions}
+            selectedIds={ingredients.map((i) => Number(i.inventory_item_id))}
+            defaultFilter="PREPPED"
+            onSelect={handlePickIngredient}
+            actionLabel="Add"
+          />
+        )}
+
+        {/* Selected Ingredients List */}
+        {ingredients.length === 0 ? (
+          <div className="p-6 text-center bg-surface-muted rounded-2xl border border-dashed border-theme text-ink-muted text-xs">
+            No ingredients selected yet. Use the search box above to add preps or raw materials.
           </div>
+        ) : (
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+            {ingredients.map((ing, idx) => {
+              const selectedItem = inventoryItems.find((i) => i.id === Number(ing.inventory_item_id));
+              const prep = getPrepForItem(selectedItem);
+              const selectedUom: any = uoms.find((u) => u.id === Number(ing.uom_id));
 
-          <div className="px-3 py-2 rounded-xl bg-surface-subtle border border-theme">
-            <Checkbox
-              id="recipe-include-raw"
-              checked={includeRaw}
-              onChange={(e) => setIncludeRaw(e.target.checked)}
-              label="Include Raw Materials"
-              description="By default only Prepped kitchen items are shown."
-            />
-          </div>
+              // Restrict unit dropdown to the prep's own unit(s)
+              const allowedUoms = (() => {
+                if (!selectedItem || selectedItem.itemType !== 'PREPARED_ITEM') return uoms;
+                const allowed = new Set(
+                  [prep?.uomId, selectedItem.uomId, selectedItem.dispenseUomId]
+                    .filter((id): id is number => id != null)
+                    .map(Number)
+                );
+                return allowed.size > 0 ? uoms.filter((u) => allowed.has(Number(u.id))) : uoms;
+              })();
 
-          {ingredients.length === 0 ? (
-            <div className="p-8 text-center bg-surface-muted rounded-2xl border border-dashed border-theme text-ink-muted text-xs">
-              No recipe ingredients defined yet. Click "Add Ingredient" to connect raw stock or kitchen preps (e.g. Diced Chicken, Eggs, Rice).
-            </div>
-          ) : (
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-              {ingredients.map((ing, idx) => {
-                const selectedItem = inventoryItems.find((i) => i.id === Number(ing.inventory_item_id));
-                const selectedUom: any = uoms.find((u) => u.id === Number(ing.uom_id));
+              let itemEffectiveCost = Number(selectedItem?.unitCost || 0);
+              if (
+                selectedItem?.packSize &&
+                selectedItem?.dispenseUomId &&
+                Number(ing.uom_id) === Number(selectedItem.dispenseUomId)
+              ) {
+                itemEffectiveCost = itemEffectiveCost / Number(selectedItem.packSize);
+              }
 
-                let itemEffectiveCost = Number(selectedItem?.unitCost || 0);
-                if (
-                  selectedItem?.packSize &&
-                  selectedItem?.dispenseUomId &&
-                  Number(ing.uom_id) === Number(selectedItem.dispenseUomId)
-                ) {
-                  itemEffectiveCost = itemEffectiveCost / Number(selectedItem.packSize);
-                }
+              const estimatedCost =
+                Number(ing.quantity || 0) *
+                Number(selectedUom?.conversionFactor ?? selectedUom?.conversion_factor ?? 1) *
+                itemEffectiveCost *
+                (1 + Number(ing.wastage_factor_percent || 0) / 100);
 
-                const estimatedCost =
-                  Number(ing.quantity || 0) *
-                  Number(selectedUom?.conversionFactor ?? selectedUom?.conversion_factor ?? 1) *
-                  itemEffectiveCost *
-                  (1 + Number(ing.wastage_factor_percent || 0) / 100);
-
-                return (
-                  <div key={idx} className="p-3 bg-surface-muted rounded-2xl border border-theme space-y-2">
-                    <div className="grid grid-cols-12 gap-2 items-center">
-                      {/* Item Selector */}
-                      <div className="col-span-5">
-                        <Select
-                          value={ing.inventory_item_id}
-                          onChange={(e) => {
-                            const newId = Number(e.target.value);
-                            const found: any = inventoryItems.find((i: any) => i.id === newId);
-                            const updated = [...ingredients];
-                            const dispenseUomId = found?.dispenseUomId ?? found?.dispense_uom_id;
-                            const baseUomId = found?.uomId ?? found?.uom_id;
-                            if (dispenseUomId) {
-                              updated[idx] = {
-                                ...updated[idx],
-                                inventory_item_id: newId,
-                                uom_id: dispenseUomId,
-                                quantity: updated[idx].quantity || 100,
-                              };
-                            } else {
-                              updated[idx] = {
-                                ...updated[idx],
-                                inventory_item_id: newId,
-                                uom_id: baseUomId || updated[idx].uom_id || uoms[0]?.id,
-                              };
-                            }
-                            setIngredients(updated);
-                          }}
-                          className="text-xs font-semibold py-2 rounded-xl"
-                          options={(() => {
-                            const currentId = Number(ing.inventory_item_id);
-                            const rowItems = selectableItems.some((i: any) => i.id === currentId)
-                              ? selectableItems
-                              : selectedItem
-                                ? [selectedItem, ...selectableItems]
-                                : selectableItems;
-                            return rowItems.map((item: any) => ({
-                              value: item.id,
-                              label: `${item.name} (${getItemTypeLabel(item.itemType || item.item_type)})`,
-                            }));
-                          })()}
-                        />
+              return (
+                <div
+                  key={`${ing.inventory_item_id}-${idx}`}
+                  className="p-3 bg-surface-muted rounded-2xl border border-theme space-y-2"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    {/* Ingredient Name + Parent Raw Material */}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold text-sm text-ink truncate">
+                        {selectedItem?.name || `Item #${ing.inventory_item_id}`}
                       </div>
-
-                      {/* Quantity */}
-                      <div className="col-span-2">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          placeholder="Qty"
-                          value={ing.quantity}
-                          onChange={(e) => handleUpdateIngredient(idx, 'quantity', Number(e.target.value))}
-                          className="text-xs font-semibold p-2 rounded-xl"
-                        />
-                      </div>
-
-                      {/* UOM */}
-                      <div className="col-span-3">
-                        <Select
-                          value={ing.uom_id}
-                          onChange={(e) => handleUpdateIngredient(idx, 'uom_id', Number(e.target.value))}
-                          className="text-xs font-semibold py-2 rounded-xl"
-                          options={uoms.map((u: any) => ({
-                            value: u.id,
-                            label: `${u.symbol} (${u.name})`,
-                          }))}
-                        />
-                      </div>
-
-                      {/* Delete */}
-                      <div className="col-span-2 flex items-center justify-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveIngredient(idx)}
-                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-lg"
-                          title="Remove ingredient"
-                        >
-                          <TrashIcon className="w-4 h-4" />
-                        </Button>
+                      <div className="text-[11px] text-ink-muted">
+                        {prep?.baseRawItemName
+                          ? `Prepped from ${prep.baseRawItemName}`
+                          : selectedItem?.itemType === 'PREPARED_ITEM'
+                            ? 'Kitchen Prep'
+                            : 'Raw Material'}
+                        {selectedItem && Number(selectedItem.currentStock) < 0 && (
+                          <span className="text-danger font-bold ml-2">
+                            • Stock: {Number(selectedItem.currentStock).toFixed(0)} {selectedUom?.symbol || ''}
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-ink-muted pt-1 border-t border-theme">
-                      <span>
-                        Cost Rate: Rs. {itemEffectiveCost.toFixed(3)} / {selectedUom?.symbol || 'unit'}
-                      </span>
-                      <span className="font-bold text-primary">Subtotal: Rs. {estimatedCost.toFixed(2)}</span>
+                    {/* Qty + Locked Unit + Remove */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="Qty"
+                        value={ing.quantity}
+                        onChange={(e) => handleUpdateIngredient(idx, 'quantity', Number(e.target.value))}
+                        className="w-20 text-xs font-semibold p-2 rounded-xl"
+                      />
+                      <Select
+                        value={ing.uom_id}
+                        onChange={(e) => handleUpdateIngredient(idx, 'uom_id', Number(e.target.value))}
+                        className="w-28 text-xs font-semibold py-2 rounded-xl"
+                        options={allowedUoms.map((u: any) => ({
+                          value: u.id,
+                          label: u.symbol,
+                        }))}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleRemoveIngredient(idx)}
+                        className="p-2 text-danger hover:bg-danger-bg/40 rounded-lg"
+                        title="Remove ingredient"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </Button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-ink-muted pt-1 border-t border-theme">
+                    <span>
+                      Rate: Rs. {itemEffectiveCost.toFixed(2)} / {selectedUom?.symbol || 'unit'}
+                    </span>
+                    <span className="font-bold text-primary">Subtotal: Rs. {estimatedCost.toFixed(2)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Action Buttons */}
-        <div className="flex gap-3 pt-3">
+        <div className="flex gap-3 pt-2">
           <Button
             type="button"
             variant="secondary"

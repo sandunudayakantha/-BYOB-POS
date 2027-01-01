@@ -3,8 +3,18 @@ package com.byob.pos.core.printer
 enum class PrinterConnectionType(val label: String) {
     LAN_TCP("Network / Wi-Fi (IP)"),
     BLUETOOTH("Bluetooth"),
-    USB("USB OTG")
+    USB("USB OTG"),
+    VIRTUAL_PREVIEW("Screen Preview (No Printer)")
 }
+
+data class PreviewTicket(
+    val id: String,
+    val printerName: String,
+    val title: String,
+    val paperWidthMm: Int,
+    val text: String,
+    val timestampMs: Long = System.currentTimeMillis()
+)
 
 data class PrinterProfile(
     val id: String,

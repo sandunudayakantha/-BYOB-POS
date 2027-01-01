@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     TWILIO_WHATSAPP_FROM: str = ""
     TWILIO_WEBHOOK_URL: str = ""
 
+    TEXTLK_API_TOKEN: str = ""
+    TEXTLK_SENDER_ID: str = ""
+    TEXTLK_API_URL: str = "https://app.text.lk/api/v3/sms/send"
+    TEXTLK_BALANCE_URL: str = "https://app.text.lk/api/v3/balance"
+    SETTINGS_ENCRYPTION_KEY: str = ""
+
     @property
     def DATABASE_URL(self) -> str:
         safe_user = quote_plus(self.DB_USER)

@@ -9,6 +9,7 @@ import {
 import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { PaginationBar } from '@/app/components/shared/pagination-bar.component';
 import { Modal } from '@/atomic/obj.modal';
 import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
@@ -123,8 +124,12 @@ export function BookingsPage() {
     feature: filterFeature || undefined,
   });
 
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const bookingsPageSize = 20;
+
   const {
     bookings,
+    total: bookingsTotal,
     isLoading: loadingBookings,
     createBooking,
     updateStatus,
@@ -133,6 +138,8 @@ export function BookingsPage() {
     branchId,
     bookingDate: filterDate || undefined,
     search: searchQuery || undefined,
+    skip: (bookingsPage - 1) * bookingsPageSize,
+    limit: bookingsPageSize,
   });
 
   const {
@@ -1259,6 +1266,13 @@ export function BookingsPage() {
               keyExtractor={(b) => String(b.id)}
               isLoading={loadingBookings}
               emptyMessage="No bookings found for the selected date."
+            />
+            <PaginationBar
+              page={bookingsPage}
+              pageSize={bookingsPageSize}
+              total={bookingsTotal}
+              onPageChange={setBookingsPage}
+              itemLabel="reservations"
             />
           </div>
         </div>

@@ -121,4 +121,10 @@ class ProductService(BaseCRUDService[Product]):
                 )
             else:
                 raise BadRequestException("Category is required for food products")
+        data.print_stations = [
+            str(s).strip().upper()
+            for s in (data.print_stations or [])
+            if str(s).strip()
+        ]
+        data.print_station = data.print_stations[0] if data.print_stations else None
         return self.create(db, data, restaurant_id=restaurant_id)

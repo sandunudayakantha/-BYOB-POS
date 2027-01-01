@@ -244,7 +244,9 @@ class FinanceService:
         payment_status: Optional[str] = None,
         date_from: Optional[date] = None,
         date_to: Optional[date] = None,
-    ) -> list[FinanceEntryResponse]:
+        skip: int = 0,
+        limit: Optional[int] = None,
+    ) -> list[FinanceEntryResponse] | tuple[int, list[FinanceEntryResponse]]:
         restaurant_id = self._resolve_restaurant_id(db, user)
         resolved_branch_id = self._validate_branch_access(db, user, restaurant_id, branch_id)
 
@@ -273,7 +275,12 @@ class FinanceService:
         if date_to:
             q = q.filter(FinanceEntry.entry_date <= date_to)
 
-        entries = q.order_by(FinanceEntry.entry_date.desc(), FinanceEntry.id.desc()).all()
+        ordered = q.order_by(FinanceEntry.entry_date.desc(), FinanceEntry.id.desc())
+        if limit is not None:
+            total = ordered.count()
+            entries = ordered.offset(skip).limit(limit).all()
+            return total, [self._to_entry_response(e) for e in entries]
+        entries = ordered.all()
         return [self._to_entry_response(e) for e in entries]
 
     def create_entry(

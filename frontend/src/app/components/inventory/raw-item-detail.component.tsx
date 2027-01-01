@@ -318,12 +318,28 @@ export const RawItemDetail: React.FC<RawItemDetailProps> = ({
                         </span>
                         <span className="text-[11px] text-ink-muted">
                           • Ready Stock:{' '}
-                          <strong>
+                          <strong
+                            className={Number(prep.currentStock) < 0 ? 'text-danger' : ''}
+                            title={
+                              Number(prep.currentStock) < 0
+                                ? 'Sold more than logged preps — log missing batch or check recipe.'
+                                : undefined
+                            }
+                          >
                             {isPortion
                               ? `${Number(prep.currentStock).toFixed(0)} portions`
                               : `${Number(prep.currentStock).toFixed(2)} ${prep.uomSymbol || ''}`}
                           </strong>
                         </span>
+                        {Number(prep.currentStock) < 0 && (
+                          <Badge
+                            variant="danger"
+                            size="sm"
+                            title="Sold more than logged preps — log missing batch or check recipe."
+                          >
+                            Check Prep
+                          </Badge>
+                        )}
                         {isPortion && prep.portionSizeValue && (
                           <Badge variant="primary" size="sm">
                             ⚖️ {Number(prep.portionSizeValue)} {prep.portionSizeUomSymbol || 'g'} / portion

@@ -6,10 +6,13 @@ import { Textarea } from '@/atomic/atm.textarea';
 import { Checkbox } from '@/atomic/atm.checkbox';
 import { Button } from '@/atomic/atm.button';
 import { PhotoIcon } from '@heroicons/react/24/outline';
+import { PrintStationsPicker } from './print-stations-picker.component';
 
 interface ProductFormModalProps {
   title?: string;
   namePlaceholder?: string;
+  branchId?: string | number;
+  showMixologyToggle?: boolean;
   allowAutoCategory?: boolean;
   autoCategoryLabel?: string;
   isOpen: boolean;
@@ -22,6 +25,8 @@ interface ProductFormModalProps {
     prepTime: string;
     image: string;
     available: boolean;
+    requiresRecipe?: boolean;
+    printStations?: string[];
   };
   setFormData: React.Dispatch<React.SetStateAction<any>>;
   categories: any[];
@@ -39,6 +44,8 @@ interface ProductFormModalProps {
 export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   title,
   namePlaceholder,
+  branchId,
+  showMixologyToggle = false,
   allowAutoCategory = false,
   autoCategoryLabel = 'Auto-create "Beverages" Category',
   isOpen,
@@ -184,6 +191,28 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           value={formData.prepTime}
           onChange={(e: any) => setFormData({ ...formData, prepTime: e.target.value })}
         />
+
+        {branchId ? (
+          <PrintStationsPicker
+            branchId={branchId}
+            selectedCodes={formData.printStations || []}
+            onChange={(nextCodes) => setFormData({ ...formData, printStations: nextCodes })}
+          />
+        ) : null}
+
+        {showMixologyToggle && (
+          <div className="p-3 rounded-xl border border-theme bg-surface-muted/60 space-y-1">
+            <Checkbox
+              id="requiresRecipe"
+              checked={formData.requiresRecipe ?? true}
+              onChange={(e) => setFormData({ ...formData, requiresRecipe: e.target.checked })}
+              label="Allow Mixology Recipe (Mixed Drink / Cocktail)"
+            />
+            <p className="text-[11px] text-ink-muted pl-6">
+              Turn off for direct-sale beverages (e.g., Gal Arrack, Coca-Cola, bottled water).
+            </p>
+          </div>
+        )}
 
         <div className="pt-2">
           <Checkbox

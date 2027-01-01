@@ -85,6 +85,10 @@ object EscPosBuilder {
         for (item in items) {
             val qty = if (item.pendingPrintQuantity > 0) item.pendingPrintQuantity else item.quantity
             out.writeLine("${qty}x  ${item.productName}")
+            for (mod in item.safeModifiers) {
+                val modPrefix = if (mod.quantity > 1) "${mod.quantity}x " else ""
+                out.writeLine("    + $modPrefix${mod.modifierName}")
+            }
             if (item.notes.isNotBlank()) {
                 out.writeLine("    Note: ${item.notes}")
             }
@@ -99,7 +103,9 @@ object EscPosBuilder {
         branchName: String,
         order: PosOrder,
         paperWidthMm: Int = 80,
-        isPreBill: Boolean = false
+        isPreBill: Boolean = false,
+        cashReceived: Double? = null,
+        changeAmount: Double? = null
     ): ByteArray {
         val w = lineWidth(paperWidthMm)
         val out = ByteArrayOutputStream()
@@ -121,6 +127,15 @@ object EscPosBuilder {
         for (item in order.items) {
             val lineTotal = String.format(Locale.US, "%.2f", item.unitPrice * item.quantity)
             out.writeLine(padRow("${item.quantity}x ${item.productName}", lineTotal, w))
+            for (mod in item.safeModifiers) {
+                val modTotal = mod.unitPrice * mod.quantity * item.quantity
+                val modLabel = if (mod.quantity > 1) "  + ${mod.quantity}x ${mod.modifierName}" else "  + ${mod.modifierName}"
+                if (modTotal > 0.0) {
+                    out.writeLine(padRow(modLabel, String.format(Locale.US, "%.2f", modTotal), w))
+                } else {
+                    out.writeLine(modLabel)
+                }
+            }
         }
         out.writeLine("-".repeat(w))
         out.writeLine(padRow("Subtotal", String.format(Locale.US, "Rs. %.2f", order.subtotal), w))
@@ -140,6 +155,11 @@ object EscPosBuilder {
         out.write(BOLD_OFF)
         if (!isPreBill && !order.paymentMethod.isNullOrBlank()) {
             out.writeLine(padRow("Paid via", order.paymentMethod, w))
+            if (order.paymentMethod == "CASH" && cashReceived != null && cashReceived > 0.0) {
+                out.writeLine(padRow("Cash Received", String.format(Locale.US, "Rs. %.2f", cashReceived), w))
+                val change = (changeAmount ?: (cashReceived - order.totalAmount)).coerceAtLeast(0.0)
+                out.writeLine(padRow("Change", String.format(Locale.US, "Rs. %.2f", change), w))
+            }
         }
         out.writeLine("=".repeat(w))
         out.write(ALIGN_CENTER)

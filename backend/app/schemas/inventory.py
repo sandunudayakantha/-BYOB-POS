@@ -112,6 +112,8 @@ class InventoryItemCreate(BaseModel):
     dispense_uom_id: Optional[int] = Field(default=None, gt=0)
     linked_product_id: Optional[int] = None
     auto_create_menu_product: bool = False
+    requires_recipe: Optional[bool] = None
+    print_stations: Optional[list[str]] = None
     selling_price: Optional[Decimal] = Field(default=None, ge=0)
     category_id: Optional[int] = None
     record_as_expense: bool = False

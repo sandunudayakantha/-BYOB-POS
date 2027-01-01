@@ -25,6 +25,9 @@ class PrintersViewModel(
     private val _uiState = MutableStateFlow(PrintersUiState())
     val uiState: StateFlow<PrintersUiState> = _uiState.asStateFlow()
 
+    val previewTickets = printerManager.previewQueue
+    fun clearPreviewTickets() = printerManager.clearPreviewQueue()
+
     init { load() }
 
     fun load() {

@@ -721,7 +721,9 @@ class BookingService:
         end_date: Optional[date] = None,
         status_filter: Optional[str] = None,
         search: Optional[str] = None,
-    ) -> list[VenueBookingResponse]:
+        skip: int = 0,
+        limit: Optional[int] = None,
+    ) -> list[VenueBookingResponse] | tuple[int, list[VenueBookingResponse]]:
         restaurant_id = self._resolve_restaurant_id(user)
         effective_branch = self._validate_branch_access(db, user, restaurant_id, branch_id)
 
@@ -753,9 +755,14 @@ class BookingService:
                 | (VenueBooking.booking_code.ilike(pattern))
             )
 
-        rows = q.order_by(
-            VenueBooking.booking_date.asc(), VenueBooking.start_time.asc()
-        ).all()
+        ordered = q.order_by(
+            VenueBooking.booking_date.asc(), VenueBooking.start_time.asc(), VenueBooking.id.asc()
+        )
+        if limit is not None:
+            total = ordered.count()
+            rows = ordered.offset(skip).limit(limit).all()
+            return total, [self._to_booking_response(r) for r in rows]
+        rows = ordered.all()
         return [self._to_booking_response(r) for r in rows]
 
     def _sync_advance_finance_entry(

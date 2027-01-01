@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.byob.pos.core.printer.PrinterConnectionType
 import com.byob.pos.core.printer.PrinterProfile
+import com.byob.pos.core.ui.atomic.molecules.ThermalReceiptPreviewDialog
 import com.byob.pos.core.ui.atomic.atoms.PosButton
 import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosChip
@@ -29,6 +30,7 @@ fun PrintersScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val previewTickets by viewModel.previewTickets.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<PrinterProfile?>(null) }
 
@@ -97,6 +99,13 @@ fun PrintersScreen(
             onDismiss = { showAddDialog = false; editingProfile = null }
         )
     }
+
+    if (previewTickets.isNotEmpty()) {
+        ThermalReceiptPreviewDialog(
+            tickets = previewTickets,
+            onDismiss = { viewModel.clearPreviewTickets() }
+        )
+    }
 }
 
 @Composable
@@ -120,6 +129,7 @@ private fun PrinterCard(
                             PrinterConnectionType.LAN_TCP -> Icons.Default.Wifi
                             PrinterConnectionType.BLUETOOTH -> Icons.Default.Bluetooth
                             PrinterConnectionType.USB -> Icons.Default.Usb
+                            PrinterConnectionType.VIRTUAL_PREVIEW -> Icons.Default.Visibility
                         }, null
                     )
                     Column {
@@ -129,6 +139,7 @@ private fun PrinterCard(
                                 PrinterConnectionType.LAN_TCP -> "${profile.address}:${profile.port}"
                                 PrinterConnectionType.BLUETOOTH -> profile.address.ifBlank { "BT" }
                                 PrinterConnectionType.USB -> profile.address.ifBlank { "USB Auto" }
+                                PrinterConnectionType.VIRTUAL_PREVIEW -> "Screen Preview"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -240,7 +251,15 @@ private fun PrinterEditDialog(
                 FilterChip(
                     selected = connectionType == type,
                     onClick = { connectionType = type },
-                    label = { Text(if (type == PrinterConnectionType.LAN_TCP) "LAN" else type.name) }
+                    label = {
+                        Text(
+                            when (type) {
+                                PrinterConnectionType.LAN_TCP -> "LAN"
+                                PrinterConnectionType.VIRTUAL_PREVIEW -> "PREVIEW"
+                                else -> type.name
+                            }
+                        )
+                    }
                 )
             }
         }
@@ -265,6 +284,13 @@ private fun PrinterEditDialog(
                 PosTextField(value = address, onValueChange = { address = it },
                     label = "USB Device Name or VID:PID (optional)",
                     modifier = Modifier.fillMaxWidth())
+            }
+            PrinterConnectionType.VIRTUAL_PREVIEW -> {
+                Text(
+                    text = "Shows a live thermal receipt preview popup on screen whenever KOT, BOT, Pre-Bill, or Customer Bill prints (ideal for testing before connecting Epson TM-T81III).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

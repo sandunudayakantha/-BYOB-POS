@@ -545,3 +545,41 @@ def test_global_bar_dispense_rule_and_shot_wise_sales(db: Session, test_restaura
     assert coke_500ml.bottle_breakdown["sealed_units"] == 5
     assert coke_500ml.bottle_breakdown["has_open_unit"] is False
 
+
+
+def test_delete_raw_item_cascades_to_preps(db: Session, test_restaurant_and_branch, uoms):
+    rest, branch = test_restaurant_and_branch
+    service = InventoryService()
+
+    raw_item = service.create_inventory_item(
+        db,
+        rest.id,
+        branch.id,
+        InventoryItemCreate(
+            name="Cascade Chicken",
+            uom_id=uoms["kg"].id,
+            reorder_threshold=Decimal("5.000"),
+        ),
+    )
+    prep_def = service.create_prep_definition(
+        db,
+        rest.id,
+        branch.id,
+        KitchenPrepDefinitionCreate(
+            name="Cascade Chicken Prep",
+            base_raw_item_id=raw_item.id,
+            uom_id=uoms["kg"].id,
+            expected_yield_percent=Decimal("90.00"),
+        ),
+    )
+    output_item = prep_def.output_item
+
+    service.delete_inventory_item(db, raw_item.id, restaurant_id=rest.id)
+
+    db.refresh(raw_item)
+    db.refresh(prep_def)
+    assert raw_item.is_deleted is True
+    assert prep_def.is_deleted is True
+    if output_item:
+        db.refresh(output_item)
+        assert output_item.is_deleted is True

@@ -199,16 +199,37 @@ class InventoryService:
         if updated:
             db.commit()
 
-    def list_inventory_items(self, db: Session, branch_id: int, item_type: Optional[str] = None) -> list[dict]:
+    def list_inventory_items(
+        self,
+        db: Session,
+        branch_id: int,
+        item_type: Optional[str] = None,
+        search: Optional[str] = None,
+        exclude_prepared: bool = False,
+        skip: int = 0,
+        limit: Optional[int] = None,
+    ) -> list[dict] | tuple[int, list[dict]]:
         self._sync_prep_definitions_output_items(db, branch_id)
         query = db.query(InventoryItem).filter(
             InventoryItem.branch_id == branch_id,
             InventoryItem.is_deleted == False
         )
+        if exclude_prepared:
+            query = query.filter(InventoryItem.item_type != InventoryItemType.PREPARED_ITEM.value)
         if item_type:
             query = query.filter(InventoryItem.item_type == item_type)
-        items = query.order_by(InventoryItem.name.asc()).all()
-
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(
+                (InventoryItem.name.ilike(term))
+                | (InventoryItem.sku.ilike(term))
+            )
+        ordered = query.order_by(InventoryItem.name.asc(), InventoryItem.id.asc())
+        if limit is not None:
+            total = ordered.count()
+            items = ordered.offset(skip).limit(limit).all()
+            return total, [self._format_inventory_item_dict(it) for it in items]
+        items = ordered.all()
         return [self._format_inventory_item_dict(it) for it in items]
 
     def _format_inventory_item_dict(self, it: InventoryItem) -> dict:
@@ -276,12 +297,26 @@ class InventoryService:
                 if payload.item_type in ("DIRECT_RESALE", "BAR_BEVERAGE")
                 else "FOOD"
             )
+            cleaned_stations = [
+                str(s).strip().upper()
+                for s in (payload.print_stations or [])
+                if str(s).strip()
+            ]
+            # Default: direct-sale beverages do NOT require a mixology recipe
+            req_recipe = (
+                bool(payload.requires_recipe)
+                if payload.requires_recipe is not None
+                else (prod_type != "BEVERAGE")
+            )
             prod = Product(
                 restaurant_id=restaurant_id,
                 branch_id=branch_id,
                 category_id=target_cat_id,
                 name=payload.name,
                 product_type=prod_type,
+                requires_recipe=req_recipe,
+                print_stations=cleaned_stations,
+                print_station=cleaned_stations[0] if cleaned_stations else None,
                 description=f"Direct consumption item: {payload.name}",
                 available=True,
             )
@@ -409,6 +444,14 @@ class InventoryService:
         if not is_super_admin and restaurant_id is not None and item.restaurant_id != restaurant_id:
             raise AuthorizationException("Not authorized to delete this inventory item")
         item.is_deleted = True
+        preps = db.query(KitchenPrepDefinition).filter(
+            KitchenPrepDefinition.base_raw_item_id == item.id,
+            KitchenPrepDefinition.is_deleted == False,
+        ).all()
+        for prep in preps:
+            prep.is_deleted = True
+            if prep.output_item and not prep.output_item.is_deleted:
+                prep.output_item.is_deleted = True
         db.commit()
 
     # ----------------- Raw Inventory Batches Operations -----------------
@@ -520,21 +563,31 @@ class InventoryService:
         item_id: int,
         restaurant_id: int | None = None,
         is_super_admin: bool = False,
-    ) -> list[dict]:
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[dict] | tuple[int, list[dict]]:
         item = db.query(InventoryItem).filter(InventoryItem.id == item_id, InventoryItem.is_deleted == False).first()
         if not item:
             raise NotFoundException("Inventory item not found")
         if not is_super_admin and restaurant_id is not None and item.restaurant_id != restaurant_id:
             raise AuthorizationException("Not authorized to view batches for this inventory item")
 
-        batches = db.query(RawInventoryBatch).filter(
+        ordered = db.query(RawInventoryBatch).filter(
             RawInventoryBatch.inventory_item_id == item_id,
             RawInventoryBatch.is_deleted == False
         ).order_by(
             RawInventoryBatch.status.asc(),
             RawInventoryBatch.expiry_date.asc().nullslast(),
-            RawInventoryBatch.received_date.asc()
-        ).all()
+            RawInventoryBatch.received_date.asc(),
+            RawInventoryBatch.id.desc(),
+        )
+
+        total: int | None = None
+        if limit is not None:
+            total = ordered.count()
+            batches = ordered.offset(skip).limit(limit).all()
+        else:
+            batches = ordered.all()
 
         results = []
         for b in batches:
@@ -554,17 +607,37 @@ class InventoryService:
                 "notes": b.notes or "",
                 "created_at": b.created_at.isoformat() if b.created_at else "",
             })
+        if total is not None:
+            return total, results
         return results
 
     # ----------------- Kitchen Prep Definitions Operations -----------------
-    def list_prep_definitions(self, db: Session, branch_id: int, raw_item_id: Optional[int] = None) -> list[dict]:
+    def list_prep_definitions(
+        self,
+        db: Session,
+        branch_id: int,
+        raw_item_id: Optional[int] = None,
+        search: Optional[str] = None,
+        skip: int = 0,
+        limit: Optional[int] = None,
+    ) -> list[dict] | tuple[int, list[dict]]:
         query = db.query(KitchenPrepDefinition).filter(
             KitchenPrepDefinition.branch_id == branch_id,
             KitchenPrepDefinition.is_deleted == False
         )
         if raw_item_id:
             query = query.filter(KitchenPrepDefinition.base_raw_item_id == raw_item_id)
-        preps = query.order_by(KitchenPrepDefinition.name.asc()).all()
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            query = query.filter(KitchenPrepDefinition.name.ilike(term))
+        ordered = query.order_by(KitchenPrepDefinition.name.asc(), KitchenPrepDefinition.id.asc())
+
+        total: int | None = None
+        if limit is not None:
+            total = ordered.count()
+            preps = ordered.offset(skip).limit(limit).all()
+        else:
+            preps = ordered.all()
 
         results = []
         for p in preps:
@@ -592,6 +665,8 @@ class InventoryService:
                 "track_wastage": p.track_wastage,
                 "requires_wastage_image": p.requires_wastage_image,
             })
+        if total is not None:
+            return total, results
         return results
 
     def create_prep_definition(
@@ -1028,6 +1103,8 @@ class InventoryService:
             raise NotFoundException("Product not found")
         if not is_super_admin and restaurant_id is not None and prod.restaurant_id != restaurant_id:
             raise AuthorizationException("Not authorized to modify recipe for this product")
+        if prod.product_type == "BEVERAGE" and not bool(getattr(prod, "requires_recipe", True)):
+            raise BadRequestException("Mixology recipes are disabled for this direct-sale beverage.")
 
         # Soft delete existing recipe items
         db.query(ProductRecipeItem).filter(
@@ -1064,6 +1141,95 @@ class InventoryService:
         """
         deductions = []
 
+        def _apply_deduction(
+            raw_item: InventoryItem | None,
+            uom_id: int | None,
+            uom_symbol: str | None,
+            base_qty: Decimal,
+            wastage_percent: Decimal,
+            note_prefix: str = "Order deduction",
+        ) -> None:
+            if not raw_item or raw_item.is_deleted or base_qty <= Decimal("0"):
+                return
+
+            # Check if a Global Bar Dispense Rule is configured for this beverage/item
+            target_item = raw_item
+            bar_rule = db.query(BarDispenseRule).filter(
+                BarDispenseRule.branch_id == branch_id,
+                BarDispenseRule.is_active == True,
+                BarDispenseRule.is_deleted == False,
+                (
+                    (BarDispenseRule.primary_inventory_item_id == raw_item.id) |
+                    (BarDispenseRule.fallback_inventory_item_id == raw_item.id) |
+                    (BarDispenseRule.beverage_name == raw_item.name)
+                )
+            ).first()
+
+            if bar_rule and bar_rule.primary_inventory_item:
+                primary = bar_rule.primary_inventory_item
+                fallback = bar_rule.fallback_inventory_item
+                if primary.current_stock > Decimal("0") or not fallback or fallback.current_stock <= Decimal("0"):
+                    target_item = primary
+                else:
+                    target_item = fallback
+
+            waste_multiplier = Decimal("1.0") + ((wastage_percent or Decimal("0")) / Decimal("100.0"))
+            needed_qty = base_qty * waste_multiplier
+
+            if target_item.pack_size and target_item.pack_size > Decimal("0"):
+                if uom_id == target_item.dispense_uom_id or (uom_symbol and uom_symbol.lower() in ["ml", "cl", "oz"]):
+                    needed_qty = needed_qty / target_item.pack_size
+
+            target_item.current_stock -= needed_qty
+            if target_item.item_type == InventoryItemType.PREPARED_ITEM.value:
+                prep_def = db.query(KitchenPrepDefinition).filter(
+                    KitchenPrepDefinition.output_item_id == target_item.id,
+                    KitchenPrepDefinition.is_deleted == False
+                ).first()
+                if prep_def:
+                    prep_def.current_stock = target_item.current_stock
+
+            active_batches = db.query(RawInventoryBatch).filter(
+                RawInventoryBatch.inventory_item_id == target_item.id,
+                RawInventoryBatch.branch_id == branch_id,
+                RawInventoryBatch.status == BatchStatus.ACTIVE.value,
+                RawInventoryBatch.quantity_remaining > Decimal("0"),
+                RawInventoryBatch.is_deleted == False,
+            ).order_by(
+                RawInventoryBatch.expiry_date.asc().nullslast(),
+                RawInventoryBatch.received_date.asc(),
+            ).all()
+
+            remaining_to_deplete = needed_qty
+            for b in active_batches:
+                if remaining_to_deplete <= Decimal("0"):
+                    break
+                if b.quantity_remaining <= remaining_to_deplete:
+                    remaining_to_deplete -= b.quantity_remaining
+                    b.quantity_remaining = Decimal("0")
+                    b.status = BatchStatus.DEPLETED.value
+                else:
+                    b.quantity_remaining -= remaining_to_deplete
+                    remaining_to_deplete = Decimal("0")
+
+            tx = InventoryTransaction(
+                inventory_item_id=target_item.id,
+                branch_id=branch_id,
+                transaction_type=InventoryTransactionType.SALE_DEDUCTION.value,
+                quantity_delta=-needed_qty,
+                unit_cost_at_time=target_item.unit_cost,
+                reference_id=order_ref,
+                notes=f"{note_prefix} ({order_ref})" + (f" [Bar Rule: {bar_rule.beverage_name}]" if bar_rule else ""),
+            )
+            db.add(tx)
+            deductions.append({
+                "inventory_item_id": target_item.id,
+                "item_name": target_item.name,
+                "quantity_deducted": float(needed_qty),
+            })
+
+        from app.models.modifier import ModifierOption
+
         for item in order_items:
             product_id = item.get("product_id")
             order_qty = Decimal(str(item.get("quantity", 1)))
@@ -1076,92 +1242,35 @@ class InventoryService:
             ).all()
 
             for r in recipes:
-                raw_item = r.inventory_item
-                if not raw_item or raw_item.is_deleted:
-                    continue
-
-                # Check if a Global Bar Dispense Rule is configured for this beverage/item
-                target_item = raw_item
-                bar_rule = db.query(BarDispenseRule).filter(
-                    BarDispenseRule.branch_id == branch_id,
-                    BarDispenseRule.is_active == True,
-                    BarDispenseRule.is_deleted == False,
-                    (
-                        (BarDispenseRule.primary_inventory_item_id == raw_item.id) |
-                        (BarDispenseRule.fallback_inventory_item_id == raw_item.id) |
-                        (BarDispenseRule.beverage_name == raw_item.name)
-                    )
-                ).first()
-
-                if bar_rule and bar_rule.primary_inventory_item:
-                    primary = bar_rule.primary_inventory_item
-                    fallback = bar_rule.fallback_inventory_item
-                    # If primary has stock, use primary; if primary is empty (<=0) and fallback has stock, uncap fallback
-                    if primary.current_stock > Decimal("0") or not fallback or fallback.current_stock <= Decimal("0"):
-                        target_item = primary
-                    else:
-                        target_item = fallback
-
-                # Calculate base required quantity adjusted for wastage factor
-                waste_multiplier = Decimal("1.0") + (r.wastage_factor_percent / Decimal("100.0"))
-                needed_qty = r.quantity * order_qty * waste_multiplier
-
-                # Check if recipe calls for dispense UOM (e.g. ml) while stock is stored in primary UOM (e.g. bottle)
-                if target_item.pack_size and target_item.pack_size > Decimal("0"):
-                    # Check if recipe item uom matches dispense uom or is ml/cl/oz
-                    if r.uom_id == target_item.dispense_uom_id or (r.uom and r.uom.symbol.lower() in ["ml", "cl", "oz"]):
-                        needed_qty = needed_qty / target_item.pack_size
-
-                # Deduct from target item stock
-                target_item.current_stock -= needed_qty
-                if target_item.item_type == InventoryItemType.PREPARED_ITEM.value:
-                    prep_def = db.query(KitchenPrepDefinition).filter(
-                        KitchenPrepDefinition.output_item_id == target_item.id,
-                        KitchenPrepDefinition.is_deleted == False
-                    ).first()
-                    if prep_def:
-                        prep_def.current_stock = target_item.current_stock
-
-                # Deplete FIFO batches
-                active_batches = db.query(RawInventoryBatch).filter(
-                    RawInventoryBatch.inventory_item_id == target_item.id,
-                    RawInventoryBatch.branch_id == branch_id,
-                    RawInventoryBatch.status == BatchStatus.ACTIVE.value,
-                    RawInventoryBatch.quantity_remaining > Decimal("0"),
-                    RawInventoryBatch.is_deleted == False,
-                ).order_by(
-                    RawInventoryBatch.expiry_date.asc().nullslast(),
-                    RawInventoryBatch.received_date.asc(),
-                ).all()
-
-                remaining_to_deplete = needed_qty
-                for b in active_batches:
-                    if remaining_to_deplete <= Decimal("0"):
-                        break
-                    if b.quantity_remaining <= remaining_to_deplete:
-                        remaining_to_deplete -= b.quantity_remaining
-                        b.quantity_remaining = Decimal("0")
-                        b.status = BatchStatus.DEPLETED.value
-                    else:
-                        b.quantity_remaining -= remaining_to_deplete
-                        remaining_to_deplete = Decimal("0")
-
-                # Record InventoryTransaction
-                tx = InventoryTransaction(
-                    inventory_item_id=target_item.id,
-                    branch_id=branch_id,
-                    transaction_type=InventoryTransactionType.SALE_DEDUCTION.value,
-                    quantity_delta=-needed_qty,
-                    unit_cost_at_time=target_item.unit_cost,
-                    reference_id=order_ref,
-                    notes=f"Order deduction ({order_ref})" + (f" [Bar Rule: {bar_rule.beverage_name}]" if bar_rule else ""),
+                _apply_deduction(
+                    raw_item=r.inventory_item,
+                    uom_id=r.uom_id,
+                    uom_symbol=r.uom.symbol if r.uom else None,
+                    base_qty=r.quantity * order_qty,
+                    wastage_percent=r.wastage_factor_percent,
+                    note_prefix="Order deduction",
                 )
-                db.add(tx)
-                deductions.append({
-                    "inventory_item_id": target_item.id,
-                    "item_name": target_item.name,
-                    "quantity_deducted": float(needed_qty),
-                })
+
+            # Optional modifier / add-on inventory deductions
+            for mod in item.get("modifiers") or []:
+                opt_id = mod.get("modifier_option_id")
+                mod_qty = Decimal(str(mod.get("quantity", 1)))
+                if not opt_id or mod_qty <= Decimal("0"):
+                    continue
+                opt = db.query(ModifierOption).filter(
+                    ModifierOption.id == opt_id,
+                    ModifierOption.is_deleted == False,
+                ).first()
+                if not opt or not opt.inventory_item_id or not opt.quantity:
+                    continue
+                _apply_deduction(
+                    raw_item=opt.inventory_item,
+                    uom_id=opt.uom_id,
+                    uom_symbol=opt.uom.symbol if opt.uom else None,
+                    base_qty=Decimal(str(opt.quantity)) * mod_qty * order_qty,
+                    wastage_percent=opt.wastage_factor_percent or Decimal("0"),
+                    note_prefix=f"Modifier deduction: {opt.name}",
+                )
 
         if commit:
             db.commit()

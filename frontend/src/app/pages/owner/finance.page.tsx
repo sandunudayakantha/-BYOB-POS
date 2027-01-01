@@ -8,6 +8,7 @@ import {
 import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { PaginationBar } from '@/app/components/shared/pagination-bar.component';
 import { Modal } from '@/atomic/obj.modal';
 import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
@@ -72,8 +73,14 @@ export const FinancePage: React.FC = () => {
   const { categories, createCategory, deleteCategory, isSavingCategory } =
     useFinanceCategoriesUseCase();
 
+  const [entriesPage, setEntriesPage] = useState(1);
+  const entriesPageSize = 20;
+  const [dailyPage, setDailyPage] = useState(1);
+  const dailyPageSize = 15;
+
   const {
     entries,
+    total: entriesTotal,
     isLoading: loadingEntries,
     createEntry,
     updateEntry,
@@ -86,6 +93,8 @@ export const FinancePage: React.FC = () => {
     paymentStatus: statusFilter === 'ALL' ? undefined : statusFilter,
     dateFrom,
     dateTo,
+    skip: (entriesPage - 1) * entriesPageSize,
+    limit: entriesPageSize,
   });
 
   // Entry Modal State
@@ -766,9 +775,19 @@ export const FinancePage: React.FC = () => {
               <h3 className="text-sm font-extrabold text-ink">Daily Breakdown</h3>
               <DataTable
                 columns={dailyColumns}
-                data={report.dailySeries}
+                data={report.dailySeries.slice(
+                  (dailyPage - 1) * dailyPageSize,
+                  dailyPage * dailyPageSize,
+                )}
                 keyExtractor={(d) => d.date}
                 emptyMessage="No daily records in this period."
+              />
+              <PaginationBar
+                page={dailyPage}
+                pageSize={dailyPageSize}
+                total={report.dailySeries.length}
+                onPageChange={setDailyPage}
+                itemLabel="days"
               />
             </div>
           </div>
@@ -825,6 +844,13 @@ export const FinancePage: React.FC = () => {
             keyExtractor={(e) => String(e.id)}
             isLoading={loadingEntries}
             emptyMessage="No income or expense entries recorded for this period."
+          />
+          <PaginationBar
+            page={entriesPage}
+            pageSize={entriesPageSize}
+            total={entriesTotal}
+            onPageChange={setEntriesPage}
+            itemLabel="entries"
           />
         </div>
       )}

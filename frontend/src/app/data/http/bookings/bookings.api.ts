@@ -173,6 +173,35 @@ export async function listBookingsApi(params?: {
   return Array.isArray(data) ? data.map(mapBooking) : [];
 }
 
+export async function listBookingsPaginatedApi(params: {
+  branchId?: number;
+  spaceId?: number;
+  bookingDate?: string;
+  status?: string;
+  search?: string;
+  skip: number;
+  limit: number;
+}): Promise<{ items: VenueBookingModel[]; total: number; skip: number; limit: number }> {
+  const res: any = await apiClient.get('/bookings', { params });
+  const pagination = res?.pagination;
+  const d = unwrap<any>(res);
+  if (Array.isArray(d)) {
+    const mapped = d.map(mapBooking);
+    return {
+      items: mapped,
+      total: Number(pagination?.total ?? mapped.length),
+      skip: Number(pagination?.skip ?? params.skip),
+      limit: Number(pagination?.limit ?? params.limit),
+    };
+  }
+  return {
+    items: Array.isArray(d?.items) ? d.items.map(mapBooking) : [],
+    total: Number(d?.total ?? pagination?.total ?? 0),
+    skip: Number(d?.skip ?? pagination?.skip ?? params.skip),
+    limit: Number(d?.limit ?? pagination?.limit ?? params.limit),
+  };
+}
+
 export async function createBookingApi(payload: {
   branchId: number;
   spaceId: number;

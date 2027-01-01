@@ -120,16 +120,34 @@ def delete_supplier(
 
 
 # ----------------- Inventory Items -----------------
-@router.get("/items", response_model=APIResponse[list[InventoryItemResponse]])
+@router.get("/items", response_model=APIResponse[list[InventoryItemResponse] | PaginatedData[InventoryItemResponse]])
 def get_inventory_items(
     branchId: int = Query(...),
     itemType: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    excludePrepared: bool = Query(False),
+    skip: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_inventory_manage),
 ):
     verify_branch_access(db, current_user, branchId)
-    items = inventory_service.list_inventory_items(db, branchId, itemType)
-    return APIResponse(data=items, message="Inventory items loaded")
+    result = inventory_service.list_inventory_items(
+        db,
+        branchId,
+        item_type=itemType,
+        search=search,
+        exclude_prepared=excludePrepared,
+        skip=skip,
+        limit=limit,
+    )
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Inventory items loaded",
+        )
+    return APIResponse(data=result, message="Inventory items loaded")
 
 
 @router.post("/items", response_model=APIResponse[InventoryItemResponse], status_code=status.HTTP_201_CREATED)
@@ -210,33 +228,59 @@ def add_item_stock_batch(
     )
 
 
-@router.get("/items/{item_id}/batches", response_model=APIResponse[list[RawInventoryBatchResponse]])
+@router.get("/items/{item_id}/batches", response_model=APIResponse[list[RawInventoryBatchResponse] | PaginatedData[RawInventoryBatchResponse]])
 def get_item_batches(
     item_id: int,
+    skip: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_inventory_manage),
 ):
     restaurant_id = resolve_tenant_restaurant_id(db, current_user)
-    batches = inventory_service.list_item_batches(
+    result = inventory_service.list_item_batches(
         db,
         item_id,
         restaurant_id=restaurant_id,
         is_super_admin=(current_user.role == "SUPER_ADMIN"),
+        skip=skip,
+        limit=limit,
     )
-    return APIResponse(data=batches, message="Batches loaded successfully")
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Batches loaded successfully",
+        )
+    return APIResponse(data=result, message="Batches loaded successfully")
 
 
 # ----------------- Kitchen Prep Definitions -----------------
-@router.get("/preps/definitions", response_model=APIResponse[list[KitchenPrepDefinitionResponse]])
+@router.get("/preps/definitions", response_model=APIResponse[list[KitchenPrepDefinitionResponse] | PaginatedData[KitchenPrepDefinitionResponse]])
 def get_prep_definitions(
     branchId: int = Query(...),
     rawItemId: Optional[int] = Query(None),
+    search: Optional[str] = Query(None),
+    skip: int = Query(default=0, ge=0),
+    limit: Optional[int] = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_inventory_manage),
 ):
     verify_branch_access(db, current_user, branchId)
-    preps = inventory_service.list_prep_definitions(db, branchId, rawItemId)
-    return APIResponse(data=preps, message="Kitchen prep definitions loaded")
+    result = inventory_service.list_prep_definitions(
+        db,
+        branchId,
+        raw_item_id=rawItemId,
+        search=search,
+        skip=skip,
+        limit=limit,
+    )
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Kitchen prep definitions loaded",
+        )
+    return APIResponse(data=result, message="Kitchen prep definitions loaded")
 
 
 @router.post("/preps/definitions", response_model=APIResponse[KitchenPrepDefinitionResponse], status_code=status.HTTP_201_CREATED)

@@ -13,6 +13,9 @@ export interface ProductModel {
   categoryName?: string;
   branchId: string;
   available: boolean;
+  requiresRecipe?: boolean;
+  printStations?: string[];
+  printStation?: string | null;
   productType: ProductType;
   prepTime?: string;
   recipeItemCount?: number;

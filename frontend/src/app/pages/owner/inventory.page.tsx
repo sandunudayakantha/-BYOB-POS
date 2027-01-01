@@ -10,6 +10,7 @@ import { useSuppliersUseCase } from '@/app/domain/inventory/use-suppliers.use-ca
 import { useCreateRawItemUseCase } from '@/app/domain/inventory/use-create-raw-item.use-case';
 import { useUpdateRawItemUseCase } from '@/app/domain/inventory/use-update-raw-item.use-case';
 import { useDeleteRawItemUseCase } from '@/app/domain/inventory/use-delete-raw-item.use-case';
+import { useDeletePrepDefinitionUseCase } from '@/app/domain/inventory/use-delete-prep-definition.use-case';
 import { useInwardStockBatchUseCase } from '@/app/domain/inventory/use-inward-stock-batch.use-case';
 import { useCreatePrepDefinitionUseCase } from '@/app/domain/inventory/use-create-prep-definition.use-case';
 import { useUpdatePrepDefinitionUseCase } from '@/app/domain/inventory/use-update-prep-definition.use-case';
@@ -82,6 +83,7 @@ export const InventoryPage: React.FC = () => {
   const { categories } = useCategoriesUseCase({ branchId: String(branchId) });
   const { createRawItem, isSubmitting: isCreatingItem } = useCreateRawItemUseCase();
   const { deleteRawItem } = useDeleteRawItemUseCase({ branchId });
+  const { deletePrepDefinition } = useDeletePrepDefinitionUseCase({ branchId });
   const { inwardStockBatch, isSubmitting: isInwardingStock } = useInwardStockBatchUseCase();
   const { createPrepDefinition, isSubmitting: isCreatingPrep } = useCreatePrepDefinitionUseCase();
   const { updatePrepDefinition, isSubmitting: isUpdatingPrep } = useUpdatePrepDefinitionUseCase(branchId);
@@ -152,6 +154,21 @@ export const InventoryPage: React.FC = () => {
         if (selectedItemId === item.id) {
           handleBackFromDetail();
         }
+      },
+    });
+  };
+
+  const handleDeletePrep = (prep: KitchenPrepDefinitionModel) => {
+    confirm({
+      title: 'Delete Prep Sub-Recipe',
+      message: `Delete "${prep.name}"? Historical prep batches will be preserved, but it will be removed from active preps and recipes.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: `"${prep.name}" has been deleted.`,
+      errorMessage: 'Failed to delete prep sub-recipe.',
+      onConfirm: async () => {
+        await deletePrepDefinition({ prepId: prep.id });
       },
     });
   };
@@ -294,6 +311,7 @@ export const InventoryPage: React.FC = () => {
 
       {currentTab === 'items' && !selectedItemId && (
         <RawMaterialsTab
+          branchId={branchId}
           items={rawStockItems}
           isLoading={itemsLoading || isBranchLoading}
           typeFilter={typeFilter}
@@ -345,6 +363,7 @@ export const InventoryPage: React.FC = () => {
 
       {currentTab === 'preps' && (
         <KitchenPrepsTab
+          branchId={branchId}
           prepDefinitions={prepDefinitions}
           isLoading={prepsLoading || isBranchLoading}
           onOpenAddPrep={() => handleOpenDefinePrep()}
@@ -353,6 +372,7 @@ export const InventoryPage: React.FC = () => {
             setSelectedPrepForBatch(prep);
             setIsLogBatchModalOpen(true);
           }}
+          onDeletePrep={handleDeletePrep}
         />
       )}
 

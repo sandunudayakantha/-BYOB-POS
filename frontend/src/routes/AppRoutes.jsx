@@ -25,6 +25,7 @@ import { UsersPage } from '../app/pages/owner/users.page';
 import { FinancePage } from '../app/pages/owner/finance.page';
 import { VoidedBillsPage } from '../app/pages/owner/voided-bills.page';
 import { BookingsPage } from '../app/pages/owner/bookings.page';
+import { CampaignsPage } from '../app/pages/owner/campaigns.page';
 import { HrmRosterPage } from '../app/pages/owner/hrm-roster.page';
 import { MyRosterPage } from '../app/pages/owner/my-roster.page';
 import { RosterPlanningPage } from '../app/pages/owner/roster-planning.page';
@@ -154,6 +155,7 @@ const AppRoutes = () => {
           <Route path="finance" element={<PermissionRoute permission="finance.manage"><FinancePage /></PermissionRoute>} />
           <Route path="voided-bills" element={<PermissionRoute permission="finance.manage"><VoidedBillsPage /></PermissionRoute>} />
           <Route path="bookings" element={<PermissionRoute permission="bookings.manage"><BookingsPage /></PermissionRoute>} />
+          <Route path="campaigns" element={<PermissionRoute permission="campaigns.manage"><CampaignsPage /></PermissionRoute>} />
           <Route path="roster" element={<PermissionRoute permission="hrm.manage"><HrmRosterPage /></PermissionRoute>} />
           <Route path="roster-planning" element={<PermissionRoute permission="hrm.manage"><RosterPlanningPage /></PermissionRoute>} />
           <Route path="my-roster" element={<MyRosterPage />} />

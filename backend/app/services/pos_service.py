@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 logger = logging.getLogger(__name__)
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import (
     AuthorizationException,
@@ -24,17 +24,29 @@ from app.models.branch import Branch
 from app.models.category import Category
 from app.models.enums import UserRole, UserStatus
 from app.models.menu import Menu, MenuItem
+from app.models.modifier import (
+    ModifierGroup,
+    ModifierOption,
+    PosOrderItemModifier,
+    ProductModifierGroup,
+)
+from app.models.campaign import RestaurantSmsSettings
 from app.models.pos import (
     Customer,
     DiscountApprovalRequest,
     PosBusinessDay,
     PosOrder,
     PosOrderItem,
+    PosOtpApproverConfig,
     PrintStation,
 )
+from app.models.rbac import Permission, RolePermission
+from app.models.user import RefreshToken, User, UserBranch
+from app.api.permissions import POS_APPROVE_OTP
+from app.services.campaign_service import campaign_service
+from app.services.sms_service import calculate_sms_segments, normalize_lk_phone
 from app.models.product import Product
 from app.models.restaurant import Restaurant
-from app.models.user import RefreshToken, User
 from app.schemas.pos import (
     BusinessDayCloseRequest,
     BusinessDayOpenRequest,
@@ -162,6 +174,34 @@ class PosService:
                 .order_by(MenuItem.sort_order.asc(), Product.name.asc())
                 .all()
             )
+            from app.services.modifier_service import modifier_service
+
+            product_ids = [mi.product_id for mi in menu_items]
+            modifier_groups_by_product: dict[int, list[dict]] = {}
+            if product_ids:
+                links = (
+                    db.query(ProductModifierGroup)
+                    .options(
+                        joinedload(ProductModifierGroup.modifier_group)
+                        .joinedload(ModifierGroup.options)
+                        .joinedload(ModifierOption.inventory_item),
+                        joinedload(ProductModifierGroup.modifier_group)
+                        .joinedload(ModifierGroup.options)
+                        .joinedload(ModifierOption.uom),
+                        joinedload(ProductModifierGroup.modifier_group).joinedload(ModifierGroup.product_links),
+                    )
+                    .filter(ProductModifierGroup.product_id.in_(product_ids))
+                    .order_by(ProductModifierGroup.sort_order.asc(), ProductModifierGroup.id.asc())
+                    .all()
+                )
+                for link in links:
+                    g = link.modifier_group
+                    if not g or g.is_deleted or not g.is_active:
+                        continue
+                    formatted = modifier_service.format_group(g, active_options_only=True)
+                    if formatted["options"]:
+                        modifier_groups_by_product.setdefault(link.product_id, []).append(formatted)
+
             for mi in menu_items:
                 prod = mi.product
                 cat = prod.category
@@ -176,6 +216,7 @@ class PosService:
                         "price": float(mi.price),
                         "image": prod.image or "",
                         "resolved_print_stations": resolve_print_stations(prod, cat),
+                        "modifier_groups": modifier_groups_by_product.get(prod.id, []),
                     }
                 )
 
@@ -210,8 +251,13 @@ class PosService:
 
     # ----------------- Customers -----------------
     def list_customers(
-        self, db: Session, current_user: User, search: str | None = None
-    ) -> list[Customer]:
+        self,
+        db: Session,
+        current_user: User,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[Customer] | tuple[int, list[Customer]]:
         rest_id = self._get_restaurant_id(current_user)
         q = db.query(Customer).filter(
             Customer.restaurant_id == rest_id, Customer.is_deleted == False
@@ -219,7 +265,11 @@ class PosService:
         if search and search.strip():
             term = f"%{search.strip()}%"
             q = q.filter(or_(Customer.name.ilike(term), Customer.phone.ilike(term)))
-        return q.order_by(Customer.created_at.desc()).all()
+        ordered = q.order_by(Customer.created_at.desc(), Customer.id.desc())
+        if limit is not None:
+            total = ordered.count()
+            return total, ordered.offset(skip).limit(limit).all()
+        return ordered.all()
 
     def create_customer(
         self, db: Session, current_user: User, payload: CustomerCreate
@@ -440,14 +490,30 @@ class PosService:
             "created_at": u.created_at,
         }
 
-    def list_staff_users(self, db: Session, current_user: User) -> list[dict]:
+    def list_staff_users(
+        self,
+        db: Session,
+        current_user: User,
+        search: str | None = None,
+        role_id: int | None = None,
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[dict] | tuple[int, list[dict]]:
         rest_id = self._get_restaurant_id(current_user)
-        users = (
-            db.query(User)
-            .filter(User.restaurant_id == rest_id, User.is_deleted == False)
-            .order_by(User.created_at.desc())
-            .all()
-        )
+        q = db.query(User).filter(User.restaurant_id == rest_id, User.is_deleted == False)
+        if role_id is not None:
+            q = q.filter(User.role_id == role_id)
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            q = q.filter(
+                or_(User.name.ilike(term), User.email.ilike(term), User.phone.ilike(term))
+            )
+        ordered = q.order_by(User.created_at.desc(), User.id.desc())
+        if limit is not None:
+            total = ordered.count()
+            users = ordered.offset(skip).limit(limit).all()
+            return total, [self._format_staff_user(u) for u in users]
+        users = ordered.all()
         return [self._format_staff_user(u) for u in users]
 
     def create_staff_user(
@@ -803,63 +869,451 @@ class PosService:
         }
 
     # ----------------- Discount Approval OTP -----------------
-    def list_discount_approvers(
-        self, db: Session, current_user: User, branch_id: int
-    ) -> list[dict]:
-        branch = self._verify_branch_access(db, branch_id, current_user)
-        approvers = (
+    @staticmethod
+    def _infer_otp_action(reason: str | None) -> str:
+        r = (reason or "").strip()
+        if r.startswith("VOID_BILL:"):
+            return "VOID_BILL"
+        if r.startswith("REDUCE_PRINTED_ITEM:"):
+            return "REDUCE_PRINTED_ITEM"
+        return "DISCOUNT"
+
+    @staticmethod
+    def _config_allows_action(cfg: PosOtpApproverConfig, action: str) -> bool:
+        if action == "VOID_BILL":
+            return bool(cfg.allow_void)
+        if action == "REDUCE_PRINTED_ITEM":
+            return bool(cfg.allow_reduce_printed)
+        return bool(cfg.allow_discount)
+
+    def _user_has_branch_access(self, db: Session, user: User, branch_id: int) -> bool:
+        if user.role in (UserRole.RESTAURANT_OWNER.value, UserRole.SUPER_ADMIN.value):
+            return True
+        link = (
+            db.query(UserBranch)
+            .filter(
+                UserBranch.user_id == user.id,
+                UserBranch.branch_id == branch_id,
+                UserBranch.is_deleted == False,
+            )
+            .first()
+        )
+        return link is not None
+
+    def _get_role_eligible_approvers(self, db: Session, branch: Branch) -> list[User]:
+        perm = (
+            db.query(Permission)
+            .filter(Permission.area == POS_APPROVE_OTP, Permission.is_deleted == False)
+            .first()
+        )
+        role_ids_with_perm: set[int] = set()
+        if perm:
+            links = (
+                db.query(RolePermission.role_id)
+                .filter(
+                    RolePermission.permission_id == perm.id,
+                    RolePermission.is_deleted == False,
+                )
+                .all()
+            )
+            role_ids_with_perm = {row[0] for row in links}
+
+        candidates = (
             db.query(User)
             .filter(
                 User.restaurant_id == branch.restaurant_id,
-                User.role.in_([UserRole.RESTAURANT_OWNER.value, UserRole.BRANCH_MANAGER.value]),
                 User.status == UserStatus.ACTIVE.value,
                 User.is_deleted == False,
             )
             .all()
         )
-        return [
-            {
-                "id": u.id,
-                "name": u.name,
-                "role": u.role,
-                "masked_phone": _mask_phone(u.phone or ""),
-                "has_phone": bool(u.phone),
-            }
-            for u in approvers
-            if u.phone
-        ]
+        eligible: list[User] = []
+        for u in candidates:
+            if not u.phone:
+                continue
+            if not self._user_has_branch_access(db, u, branch.id):
+                continue
+            if u.role_id is not None and role_ids_with_perm:
+                if u.role_id in role_ids_with_perm:
+                    eligible.append(u)
+            elif u.role in (UserRole.RESTAURANT_OWNER.value, UserRole.BRANCH_MANAGER.value):
+                eligible.append(u)
+        return eligible
+
+    def _send_otp_sms_for_restaurant(
+        self, db: Session, restaurant_id: int, phone: str, message: str
+    ) -> None:
+        creds = campaign_service.resolve_campaign_credentials(db, restaurant_id)
+        mode = creds.get("mode")
+        if mode == "platform_managed":
+            segments = max(1, calculate_sms_segments(message))
+            sms_cfg = (
+                db.query(RestaurantSmsSettings)
+                .filter(RestaurantSmsSettings.restaurant_id == restaurant_id)
+                .first()
+            )
+            if not sms_cfg or sms_cfg.platform_sms_quota < segments:
+                raise BadRequestException(
+                    "Insufficient platform SMS quota to send OTP. Please ask the administrator to refill your quota."
+                )
+            res = sms_service.send_bulk_sms(
+                [phone],
+                message,
+                token=creds.get("token"),
+                sender_id=creds.get("sender_id"),
+                allow_env_fallback=False,
+            )
+            if not res.get("ok"):
+                raise BadRequestException(res.get("error") or "Failed to send OTP SMS")
+            sms_cfg.platform_sms_quota = max(0, int(sms_cfg.platform_sms_quota) - segments)
+            sms_cfg.platform_sms_used = int(sms_cfg.platform_sms_used) + segments
+            db.commit()
+            return
+
+        if mode in ("tenant", "platform_fallback"):
+            res = sms_service.send_bulk_sms(
+                [phone],
+                message,
+                token=creds.get("token"),
+                sender_id=creds.get("sender_id"),
+                allow_env_fallback=False,
+            )
+            if not res.get("ok"):
+                raise BadRequestException(res.get("error") or "Failed to send OTP SMS")
+            return
+
+        # Unconfigured restaurant settings fallback (preserves dev/test simulation)
+        sms_service.send_sms(phone, message)
+
+    def _format_otp_approver_config(self, cfg: PosOtpApproverConfig) -> dict:
+        phone_val = (cfg.user.phone if cfg.target_type == "USER" and cfg.user else cfg.phone) or ""
+        return {
+            "id": cfg.id,
+            "restaurant_id": cfg.restaurant_id,
+            "branch_id": cfg.branch_id,
+            "branch_name": cfg.branch.name if cfg.branch else "",
+            "target_type": cfg.target_type,
+            "user_id": cfg.user_id,
+            "user_name": cfg.user.name if cfg.user else None,
+            "user_role": cfg.user.role if cfg.user else None,
+            "label": cfg.label,
+            "phone": phone_val,
+            "masked_phone": _mask_phone(phone_val),
+            "allow_discount": bool(cfg.allow_discount),
+            "allow_void": bool(cfg.allow_void),
+            "allow_reduce_printed": bool(cfg.allow_reduce_printed),
+            "is_active": bool(cfg.is_active),
+        }
+
+    def list_otp_approver_configs(
+        self, db: Session, current_user: User, branch_id: int
+    ) -> dict:
+        branch = self._verify_branch_access(db, branch_id, current_user)
+        configs = (
+            db.query(PosOtpApproverConfig)
+            .filter(
+                PosOtpApproverConfig.restaurant_id == branch.restaurant_id,
+                PosOtpApproverConfig.branch_id == branch.id,
+                PosOtpApproverConfig.is_deleted == False,
+            )
+            .order_by(PosOtpApproverConfig.id.desc())
+            .all()
+        )
+        role_users = self._get_role_eligible_approvers(db, branch)
+        return {
+            "configs": [self._format_otp_approver_config(c) for c in configs],
+            "role_approvers": [
+                {
+                    "user_id": u.id,
+                    "name": u.name,
+                    "role": u.role_rel.name if u.role_rel else u.role,
+                    "masked_phone": _mask_phone(u.phone or ""),
+                }
+                for u in role_users
+            ],
+        }
+
+    def create_otp_approver_config(
+        self, db: Session, current_user: User, payload
+    ) -> dict:
+        branch = self._verify_branch_access(db, payload.branch_id, current_user)
+        target_type = payload.target_type
+        label = (payload.label or "").strip()
+        phone = ""
+        user_id = None
+
+        if target_type == "USER":
+            if not payload.user_id:
+                raise BadRequestException("user_id is required when target_type is USER")
+            user = (
+                db.query(User)
+                .filter(
+                    User.id == payload.user_id,
+                    User.restaurant_id == branch.restaurant_id,
+                    User.status == UserStatus.ACTIVE.value,
+                    User.is_deleted == False,
+                )
+                .first()
+            )
+            if not user:
+                raise NotFoundException("User not found in this restaurant")
+            if not user.phone:
+                raise BadRequestException("Selected user does not have a registered phone number")
+            dup = (
+                db.query(PosOtpApproverConfig)
+                .filter(
+                    PosOtpApproverConfig.branch_id == branch.id,
+                    PosOtpApproverConfig.target_type == "USER",
+                    PosOtpApproverConfig.user_id == user.id,
+                    PosOtpApproverConfig.is_deleted == False,
+                )
+                .first()
+            )
+            if dup:
+                raise ConflictException("This user is already configured as an OTP approver for this branch")
+            user_id = user.id
+            label = label or user.name
+        else:
+            norm_phone = normalize_lk_phone(payload.phone or "")
+            if not norm_phone:
+                raise BadRequestException("Please enter a valid phone number")
+            if not label:
+                raise BadRequestException("Please enter a label for this phone number")
+            phone = norm_phone
+
+        cfg = PosOtpApproverConfig(
+            restaurant_id=branch.restaurant_id,
+            branch_id=branch.id,
+            target_type=target_type,
+            user_id=user_id,
+            label=label,
+            phone=phone,
+            allow_discount=bool(payload.allow_discount),
+            allow_void=bool(payload.allow_void),
+            allow_reduce_printed=bool(payload.allow_reduce_printed),
+            is_active=bool(payload.is_active),
+        )
+        db.add(cfg)
+        db.commit()
+        db.refresh(cfg)
+        return self._format_otp_approver_config(cfg)
+
+    def update_otp_approver_config(
+        self, db: Session, current_user: User, config_id: int, payload
+    ) -> dict:
+        cfg = (
+            db.query(PosOtpApproverConfig)
+            .filter(
+                PosOtpApproverConfig.id == config_id,
+                PosOtpApproverConfig.is_deleted == False,
+            )
+            .first()
+        )
+        if not cfg:
+            raise NotFoundException("OTP approver config not found")
+        self._verify_branch_access(db, cfg.branch_id, current_user)
+
+        if payload.label is not None:
+            cfg.label = payload.label.strip() or cfg.label
+        if payload.phone is not None and cfg.target_type == "PHONE":
+            norm_phone = normalize_lk_phone(payload.phone)
+            if not norm_phone:
+                raise BadRequestException("Please enter a valid phone number")
+            cfg.phone = norm_phone
+        if payload.allow_discount is not None:
+            cfg.allow_discount = bool(payload.allow_discount)
+        if payload.allow_void is not None:
+            cfg.allow_void = bool(payload.allow_void)
+        if payload.allow_reduce_printed is not None:
+            cfg.allow_reduce_printed = bool(payload.allow_reduce_printed)
+        if payload.is_active is not None:
+            cfg.is_active = bool(payload.is_active)
+
+        db.commit()
+        db.refresh(cfg)
+        return self._format_otp_approver_config(cfg)
+
+    def delete_otp_approver_config(
+        self, db: Session, current_user: User, config_id: int
+    ) -> dict:
+        cfg = (
+            db.query(PosOtpApproverConfig)
+            .filter(
+                PosOtpApproverConfig.id == config_id,
+                PosOtpApproverConfig.is_deleted == False,
+            )
+            .first()
+        )
+        if not cfg:
+            raise NotFoundException("OTP approver config not found")
+        self._verify_branch_access(db, cfg.branch_id, current_user)
+        cfg.is_deleted = True
+        cfg.deleted_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"id": config_id, "deleted": True}
+
+    def list_discount_approvers(
+        self, db: Session, current_user: User, branch_id: int, action: str | None = None
+    ) -> list[dict]:
+        branch = self._verify_branch_access(db, branch_id, current_user)
+        normalized_action = (action or "").strip().upper() or None
+        results: list[dict] = []
+        seen_user_ids: set[int] = set()
+
+        # 1. Explicit branch-level configs (USER and PHONE)
+        configs = (
+            db.query(PosOtpApproverConfig)
+            .filter(
+                PosOtpApproverConfig.restaurant_id == branch.restaurant_id,
+                PosOtpApproverConfig.branch_id == branch.id,
+                PosOtpApproverConfig.is_active == True,
+                PosOtpApproverConfig.is_deleted == False,
+            )
+            .all()
+        )
+        for cfg in configs:
+            if normalized_action and not self._config_allows_action(cfg, normalized_action):
+                continue
+            if cfg.target_type == "USER":
+                u = cfg.user
+                if not u or u.is_deleted or u.status != UserStatus.ACTIVE.value or not u.phone:
+                    continue
+                seen_user_ids.add(u.id)
+                results.append(
+                    {
+                        "id": u.id,
+                        "config_id": cfg.id,
+                        "source_type": "USER",
+                        "name": cfg.label or u.name,
+                        "role": u.role_rel.name if u.role_rel else u.role,
+                        "masked_phone": _mask_phone(u.phone),
+                        "has_phone": True,
+                    }
+                )
+            elif cfg.target_type == "PHONE" and cfg.phone:
+                results.append(
+                    {
+                        "id": -cfg.id,
+                        "config_id": cfg.id,
+                        "source_type": "PHONE",
+                        "name": cfg.label,
+                        "role": "Custom Phone",
+                        "masked_phone": _mask_phone(cfg.phone),
+                        "has_phone": True,
+                    }
+                )
+
+        # 2. Role-based eligible approvers (pos.approve_otp permission or legacy Owner/Manager)
+        role_users = self._get_role_eligible_approvers(db, branch)
+        for u in role_users:
+            if u.id in seen_user_ids:
+                continue
+            seen_user_ids.add(u.id)
+            results.append(
+                {
+                    "id": u.id,
+                    "config_id": None,
+                    "source_type": "ROLE",
+                    "name": u.name,
+                    "role": u.role_rel.name if u.role_rel else u.role,
+                    "masked_phone": _mask_phone(u.phone or ""),
+                    "has_phone": True,
+                }
+            )
+        return results
 
     def request_discount_otp(
         self, db: Session, current_user: User, payload: DiscountOtpRequest
     ) -> dict:
         branch = self._verify_branch_access(db, payload.branch_id, current_user)
-        approver = (
-            db.query(User)
-            .filter(
-                User.id == payload.approver_user_id,
-                User.restaurant_id == branch.restaurant_id,
-                User.role.in_([UserRole.RESTAURANT_OWNER.value, UserRole.BRANCH_MANAGER.value]),
-                User.status == UserStatus.ACTIVE.value,
-                User.is_deleted == False,
+        action = self._infer_otp_action(payload.reason)
+        approver_user_id: int | None = None
+        approver_name = ""
+        approver_phone = ""
+
+        if payload.approver_config_id:
+            cfg = (
+                db.query(PosOtpApproverConfig)
+                .filter(
+                    PosOtpApproverConfig.id == payload.approver_config_id,
+                    PosOtpApproverConfig.restaurant_id == branch.restaurant_id,
+                    PosOtpApproverConfig.branch_id == branch.id,
+                    PosOtpApproverConfig.is_active == True,
+                    PosOtpApproverConfig.is_deleted == False,
+                )
+                .first()
             )
-            .first()
-        )
-        if not approver or not approver.phone:
-            raise BadRequestException("Selected approver does not have a registered phone number")
+            if not cfg:
+                raise BadRequestException("Selected approver is not active for this branch")
+            if not self._config_allows_action(cfg, action):
+                raise AuthorizationException(f"Selected approver is not authorized for {action.replace('_', ' ').title()}")
+            if cfg.target_type == "USER":
+                u = cfg.user
+                if not u or u.is_deleted or u.status != UserStatus.ACTIVE.value or not u.phone:
+                    raise BadRequestException("Selected approver does not have a registered phone number")
+                approver_user_id = u.id
+                approver_name = cfg.label or u.name
+                approver_phone = u.phone
+            else:
+                if not cfg.phone:
+                    raise BadRequestException("Selected phone approver does not have a phone number")
+                approver_user_id = None
+                approver_name = cfg.label
+                approver_phone = cfg.phone
+        elif payload.approver_user_id:
+            approver = (
+                db.query(User)
+                .filter(
+                    User.id == payload.approver_user_id,
+                    User.restaurant_id == branch.restaurant_id,
+                    User.status == UserStatus.ACTIVE.value,
+                    User.is_deleted == False,
+                )
+                .first()
+            )
+            if not approver or not approver.phone:
+                raise BadRequestException("Selected approver does not have a registered phone number")
+
+            # Authorize via explicit USER config OR role eligibility
+            explicit_cfg = (
+                db.query(PosOtpApproverConfig)
+                .filter(
+                    PosOtpApproverConfig.restaurant_id == branch.restaurant_id,
+                    PosOtpApproverConfig.branch_id == branch.id,
+                    PosOtpApproverConfig.target_type == "USER",
+                    PosOtpApproverConfig.user_id == approver.id,
+                    PosOtpApproverConfig.is_active == True,
+                    PosOtpApproverConfig.is_deleted == False,
+                )
+                .first()
+            )
+            if explicit_cfg:
+                if not self._config_allows_action(explicit_cfg, action):
+                    raise AuthorizationException(
+                        f"Selected approver is not authorized for {action.replace('_', ' ').title()}"
+                    )
+            else:
+                eligible_ids = {u.id for u in self._get_role_eligible_approvers(db, branch)}
+                if approver.id not in eligible_ids:
+                    raise AuthorizationException("Selected user is not authorized to approve OTP requests for this branch")
+            approver_user_id = approver.id
+            approver_name = approver.name
+            approver_phone = approver.phone
+        else:
+            raise BadRequestException("Please select an approver")
 
         now = datetime.now(timezone.utc)
-        recent_pending = (
-            db.query(DiscountApprovalRequest)
-            .filter(
-                DiscountApprovalRequest.branch_id == branch.id,
-                DiscountApprovalRequest.requested_by_id == current_user.id,
-                DiscountApprovalRequest.approver_user_id == approver.id,
-                DiscountApprovalRequest.status == "PENDING",
-                DiscountApprovalRequest.is_deleted == False,
-            )
-            .order_by(DiscountApprovalRequest.created_at.desc())
-            .first()
+        recent_q = db.query(DiscountApprovalRequest).filter(
+            DiscountApprovalRequest.branch_id == branch.id,
+            DiscountApprovalRequest.requested_by_id == current_user.id,
+            DiscountApprovalRequest.status == "PENDING",
+            DiscountApprovalRequest.is_deleted == False,
         )
+        if approver_user_id is not None:
+            recent_q = recent_q.filter(DiscountApprovalRequest.approver_user_id == approver_user_id)
+        else:
+            recent_q = recent_q.filter(DiscountApprovalRequest.approver_phone_snapshot == approver_phone)
+        recent_pending = recent_q.order_by(DiscountApprovalRequest.created_at.desc()).first()
         if recent_pending and recent_pending.created_at:
             created_dt = (
                 recent_pending.created_at
@@ -875,7 +1329,9 @@ class PosService:
             restaurant_id=branch.restaurant_id,
             branch_id=branch.id,
             requested_by_id=current_user.id,
-            approver_user_id=approver.id,
+            approver_user_id=approver_user_id,
+            approver_label_snapshot=approver_name,
+            approver_phone_snapshot=approver_phone,
             otp_hash=_hash_otp(otp, branch.id),
             discount_type=payload.discount_type,
             discount_value=payload.discount_value,
@@ -888,19 +1344,23 @@ class PosService:
         db.commit()
         db.refresh(req)
 
-        desc = (
-            f"{payload.discount_value}%"
-            if payload.discount_type == "PERCENT"
-            else f"Rs. {payload.discount_value}"
-        )
-        sms_service.send_sms(
-            approver.phone,
-            f"POS Discount Approval ({branch.name}): {current_user.name} requested {desc} discount. Code: {otp} (valid 5 mins).",
-        )
+        if action == "VOID_BILL":
+            msg = f"POS Void Approval ({branch.name}): {current_user.name} requested to void a bill. Code: {otp} (valid 5 mins)."
+        elif action == "REDUCE_PRINTED_ITEM":
+            msg = f"POS Item Edit Approval ({branch.name}): {current_user.name} requested to reduce/remove a sent item. Code: {otp} (valid 5 mins)."
+        else:
+            desc = (
+                f"{payload.discount_value}%"
+                if payload.discount_type == "PERCENT"
+                else f"Rs. {payload.discount_value}"
+            )
+            msg = f"POS Discount Approval ({branch.name}): {current_user.name} requested {desc} discount. Code: {otp} (valid 5 mins)."
+
+        self._send_otp_sms_for_restaurant(db, branch.restaurant_id, approver_phone, msg)
         return {
             "approval_id": req.id,
-            "approver_name": approver.name,
-            "masked_phone": _mask_phone(approver.phone),
+            "approver_name": approver_name,
+            "masked_phone": _mask_phone(approver_phone),
             "expires_at": req.expires_at.isoformat(),
         }
 
@@ -949,7 +1409,10 @@ class PosService:
             "discount_type": req.discount_type,
             "discount_value": float(req.discount_value),
             "approved_by_id": req.approver_user_id,
-            "approved_by_name": req.approver.name if req.approver else "",
+            "approved_by_name": (
+                req.approver_label_snapshot
+                or (req.approver.name if req.approver else "")
+            ),
         }
 
     # ----------------- POS Orders (Hold / Checkout / Sales) -----------------
@@ -992,6 +1455,18 @@ class PosService:
                     "printed_quantity": item.printed_quantity,
                     "pending_print_quantity": max(0, item.quantity - item.printed_quantity),
                     "notes": item.notes or "",
+                    "modifiers": [
+                        {
+                            "id": m.id,
+                            "modifier_option_id": m.modifier_option_id,
+                            "modifier_group_name": m.modifier_group_name_snapshot,
+                            "modifier_name": m.modifier_name_snapshot,
+                            "unit_price": float(m.unit_price_snapshot),
+                            "quantity": m.quantity,
+                        }
+                        for m in (item.modifiers or [])
+                        if not m.is_deleted
+                    ],
                 }
                 for item in order.items
                 if not item.is_deleted
@@ -999,13 +1474,17 @@ class PosService:
             "deductions": deductions or [],
         }
 
+    @staticmethod
+    def _modifier_signature(mods: list[tuple[int | None, int]]) -> tuple[tuple[int | None, int], ...]:
+        return tuple(sorted(mods, key=lambda pair: (pair[0] or 0, pair[1])))
+
     def _build_order_items_and_subtotal(
         self,
         db: Session,
         branch_id: int,
         menu_id: int,
         items_input: list,
-        existing_printed_map: dict[int, int] | None = None,
+        existing_printed_map: dict[tuple[int, tuple, str], int] | None = None,
     ) -> tuple[list[PosOrderItem], Decimal]:
         printed_map = existing_printed_map or {}
         menu_items = (
@@ -1035,7 +1514,81 @@ class PosService:
                 raise NotFoundException(f"Product {inp.product_id} not found in branch")
 
             unit_price = price_by_product.get(prod.id, Decimal("0.00"))
-            subtotal += unit_price * Decimal(inp.quantity)
+            selected_mods_input = getattr(inp, "modifiers", None) or []
+
+            # Resolve & validate modifiers attached to this product
+            order_item_modifiers: list[PosOrderItemModifier] = []
+            modifier_total_per_unit = Decimal("0.00")
+            mod_sig_pairs: list[tuple[int | None, int]] = []
+
+            if selected_mods_input or prod.modifier_group_links:
+                linked_groups = [
+                    lnk.modifier_group
+                    for lnk in prod.modifier_group_links
+                    if lnk.modifier_group and not lnk.modifier_group.is_deleted and lnk.modifier_group.is_active
+                ]
+                linked_group_ids = {g.id for g in linked_groups}
+                selected_count_by_group: dict[int, int] = {}
+
+                if selected_mods_input:
+                    opt_ids = [m.modifier_option_id for m in selected_mods_input]
+                    opts = (
+                        db.query(ModifierOption)
+                        .options(joinedload(ModifierOption.group))
+                        .filter(
+                            ModifierOption.id.in_(opt_ids),
+                            ModifierOption.is_deleted == False,
+                            ModifierOption.is_active == True,
+                        )
+                        .all()
+                    )
+                    opt_map = {o.id: o for o in opts}
+
+                    for m_inp in selected_mods_input:
+                        opt = opt_map.get(m_inp.modifier_option_id)
+                        if not opt or not opt.group or opt.group.is_deleted or not opt.group.is_active:
+                            raise BadRequestException(
+                                f"Modifier option {m_inp.modifier_option_id} is invalid or inactive"
+                            )
+                        if opt.group.branch_id != branch_id or opt.group.id not in linked_group_ids:
+                            raise BadRequestException(
+                                f"Modifier '{opt.name}' is not available for product '{prod.name}'"
+                            )
+                        mod_price = Decimal(str(opt.price_delta or 0))
+                        mod_qty = int(m_inp.quantity or 1)
+                        modifier_total_per_unit += mod_price * Decimal(mod_qty)
+                        selected_count_by_group[opt.group.id] = (
+                            selected_count_by_group.get(opt.group.id, 0) + 1
+                        )
+                        mod_sig_pairs.append((opt.id, mod_qty))
+                        order_item_modifiers.append(
+                            PosOrderItemModifier(
+                                modifier_option_id=opt.id,
+                                modifier_group_name_snapshot=opt.group.name,
+                                modifier_name_snapshot=opt.name,
+                                unit_price_snapshot=mod_price,
+                                quantity=mod_qty,
+                            )
+                        )
+
+                for grp in linked_groups:
+                    count = selected_count_by_group.get(grp.id, 0)
+                    if grp.selection_type == "SINGLE" and count > 1:
+                        raise BadRequestException(
+                            f"Only 1 option may be selected for '{grp.name}'"
+                        )
+                    if count < grp.min_select:
+                        raise BadRequestException(
+                            f"Please select at least {grp.min_select} option(s) for '{grp.name}'"
+                        )
+                    if grp.max_select is not None and count > grp.max_select:
+                        raise BadRequestException(
+                            f"You can select at most {grp.max_select} option(s) for '{grp.name}'"
+                        )
+
+            subtotal += (unit_price + modifier_total_per_unit) * Decimal(inp.quantity)
+            norm_note = (inp.notes or "").strip().lower()
+            sig_key = (prod.id, self._modifier_signature(mod_sig_pairs), norm_note)
             stations = resolve_print_stations(prod, prod.category)
             order_items.append(
                 PosOrderItem(
@@ -1045,8 +1598,9 @@ class PosService:
                     print_station_snapshot=",".join(stations),
                     unit_price=unit_price,
                     quantity=inp.quantity,
-                    printed_quantity=min(inp.quantity, printed_map.get(prod.id, 0)),
+                    printed_quantity=min(inp.quantity, printed_map.get(sig_key, 0)),
                     notes=inp.notes or "",
+                    modifiers=order_item_modifiers,
                 )
             )
         return order_items, subtotal
@@ -1363,11 +1917,91 @@ class PosService:
                 return Decimal("0.00")
         return Decimal(str(branch.service_charge_percent or 0))
 
+    def _is_privileged_pos_user(self, current_user: User) -> bool:
+        return current_user.role in (
+            UserRole.RESTAURANT_OWNER.value,
+            UserRole.BRANCH_MANAGER.value,
+            UserRole.SUPER_ADMIN.value,
+        )
+
+    def _consume_pos_otp_approval(
+        self,
+        db: Session,
+        branch_id: int,
+        approval_id: int | None,
+        required_prefix: str,
+        missing_msg: str,
+    ) -> DiscountApprovalRequest:
+        if not approval_id:
+            raise AuthorizationException(missing_msg)
+        approval = (
+            db.query(DiscountApprovalRequest)
+            .filter(
+                DiscountApprovalRequest.id == approval_id,
+                DiscountApprovalRequest.branch_id == branch_id,
+                DiscountApprovalRequest.is_deleted == False,
+            )
+            .first()
+        )
+        if not approval or approval.status != "APPROVED":
+            raise BadRequestException("Manager OTP approval is not valid or not yet verified")
+        if not (approval.reason or "").startswith(required_prefix):
+            raise AuthorizationException(
+                f"This OTP approval is not valid for this action (expected {required_prefix})"
+            )
+        approval.status = "USED"
+        return approval
+
+    def _check_printed_item_reductions(
+        self,
+        db: Session,
+        order: PosOrder,
+        branch_id: int,
+        current_user: User,
+        existing_printed: dict[tuple[int, tuple, str], int],
+        new_items: list[PosOrderItem],
+        approval_id: int | None,
+        reduction_reason: str | None,
+    ) -> None:
+        if not existing_printed:
+            return
+        new_qty_by_key: dict[tuple[int, tuple, str], int] = {}
+        for item in new_items:
+            sig = self._modifier_signature(
+                [(m.modifier_option_id, m.quantity) for m in (item.modifiers or []) if not m.is_deleted]
+            )
+            norm_note = (item.notes or "").strip().lower()
+            key = (item.product_id, sig, norm_note)
+            new_qty_by_key[key] = new_qty_by_key.get(key, 0) + item.quantity
+
+        reduced_lines: list[str] = []
+        for key, printed_qty in existing_printed.items():
+            if printed_qty <= 0:
+                continue
+            new_qty = new_qty_by_key.get(key, 0)
+            if new_qty < printed_qty:
+                reduced_lines.append(f"product_id={key[0]} ({printed_qty}->{new_qty})")
+
+        if not reduced_lines:
+            return
+
+        if not self._is_privileged_pos_user(current_user):
+            self._consume_pos_otp_approval(
+                db=db,
+                branch_id=branch_id,
+                approval_id=approval_id,
+                required_prefix="REDUCE_PRINTED_ITEM:",
+                missing_msg="Manager SMS OTP approval is required to reduce, remove, or edit an item already sent to kitchen/bar",
+            )
+        clean_reason = (reduction_reason or "").strip() or "Adjusted printed item"
+        audit_note = f"[PRINTED ITEM REDUCED by {current_user.name}: {', '.join(reduced_lines)} — {clean_reason}]"
+        order.notes = f"{order.notes}\n{audit_note}".strip() if order.notes else audit_note
+
     def hold_order(
         self, db: Session, current_user: User, payload: PosHoldOrderRequest
     ) -> dict:
         branch = self._verify_branch_access(db, payload.branch_id, current_user)
-        existing_printed: dict[int, int] = {}
+        existing_printed: dict[tuple[int, tuple, str], int] = {}
 
         if payload.order_id:
             order = (
@@ -1385,7 +2019,25 @@ class PosService:
                 raise BadRequestException("Only HELD orders can be updated")
 
             for old_item in order.items:
-                existing_printed[old_item.product_id] = old_item.printed_quantity
+                sig = self._modifier_signature(
+                    [(m.modifier_option_id, m.quantity) for m in (old_item.modifiers or []) if not m.is_deleted]
+                )
+                norm_note = (old_item.notes or "").strip().lower()
+                existing_printed[(old_item.product_id, sig, norm_note)] = old_item.printed_quantity
+
+            new_items, subtotal = self._build_order_items_and_subtotal(
+                db, branch.id, payload.menu_id, payload.items, existing_printed
+            )
+            self._check_printed_item_reductions(
+                db=db,
+                order=order,
+                branch_id=branch.id,
+                current_user=current_user,
+                existing_printed=existing_printed,
+                new_items=new_items,
+                approval_id=payload.reduction_approval_id,
+                reduction_reason=payload.reduction_reason,
+            )
             order.items.clear()
         else:
             open_day = self._get_or_open_business_day(
@@ -1401,10 +2053,9 @@ class PosService:
                 status="HELD",
             )
             db.add(order)
-
-        new_items, subtotal = self._build_order_items_and_subtotal(
-            db, branch.id, payload.menu_id, payload.items, existing_printed
-        )
+            new_items, subtotal = self._build_order_items_and_subtotal(
+                db, branch.id, payload.menu_id, payload.items, existing_printed
+            )
         order.menu_id = payload.menu_id
         order.customer_id = payload.customer_id
         order.table_label = payload.table_label or ""
@@ -1540,6 +2191,25 @@ class PosService:
                 user_id=current_user.id,
             )
         else:
+            has_printed_items = any(
+                (not it.is_deleted) and (it.printed_quantity or 0) > 0
+                for it in (order.items or [])
+            )
+            if has_printed_items and not self._is_privileged_pos_user(current_user):
+                clean_reason = (reason or "").strip()
+                if len(clean_reason) < 2:
+                    raise BadRequestException(
+                        "A void reason is required to void a held bill with items already sent to kitchen/bar"
+                    )
+                self._consume_pos_otp_approval(
+                    db=db,
+                    branch_id=order.branch_id,
+                    approval_id=approval_id,
+                    required_prefix="VOID_BILL:",
+                    missing_msg="Manager SMS OTP approval is required to void a held bill with items already sent to kitchen/bar",
+                )
+                void_note = f"[VOIDED HELD BILL by {current_user.name}: {clean_reason}]"
+                order.notes = f"{order.notes}\n{void_note}".strip() if order.notes else void_note
             order.status = "VOIDED"
 
         db.commit()
@@ -1578,8 +2248,31 @@ class PosService:
                 raise NotFoundException("Order not found")
             if order.status == "PAID":
                 return self._format_order(order)
+            existing_printed: dict[tuple[int, tuple, str], int] = {}
+            for old_item in order.items:
+                sig = self._modifier_signature(
+                    [(m.modifier_option_id, m.quantity) for m in (old_item.modifiers or []) if not m.is_deleted]
+                )
+                norm_note = (old_item.notes or "").strip().lower()
+                existing_printed[(old_item.product_id, sig, norm_note)] = old_item.printed_quantity
+
+            order_items, subtotal = self._build_order_items_and_subtotal(
+                db, branch.id, payload.menu_id, payload.items, existing_printed
+            )
+            if existing_printed:
+                self._check_printed_item_reductions(
+                    db=db,
+                    order=order,
+                    branch_id=branch.id,
+                    current_user=current_user,
+                    existing_printed=existing_printed,
+                    new_items=order_items,
+                    approval_id=payload.reduction_approval_id,
+                    reduction_reason=payload.reduction_reason,
+                )
             order.items.clear()
         else:
+            existing_printed = {}
             open_day = self._get_or_open_business_day(
                 db, branch, current_user, business_date=payload.business_date
             )
@@ -1592,10 +2285,9 @@ class PosService:
                 business_date=payload.business_date or open_day.business_date,
             )
             db.add(order)
-
-        order_items, subtotal = self._build_order_items_and_subtotal(
-            db, branch.id, payload.menu_id, payload.items
-        )
+            order_items, subtotal = self._build_order_items_and_subtotal(
+                db, branch.id, payload.menu_id, payload.items, existing_printed
+            )
 
         # Apply approved discount if provided
         discount_type = None
@@ -1636,7 +2328,7 @@ class PosService:
         sc_pct = self._resolve_service_charge_percent(
             db, branch, payload.menu_id, payload.apply_service_charge
         )
-        sc_amt = (net_after_discount * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
+        sc_amt = (subtotal * sc_pct / Decimal("100.00")).quantize(Decimal("0.01"))
         total_amount = net_after_discount + sc_amt
 
         order.menu_id = payload.menu_id
@@ -1668,12 +2360,21 @@ class PosService:
 
         db.flush()
 
-        # Atomic inventory deduction (food recipes, beverage recipes, direct resale)
+        # Atomic inventory deduction (food recipes, beverage recipes, direct resale, modifiers)
         deductions = inventory_service.deduct_inventory_for_order(
             db=db,
             branch_id=branch.id,
             order_items=[
-                {"product_id": i.product_id, "quantity": i.quantity} for i in order_items
+                {
+                    "product_id": i.product_id,
+                    "quantity": i.quantity,
+                    "modifiers": [
+                        {"modifier_option_id": m.modifier_option_id, "quantity": m.quantity}
+                        for m in (i.modifiers or [])
+                        if m.modifier_option_id is not None
+                    ],
+                }
+                for i in order_items
             ],
             order_ref=order.order_number,
             commit=False,
@@ -1746,6 +2447,8 @@ class PosService:
         branch_id: int,
         date_from: date | None = None,
         date_to: date | None = None,
+        skip: int = 0,
+        limit: int | None = None,
     ) -> dict:
         self._verify_branch_access(db, branch_id, current_user)
         today = datetime.now(timezone.utc).date()
@@ -1840,6 +2543,10 @@ class PosService:
                 else:
                     food_sales += line_total
 
+        paged_orders = (
+            paid_orders[skip : skip + limit] if limit is not None else paid_orders
+        )
+
         return {
             "date_from": start_date,
             "date_to": end_date,
@@ -1852,5 +2559,7 @@ class PosService:
             "card_sales": float(card),
             "food_sales": float(food_sales),
             "beverage_sales": float(bev_sales),
-            "orders": [self._format_order(o) for o in paid_orders],
+            "orders_skip": skip,
+            "orders_limit": limit,
+            "orders": [self._format_order(o) for o in paged_orders],
         }

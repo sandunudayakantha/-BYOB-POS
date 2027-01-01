@@ -17,13 +17,24 @@ from app.schemas.admin import (
 logger = logging.getLogger(__name__)
 
 class AdminRestaurantService:
-    def list_restaurants(self, db: Session) -> list[AdminRestaurantItem]:
-        restaurants = (
-            db.query(Restaurant)
-            .filter(Restaurant.is_deleted.is_(False))
-            .order_by(Restaurant.created_at.desc())
-            .all()
-        )
+    def list_restaurants(
+        self,
+        db: Session,
+        search: str | None = None,
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[AdminRestaurantItem] | tuple[int, list[AdminRestaurantItem]]:
+        q = db.query(Restaurant).filter(Restaurant.is_deleted.is_(False))
+        if search and search.strip():
+            term = f"%{search.strip()}%"
+            q = q.filter(Restaurant.name.ilike(term))
+        ordered = q.order_by(Restaurant.created_at.desc(), Restaurant.id.desc())
+        total: int | None = None
+        if limit is not None:
+            total = ordered.count()
+            restaurants = ordered.offset(skip).limit(limit).all()
+        else:
+            restaurants = ordered.all()
 
         items: list[AdminRestaurantItem] = []
         for rest in restaurants:
@@ -57,6 +68,8 @@ class AdminRestaurantService:
                     owner=owner_data,
                 )
             )
+        if total is not None:
+            return total, items
         return items
 
     def create_restaurant_with_owner(

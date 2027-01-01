@@ -832,8 +832,13 @@ class HrmPlanningService:
 
     # ----------------- Mutual Off-Day Swaps (Same Role) -----------------
     def list_swaps(
-        self, db: Session, user: User, include_all: bool = False
-    ) -> list[HrmOffSwapResponse]:
+        self,
+        db: Session,
+        user: User,
+        include_all: bool = False,
+        skip: int = 0,
+        limit: int | None = None,
+    ) -> list[HrmOffSwapResponse] | tuple[int, list[HrmOffSwapResponse]]:
         rest_id = self._resolve_restaurant_id(user)
         q = (
             db.query(HrmOffSwapRequest)
@@ -852,7 +857,12 @@ class HrmPlanningService:
                 (HrmOffSwapRequest.requester_user_id == user.id)
                 | (HrmOffSwapRequest.target_user_id == user.id)
             )
-        rows = q.order_by(HrmOffSwapRequest.created_at.desc()).all()
+        ordered = q.order_by(HrmOffSwapRequest.created_at.desc(), HrmOffSwapRequest.id.desc())
+        if limit is not None:
+            total = ordered.count()
+            rows = ordered.offset(skip).limit(limit).all()
+            return total, [self._format_swap(s) for s in rows]
+        rows = ordered.all()
         return [self._format_swap(s) for s in rows]
 
     def create_swap_request(

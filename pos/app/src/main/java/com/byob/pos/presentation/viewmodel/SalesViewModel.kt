@@ -85,9 +85,13 @@ class SalesViewModel(
     fun loadApprovers() {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
         viewModelScope.launch {
-            repository.getDiscountApprovers(branchId)
+            repository.getDiscountApprovers(branchId, action = "VOID_BILL")
                 .onSuccess { _uiState.value = _uiState.value.copy(approvers = it) }
         }
+    }
+
+    fun resetVoidOtpSession() {
+        _uiState.value = _uiState.value.copy(otpSession = null, error = null)
     }
 
     fun requestVoidOtp(approverId: Int, reason: String) {
