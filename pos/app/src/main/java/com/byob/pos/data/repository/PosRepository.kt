@@ -15,6 +15,7 @@ import com.byob.pos.core.network.PosHoldOrderRequestDto
 import com.byob.pos.core.network.PosVoidOrderRequestDto
 import com.byob.pos.core.network.PosOrderDto
 import com.byob.pos.core.network.PosOrderItemInputDto
+import com.byob.pos.core.network.PosOrderItemModifierInputDto
 import com.byob.pos.core.network.VenueBookingCreateDto
 import com.byob.pos.core.network.VenueBookingDto
 import com.byob.pos.core.network.VenueBookingUpdateDto
@@ -45,8 +46,19 @@ class PosRepository(
             localDb.clearSessionCache(wipeUnsynced = true)
         }
         tokenStore.saveRestaurantId(u.restaurantId)
+        tokenStore.savePermissions(u.permissions ?: emptyList())
+        tokenStore.saveUserRole(u.role)
         syncManager.refreshPendingCount()
-        AuthUser(u.id, u.name, u.email, u.role, u.restaurantId)
+        AuthUser(
+            id = u.id,
+            name = u.name,
+            email = u.email,
+            role = u.role,
+            restaurantId = u.restaurantId,
+            branchIds = u.branchIds ?: emptyList(),
+            branchNames = u.branchNames ?: emptyList(),
+            permissions = u.permissions ?: emptyList()
+        )
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
     suspend fun logout() {
@@ -58,7 +70,18 @@ class PosRepository(
 
     suspend fun getMe(): Result<AuthUser> = runCatching {
         val u = apiClient.service().getMe().data ?: error("Session expired")
-        AuthUser(u.id, u.name, u.email, u.role, u.restaurantId)
+        tokenStore.savePermissions(u.permissions ?: emptyList())
+        tokenStore.saveUserRole(u.role)
+        AuthUser(
+            id = u.id,
+            name = u.name,
+            email = u.email,
+            role = u.role,
+            restaurantId = u.restaurantId,
+            branchIds = u.branchIds ?: emptyList(),
+            branchNames = u.branchNames ?: emptyList(),
+            permissions = u.permissions ?: emptyList()
+        )
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
     suspend fun getBranches(): Result<List<Branch>> = runCatching {
@@ -83,7 +106,9 @@ class PosRepository(
             val catalog = PosCatalog(
                 branchId = branchId,
                 branchName = "",
-                menus = dto.menus.map { PosMenuInfo(it.id, it.name, it.isBaseMenu) },
+                menus = dto.menus.map {
+                    PosMenuInfo(it.id, it.name, it.isBaseMenu, it.applyServiceCharge)
+                },
                 activeMenuId = dto.activeMenuId,
                 categories = dto.categories.map {
                     PosCategory(it.id, it.name, it.categoryType, it.printStations)
@@ -102,7 +127,25 @@ class PosRepository(
                         categoryName = it.categoryName,
                         price = it.price,
                         image = it.image ?: "",
-                        resolvedPrintStations = it.resolvedPrintStations
+                        resolvedPrintStations = it.resolvedPrintStations,
+                        modifierGroups = it.modifierGroups.map { g ->
+                            ModifierGroup(
+                                id = g.id,
+                                name = g.name,
+                                selectionType = g.selectionType,
+                                minSelect = g.minSelect,
+                                maxSelect = g.maxSelect,
+                                options = g.options.map { o ->
+                                    ModifierOption(
+                                        id = o.id,
+                                        modifierGroupId = o.modifierGroupId,
+                                        name = o.name,
+                                        priceDelta = o.priceDelta,
+                                        isActive = o.isActive
+                                    )
+                                }
+                            )
+                        }
                     )
                 }
             )
@@ -141,8 +184,8 @@ class PosRepository(
         }
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
-    suspend fun getDiscountApprovers(branchId: Int): Result<List<DiscountApprover>> = runCatching {
-        val list = apiClient.service().getDiscountApprovers(branchId).data ?: emptyList()
+    suspend fun getDiscountApprovers(branchId: Int, action: String? = null): Result<List<DiscountApprover>> = runCatching {
+        val list = apiClient.service().getDiscountApprovers(branchId, action).data ?: emptyList()
         list.map { DiscountApprover(it.id, it.name, it.role, it.maskedPhone) }
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
 
@@ -154,7 +197,14 @@ class PosRepository(
         reason: String
     ): Result<DiscountOtpSession> = runCatching {
         val dto = apiClient.service().requestDiscountOtp(
-            DiscountOtpRequestDto(branchId, approverId, discountType, discountValue, reason)
+            DiscountOtpRequestDto(
+                branchId = branchId,
+                approverUserId = if (approverId > 0) approverId else null,
+                approverConfigId = if (approverId < 0) -approverId else null,
+                discountType = discountType,
+                discountValue = discountValue,
+                reason = reason
+            )
         ).data ?: error("Failed to send OTP")
         DiscountOtpSession(dto.approvalId, dto.approverName, dto.maskedPhone, dto.expiresAt)
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
@@ -167,7 +217,7 @@ class PosRepository(
             approvalId = dto.approvalId,
             discountType = dto.discountType,
             discountValue = dto.discountValue,
-            approvedById = dto.approvedById,
+            approvedById = dto.approvedById ?: 0,
             approvedByName = dto.approvedByName
         )
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
@@ -178,6 +228,9 @@ class PosRepository(
         menuId: Int,
         customerId: Int?,
         tableLabel: String,
+        applyServiceCharge: Boolean? = null,
+        reductionApprovalId: Int? = null,
+        reductionReason: String = "",
         items: List<CartItem>
     ): Result<PosOrder> = runCatching {
         val serverOrderId = orderId?.takeIf { it > 0 }
@@ -192,7 +245,19 @@ class PosRepository(
                     menuId = menuId,
                     customerId = serverCustomerId,
                     tableLabel = tableLabel.trim(),
-                    items = items.map { PosOrderItemInputDto(it.product.productId, it.quantity, it.notes) }
+                    applyServiceCharge = applyServiceCharge,
+                    reductionApprovalId = reductionApprovalId,
+                    reductionReason = reductionReason,
+                    items = items.map {
+                        PosOrderItemInputDto(
+                            productId = it.product.productId,
+                            quantity = it.quantity,
+                            notes = it.notes,
+                            modifiers = it.safeModifiers.map { m ->
+                                PosOrderItemModifierInputDto(m.optionId, m.quantity)
+                            }
+                        )
+                    }
                 )
             ).data ?: error("Failed to hold bill")
             if (orderId != null && orderId < 0) localDb.deleteLocalOrderBySnapshotId(orderId)
@@ -280,9 +345,10 @@ class PosRepository(
                 tableLabel = "", status = "VOIDED", paymentMethod = null, items = emptyList()
             )
         }
-        val body = reason?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            PosVoidOrderRequestDto(reason = it, approvalId = approvalId)
-        }
+        val body = PosVoidOrderRequestDto(
+            reason = reason?.trim()?.takeIf { it.length >= 2 } ?: "Voided held order",
+            approvalId = approvalId
+        )
         val dto = apiClient.service().voidOrder(orderId, body).data ?: error("Failed to void bill")
         dto.toDomain()
     }.recoverCatching { throw IllegalStateException(ApiClient.parseError(it)) }
@@ -295,6 +361,9 @@ class PosRepository(
         tableLabel: String,
         paymentMethod: String,
         discountApprovalId: Int?,
+        applyServiceCharge: Boolean? = null,
+        reductionApprovalId: Int? = null,
+        reductionReason: String = "",
         items: List<CartItem>
     ): Result<PosOrder> = runCatching {
         val serverOrderId = orderId?.takeIf { it > 0 }
@@ -312,8 +381,20 @@ class PosRepository(
                     tableLabel = tableLabel.trim(),
                     paymentMethod = paymentMethod,
                     discountApprovalId = discountApprovalId,
+                    reductionApprovalId = reductionApprovalId,
+                    reductionReason = reductionReason,
                     idempotencyKey = idemKey,
-                    items = items.map { PosOrderItemInputDto(it.product.productId, it.quantity, it.notes) }
+                    applyServiceCharge = applyServiceCharge,
+                    items = items.map {
+                        PosOrderItemInputDto(
+                            productId = it.product.productId,
+                            quantity = it.quantity,
+                            notes = it.notes,
+                            modifiers = it.safeModifiers.map { m ->
+                                PosOrderItemModifierInputDto(m.optionId, m.quantity)
+                            }
+                        )
+                    }
                 )
             ).data ?: error("Checkout failed")
             if (orderId != null && orderId < 0) localDb.deleteLocalOrderBySnapshotId(orderId)
@@ -524,7 +605,17 @@ class PosRepository(
                 quantity = it.quantity,
                 printedQuantity = it.printedQuantity,
                 pendingPrintQuantity = it.pendingPrintQuantity,
-                notes = it.notes ?: ""
+                notes = it.notes ?: "",
+                modifiers = it.modifiers.map { m ->
+                    PosOrderItemModifier(
+                        id = m.id,
+                        modifierOptionId = m.modifierOptionId,
+                        modifierGroupName = m.modifierGroupName,
+                        modifierName = m.modifierName,
+                        unitPrice = m.unitPrice,
+                        quantity = m.quantity
+                    )
+                }
             )
         }
     )
@@ -605,6 +696,9 @@ class PosRepository(
     private fun VenueSpaceDto.toSpaceDomain() = VenueSpace(
         id = id,
         branchId = branchId,
+        parentId = parentId,
+        parentName = parentName,
+        breadcrumb = breadcrumb ?: name,
         name = name,
         spaceType = spaceType,
         capacity = capacity,

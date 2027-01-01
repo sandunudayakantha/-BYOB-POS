@@ -1,5 +1,6 @@
 from app.models.booking import VenueBooking, VenueSpace, VenueSpaceOption
 from app.models.branch import Branch
+from app.models.campaign import RestaurantSmsSettings, SmsCampaign, SmsCampaignRecipient
 from app.models.category import Category
 from app.models.enums import (
     GeneralStatus,
@@ -25,11 +26,18 @@ from app.models.inventory import (
 )
 from app.models.menu import Menu, MenuItem
 from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
+from app.models.modifier import (
+    ModifierGroup,
+    ModifierOption,
+    PosOrderItemModifier,
+    ProductModifierGroup,
+)
 from app.models.pos import (
     Customer,
     DiscountApprovalRequest,
     PosOrder,
     PosOrderItem,
+    PosOtpApproverConfig,
     PrintStation,
 )
 from app.models.product import Product
@@ -56,17 +64,25 @@ __all__ = [
     "RefreshToken",
     "Restaurant",
     "Branch",
+    "RestaurantSmsSettings",
+    "SmsCampaign",
+    "SmsCampaignRecipient",
     "VenueSpace",
     "VenueBooking",
     "VenueSpaceOption",
     "Category",
     "Product",
+    "ModifierGroup",
+    "ModifierOption",
+    "ProductModifierGroup",
+    "PosOrderItemModifier",
     "Menu",
     "MenuItem",
     "Customer",
     "PrintStation",
     "PosOrder",
     "PosOrderItem",
+    "PosOtpApproverConfig",
     "DiscountApprovalRequest",
     "QRCode",
     "FeaturedSection",

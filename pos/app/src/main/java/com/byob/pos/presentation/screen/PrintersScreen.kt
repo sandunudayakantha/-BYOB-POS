@@ -14,9 +14,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.byob.pos.core.printer.PrinterConnectionType
 import com.byob.pos.core.printer.PrinterProfile
+import com.byob.pos.core.ui.atomic.molecules.ThermalReceiptPreviewDialog
 import com.byob.pos.core.ui.atomic.atoms.PosButton
+import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosChip
 import com.byob.pos.core.ui.atomic.atoms.PosTextField
+import com.byob.pos.core.ui.atomic.molecules.PosInputDialog
 import com.byob.pos.presentation.viewmodel.PrintersViewModel
 import java.util.UUID
 
@@ -27,6 +30,7 @@ fun PrintersScreen(
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val previewTickets by viewModel.previewTickets.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<PrinterProfile?>(null) }
 
@@ -95,6 +99,13 @@ fun PrintersScreen(
             onDismiss = { showAddDialog = false; editingProfile = null }
         )
     }
+
+    if (previewTickets.isNotEmpty()) {
+        ThermalReceiptPreviewDialog(
+            tickets = previewTickets,
+            onDismiss = { viewModel.clearPreviewTickets() }
+        )
+    }
 }
 
 @Composable
@@ -118,6 +129,7 @@ private fun PrinterCard(
                             PrinterConnectionType.LAN_TCP -> Icons.Default.Wifi
                             PrinterConnectionType.BLUETOOTH -> Icons.Default.Bluetooth
                             PrinterConnectionType.USB -> Icons.Default.Usb
+                            PrinterConnectionType.VIRTUAL_PREVIEW -> Icons.Default.Visibility
                         }, null
                     )
                     Column {
@@ -127,6 +139,7 @@ private fun PrinterCard(
                                 PrinterConnectionType.LAN_TCP -> "${profile.address}:${profile.port}"
                                 PrinterConnectionType.BLUETOOTH -> profile.address.ifBlank { "BT" }
                                 PrinterConnectionType.USB -> profile.address.ifBlank { "USB Auto" }
+                                PrinterConnectionType.VIRTUAL_PREVIEW -> "Screen Preview"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -194,69 +207,14 @@ private fun PrinterEditDialog(
     var stationCodesText by remember { mutableStateOf(existing?.stationCodes?.joinToString(", ") ?: "") }
     var nameError by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    PosInputDialog(
+        title = if (existing == null) "Add Printer" else "Edit Printer",
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add Printer" else "Edit Printer") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PosTextField(
-                    value = name, onValueChange = { name = it; nameError = false },
-                    label = "Printer Name",
-                    isError = nameError,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (nameError) Text("Name is required", color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall)
-
-                Text("Connection Type", style = MaterialTheme.typography.labelMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrinterConnectionType.entries.forEach { type ->
-                        FilterChip(
-                            selected = connectionType == type,
-                            onClick = { connectionType = type },
-                            label = { Text(if (type == PrinterConnectionType.LAN_TCP) "LAN" else type.name) }
-                        )
-                    }
-                }
-
-                when (connectionType) {
-                    PrinterConnectionType.LAN_TCP -> {
-                        PosTextField(value = address, onValueChange = { address = it },
-                            label = "IP Address",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.fillMaxWidth())
-                        PosTextField(value = port, onValueChange = { port = it },
-                            label = "Port (default 9100)",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                    PrinterConnectionType.BLUETOOTH -> {
-                        PosTextField(value = address, onValueChange = { address = it },
-                            label = "MAC Address (e.g. 00:11:22:33:44:55)",
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                    PrinterConnectionType.USB -> {
-                        PosTextField(value = address, onValueChange = { address = it },
-                            label = "USB Device Name or VID:PID (optional)",
-                            modifier = Modifier.fillMaxWidth())
-                    }
-                }
-
-                PosTextField(
-                    value = stationCodesText,
-                    onValueChange = { stationCodesText = it },
-                    label = "Station Codes (comma-separated, e.g. KOT, BOT)",
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Checkbox(checked = isBillPrinter, onCheckedChange = { isBillPrinter = it })
-                    Text("Also print customer bills")
-                }
-            }
-        },
-        confirmButton = {
+        minWidth = 420.dp,
+        maxWidth = 560.dp,
+        footer = {
+            PosButton(text = "Cancel", variant = PosButtonVariant.SECONDARY, onClick = onDismiss)
+            Spacer(Modifier.width(8.dp))
             PosButton(
                 text = "Save",
                 onClick = {
@@ -276,7 +234,77 @@ private fun PrinterEditDialog(
                     )
                 }
             )
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+    ) {
+        PosTextField(
+            value = name, onValueChange = { name = it; nameError = false },
+            label = "Printer Name",
+            isError = nameError,
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (nameError) Text("Name is required", color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelSmall)
+
+        Text("Connection Type", style = MaterialTheme.typography.labelMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrinterConnectionType.entries.forEach { type ->
+                FilterChip(
+                    selected = connectionType == type,
+                    onClick = { connectionType = type },
+                    label = {
+                        Text(
+                            when (type) {
+                                PrinterConnectionType.LAN_TCP -> "LAN"
+                                PrinterConnectionType.VIRTUAL_PREVIEW -> "PREVIEW"
+                                else -> type.name
+                            }
+                        )
+                    }
+                )
+            }
+        }
+
+        when (connectionType) {
+            PrinterConnectionType.LAN_TCP -> {
+                PosTextField(value = address, onValueChange = { address = it },
+                    label = "IP Address",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth())
+                PosTextField(value = port, onValueChange = { port = it },
+                    label = "Port (default 9100)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth())
+            }
+            PrinterConnectionType.BLUETOOTH -> {
+                PosTextField(value = address, onValueChange = { address = it },
+                    label = "MAC Address (e.g. 00:11:22:33:44:55)",
+                    modifier = Modifier.fillMaxWidth())
+            }
+            PrinterConnectionType.USB -> {
+                PosTextField(value = address, onValueChange = { address = it },
+                    label = "USB Device Name or VID:PID (optional)",
+                    modifier = Modifier.fillMaxWidth())
+            }
+            PrinterConnectionType.VIRTUAL_PREVIEW -> {
+                Text(
+                    text = "Shows a live thermal receipt preview popup on screen whenever KOT, BOT, Pre-Bill, or Customer Bill prints (ideal for testing before connecting Epson TM-T81III).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        PosTextField(
+            value = stationCodesText,
+            onValueChange = { stationCodesText = it },
+            label = "Station Codes (comma-separated, e.g. KOT, BOT)",
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Checkbox(checked = isBillPrinter, onCheckedChange = { isBillPrinter = it })
+            Text("Also print customer bills")
+        }
+    }
 }

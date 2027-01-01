@@ -7,6 +7,7 @@ import {
   deleteSpaceOptionApi,
   getAvailabilityApi,
   listBookingsApi,
+  listBookingsPaginatedApi,
   listSpaceOptionsApi,
   listSpacesApi,
   updateBookingApi,
@@ -95,11 +96,24 @@ export function useBookingsUseCase(params?: {
   bookingDate?: string;
   status?: string;
   search?: string;
+  skip?: number;
+  limit?: number;
 }) {
   const qc = useQueryClient();
+  const isPaginated = typeof params?.limit === 'number';
   const query = useQuery({
     queryKey: ['venueBookings', params],
-    queryFn: () => listBookingsApi(params),
+    queryFn: async () => {
+      if (isPaginated && params) {
+        return listBookingsPaginatedApi({
+          ...params,
+          skip: params.skip ?? 0,
+          limit: params.limit!,
+        });
+      }
+      const items = await listBookingsApi(params);
+      return { items, total: items.length, skip: 0, limit: items.length };
+    },
   });
 
   const createMutation = useMutation({
@@ -130,7 +144,8 @@ export function useBookingsUseCase(params?: {
     updateMutation.mutateAsync({ bookingId, payload: { status } });
 
   return {
-    bookings: query.data || [],
+    bookings: query.data?.items || [],
+    total: query.data?.total ?? 0,
     isLoading: query.isLoading,
     createBooking: createMutation.mutateAsync,
     updateBooking: updateMutation.mutateAsync,

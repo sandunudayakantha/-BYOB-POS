@@ -7,7 +7,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import AuthorizationException, BadRequestException, ConflictException, NotFoundException
 from app.models.enums import UserRole
-from app.models.hrm import HrmHolidayType, HrmRolePolicy, HrmRosterEntry, HrmShift
+from app.models.hrm import (
+    HrmHolidayType,
+    HrmRoleLeaveQuota,
+    HrmRolePolicy,
+    HrmRosterEntry,
+    HrmShift,
+)
 from app.models.rbac import Role
 from app.models.user import User
 from app.schemas.hrm import (
@@ -15,6 +21,7 @@ from app.schemas.hrm import (
     HrmCopyWeekRequest,
     HrmHolidayTypeCreate,
     HrmHolidayTypeUpdate,
+    HrmRoleLeaveQuotaResponse,
     HrmRolePolicyResponse,
     HrmRolePolicyUpsert,
     HrmRosterEntryResponse,
@@ -218,7 +225,29 @@ class HrmService:
         ht.is_active = False
         db.commit()
 
-    # ----------------- Role Policies (Off-Days & Default Shifts) -----------------
+    # ----------------- Role Policies (Off-Days, Leave Quotas & HRM Rules) -----------------
+    def _build_role_leave_quotas(
+        self,
+        holiday_types: list[HrmHolidayType],
+        quota_map: dict[int, HrmRoleLeaveQuota],
+    ) -> list[HrmRoleLeaveQuotaResponse]:
+        items: list[HrmRoleLeaveQuotaResponse] = []
+        for ht in holiday_types:
+            q = quota_map.get(ht.id)
+            items.append(
+                HrmRoleLeaveQuotaResponse(
+                    holiday_type_id=ht.id,
+                    holiday_type_name=ht.name,
+                    is_paid=ht.is_paid,
+                    color=ht.color,
+                    monthly_allowance=float(q.monthly_allowance) if q else 0.0,
+                    annual_allowance=float(q.annual_allowance) if q else 0.0,
+                    max_consecutive_days=q.max_consecutive_days if q else None,
+                    notes=q.notes if q else "",
+                )
+            )
+        return items
+
     def list_role_policies(self, db: Session, user: User) -> list[HrmRolePolicyResponse]:
         rest_id = self._resolve_restaurant_id(user)
         roles = (
@@ -244,6 +273,19 @@ class HrmService:
         )
         pol_map = {p.role_id: p for p in policies}
 
+        holiday_types = self.list_holiday_types(db, user)
+        all_quotas = (
+            db.query(HrmRoleLeaveQuota)
+            .filter(
+                HrmRoleLeaveQuota.restaurant_id == rest_id,
+                HrmRoleLeaveQuota.is_deleted == False,
+            )
+            .all()
+        )
+        quotas_by_role: dict[int, dict[int, HrmRoleLeaveQuota]] = {}
+        for q in all_quotas:
+            quotas_by_role.setdefault(q.role_id, {})[q.holiday_type_id] = q
+
         result: list[HrmRolePolicyResponse] = []
         for r in sorted(by_name.values(), key=lambda x: x.name):
             p = pol_map.get(r.id)
@@ -256,6 +298,12 @@ class HrmService:
                     annual_leave_days=float(p.annual_leave_days) if p else 14.0,
                     default_shift_id=p.default_shift_id if p else None,
                     default_shift_name=p.default_shift.name if (p and p.default_shift) else None,
+                    grace_minutes=int(p.grace_minutes) if (p and p.grace_minutes is not None) else 10,
+                    max_weekly_hours=float(p.max_weekly_hours) if (p and p.max_weekly_hours is not None) else 48.0,
+                    overtime_eligible=bool(p.overtime_eligible) if (p and p.overtime_eligible is not None) else True,
+                    leave_quotas=self._build_role_leave_quotas(
+                        holiday_types, quotas_by_role.get(r.id, {})
+                    ),
                 )
             )
         return result
@@ -299,6 +347,40 @@ class HrmService:
         pol.monthly_off_days = Decimal(str(payload.monthly_off_days))
         pol.annual_leave_days = Decimal(str(payload.annual_leave_days))
         pol.default_shift_id = payload.default_shift_id
+        pol.grace_minutes = int(payload.grace_minutes)
+        pol.max_weekly_hours = Decimal(str(payload.max_weekly_hours))
+        pol.overtime_eligible = bool(payload.overtime_eligible)
+
+        if payload.leave_quotas is not None:
+            existing_rows = (
+                db.query(HrmRoleLeaveQuota)
+                .filter(
+                    HrmRoleLeaveQuota.restaurant_id == rest_id,
+                    HrmRoleLeaveQuota.role_id == role.id,
+                    HrmRoleLeaveQuota.is_deleted == False,
+                )
+                .all()
+            )
+            existing_map = {q.holiday_type_id: q for q in existing_rows}
+            valid_ht_ids = {
+                ht.id for ht in self.list_holiday_types(db, user)
+            }
+            for item in payload.leave_quotas:
+                if item.holiday_type_id not in valid_ht_ids:
+                    continue
+                row = existing_map.get(item.holiday_type_id)
+                if not row:
+                    row = HrmRoleLeaveQuota(
+                        restaurant_id=rest_id,
+                        role_id=role.id,
+                        holiday_type_id=item.holiday_type_id,
+                    )
+                    db.add(row)
+                row.monthly_allowance = Decimal(str(item.monthly_allowance))
+                row.annual_allowance = Decimal(str(item.annual_allowance))
+                row.max_consecutive_days = item.max_consecutive_days
+                row.notes = (item.notes or "").strip()
+
         db.commit()
 
         reloaded = (
@@ -306,6 +388,16 @@ class HrmService:
             .options(joinedload(HrmRolePolicy.default_shift))
             .filter(HrmRolePolicy.id == pol.id)
             .first()
+        )
+        holiday_types = self.list_holiday_types(db, user)
+        updated_quotas = (
+            db.query(HrmRoleLeaveQuota)
+            .filter(
+                HrmRoleLeaveQuota.restaurant_id == rest_id,
+                HrmRoleLeaveQuota.role_id == role.id,
+                HrmRoleLeaveQuota.is_deleted == False,
+            )
+            .all()
         )
         return HrmRolePolicyResponse(
             id=reloaded.id,
@@ -315,6 +407,12 @@ class HrmService:
             annual_leave_days=float(reloaded.annual_leave_days),
             default_shift_id=reloaded.default_shift_id,
             default_shift_name=reloaded.default_shift.name if reloaded.default_shift else None,
+            grace_minutes=int(reloaded.grace_minutes or 0),
+            max_weekly_hours=float(reloaded.max_weekly_hours or 0),
+            overtime_eligible=bool(reloaded.overtime_eligible),
+            leave_quotas=self._build_role_leave_quotas(
+                holiday_types, {q.holiday_type_id: q for q in updated_quotas}
+            ),
         )
 
     # ----------------- Roster Management -----------------

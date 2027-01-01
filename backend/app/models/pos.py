@@ -10,6 +10,7 @@ from app.models.mixins import IntegerPrimaryKeyMixin, SoftDeleteMixin, Timestamp
 if TYPE_CHECKING:
     from app.models.branch import Branch
     from app.models.menu import Menu
+    from app.models.modifier import PosOrderItemModifier
     from app.models.product import Product
     from app.models.restaurant import Restaurant
     from app.models.user import User
@@ -125,6 +126,33 @@ class PosOrderItem(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base
 
     order: Mapped[PosOrder] = relationship(back_populates="items")
     product: Mapped[Product] = relationship()
+    modifiers: Mapped[list[PosOrderItemModifier]] = relationship(
+        back_populates="order_item", cascade="all, delete-orphan"
+    )
+
+
+class PosOtpApproverConfig(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
+    __tablename__ = "pos_otp_approver_configs"
+
+    restaurant_id: Mapped[int] = mapped_column(
+        ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    branch_id: Mapped[int] = mapped_column(
+        ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_type: Mapped[str] = mapped_column(String(20), nullable=False)  # USER | PHONE
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    allow_discount: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    allow_void: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    allow_reduce_printed: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    user: Mapped[User | None] = relationship(foreign_keys=[user_id])
+    branch: Mapped[Branch] = relationship(foreign_keys=[branch_id])
 
 
 class DiscountApprovalRequest(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
@@ -139,8 +167,14 @@ class DiscountApprovalRequest(IntegerPrimaryKeyMixin, TimestampMixin, SoftDelete
     requested_by_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    approver_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    approver_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    approver_label_snapshot: Mapped[str | None] = mapped_column(
+        String(150), default="", nullable=True
+    )
+    approver_phone_snapshot: Mapped[str | None] = mapped_column(
+        String(50), default="", nullable=True
     )
     otp_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     discount_type: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -152,7 +186,7 @@ class DiscountApprovalRequest(IntegerPrimaryKeyMixin, TimestampMixin, SoftDelete
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     requester: Mapped[User] = relationship(foreign_keys=[requested_by_id])
-    approver: Mapped[User] = relationship(foreign_keys=[approver_user_id])
+    approver: Mapped[User | None] = relationship(foreign_keys=[approver_user_id])
 
 
 class PosBusinessDay(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):

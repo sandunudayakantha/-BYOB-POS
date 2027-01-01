@@ -91,6 +91,7 @@ class StaffUserCreate(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     role: str = Field(default="STAFF", min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
+    branch_ids: list[int] = Field(default_factory=list)
 
     @field_validator("password")
     @classmethod
@@ -114,6 +115,7 @@ class StaffUserUpdate(BaseModel):
     password: Optional[str] = Field(default=None, min_length=8, max_length=128)
     role: Optional[str] = Field(default=None, min_length=2, max_length=100)
     role_id: Optional[int] = Field(default=None, gt=0)
+    branch_ids: Optional[list[int]] = None
     status: Optional[Literal["ACTIVE", "SUSPENDED"]] = None
 
     @field_validator("password")
@@ -141,6 +143,8 @@ class StaffUserResponse(BaseModel):
     role: str
     role_id: Optional[int] = None
     role_name: Optional[str] = None
+    branch_ids: list[int] = Field(default_factory=list)
+    branch_names: list[str] = Field(default_factory=list)
     status: str
     restaurant_id: Optional[int] = None
     created_at: datetime
@@ -157,13 +161,41 @@ class DiscountApproverResponse(BaseModel):
     name: str
     role: str
     masked_phone: str
+    source_type: str = "ROLE"
+    config_id: Optional[int] = None
+
+
+class PosOtpApproverConfigCreateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    branch_id: int = Field(..., gt=0)
+    target_type: Literal["USER", "PHONE"]
+    user_id: Optional[int] = Field(default=None, gt=0)
+    label: Optional[str] = Field(default="", max_length=120)
+    phone: Optional[str] = Field(default="", max_length=50)
+    allow_discount: bool = True
+    allow_void: bool = True
+    allow_reduce_printed: bool = True
+    is_active: bool = True
+
+
+class PosOtpApproverConfigUpdateRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    label: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=50)
+    allow_discount: Optional[bool] = None
+    allow_void: Optional[bool] = None
+    allow_reduce_printed: Optional[bool] = None
+    is_active: Optional[bool] = None
 
 
 class DiscountOtpRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     branch_id: int = Field(..., gt=0)
-    approver_user_id: int = Field(..., gt=0)
+    approver_user_id: Optional[int] = Field(default=None, gt=0)
+    approver_config_id: Optional[int] = Field(default=None, gt=0)
     discount_type: Literal["PERCENT", "FIXED"]
     discount_value: Decimal = Field(..., gt=0)
     reason: Optional[str] = Field(default="", max_length=250)
@@ -181,15 +213,21 @@ class DiscountOtpVerifyResponse(BaseModel):
     status: str
     discount_type: str
     discount_value: float
-    approved_by_id: int
+    approved_by_id: Optional[int] = None
     approved_by_name: str
 
 
 # ----------------- POS Orders (Hold & Checkout) -----------------
+class PosOrderItemModifierInput(BaseModel):
+    modifier_option_id: int = Field(..., gt=0)
+    quantity: int = Field(default=1, gt=0)
+
+
 class PosOrderItemInput(BaseModel):
     product_id: int = Field(..., gt=0)
     quantity: int = Field(..., gt=0)
     notes: Optional[str] = Field(default="", max_length=250)
+    modifiers: list[PosOrderItemModifierInput] = Field(default_factory=list)
 
 
 class PosVoidOrderRequest(BaseModel):
@@ -208,6 +246,9 @@ class PosHoldOrderRequest(BaseModel):
     customer_id: Optional[int] = Field(default=None, gt=0)
     table_label: Optional[str] = Field(default="", max_length=100)
     business_date: Optional[date] = None
+    apply_service_charge: Optional[bool] = None
+    reduction_approval_id: Optional[int] = Field(default=None, gt=0)
+    reduction_reason: Optional[str] = Field(default="", max_length=250)
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
 
@@ -222,10 +263,22 @@ class PosCheckoutRequest(BaseModel):
     table_label: Optional[str] = Field(default="", max_length=100)
     payment_method: Literal["CASH", "CARD", "SPLIT"] = "CASH"
     discount_approval_id: Optional[int] = Field(default=None, gt=0)
+    reduction_approval_id: Optional[int] = Field(default=None, gt=0)
+    reduction_reason: Optional[str] = Field(default="", max_length=250)
     idempotency_key: Optional[str] = Field(default=None, max_length=100)
     business_date: Optional[date] = None
+    apply_service_charge: Optional[bool] = None
     notes: Optional[str] = Field(default="", max_length=500)
     items: list[PosOrderItemInput] = Field(..., min_length=1)
+
+
+class PosOrderItemModifierResponse(BaseModel):
+    id: int
+    modifier_option_id: Optional[int] = None
+    modifier_group_name: str
+    modifier_name: str
+    unit_price: float
+    quantity: int
 
 
 class PosOrderItemResponse(BaseModel):
@@ -239,6 +292,7 @@ class PosOrderItemResponse(BaseModel):
     printed_quantity: int
     pending_print_quantity: int
     notes: str = ""
+    modifiers: list[PosOrderItemModifierResponse] = Field(default_factory=list)
 
 
 class PosOrderResponse(BaseModel):
@@ -283,6 +337,8 @@ class PosSalesSummaryResponse(BaseModel):
     card_sales: float
     food_sales: float
     beverage_sales: float
+    orders_skip: int = 0
+    orders_limit: Optional[int] = None
     orders: list[PosOrderResponse]
 
 

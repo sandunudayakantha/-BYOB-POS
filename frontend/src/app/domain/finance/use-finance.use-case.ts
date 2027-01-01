@@ -6,6 +6,7 @@ import {
   deleteFinanceEntryApi,
   getFinanceCategoriesApi,
   getFinanceEntriesApi,
+  getFinanceEntriesPaginatedApi,
   getProfitReportApi,
   settleFinanceEntryApi,
   updateFinanceEntryApi,
@@ -40,11 +41,24 @@ export function useFinanceCategoriesUseCase(entryType?: FinanceEntryType) {
   };
 }
 
-export function useFinanceEntriesUseCase(filters: FinanceEntriesFilter) {
+export function useFinanceEntriesUseCase(
+  filters: FinanceEntriesFilter & { skip?: number; limit?: number }
+) {
   const qc = useQueryClient();
+  const isPaginated = typeof filters.limit === 'number';
   const query = useQuery({
     queryKey: ['financeEntries', filters],
-    queryFn: () => getFinanceEntriesApi(filters),
+    queryFn: async () => {
+      if (isPaginated) {
+        return getFinanceEntriesPaginatedApi({
+          ...filters,
+          skip: filters.skip ?? 0,
+          limit: filters.limit!,
+        });
+      }
+      const items = await getFinanceEntriesApi(filters);
+      return { items, total: items.length, skip: 0, limit: items.length };
+    },
   });
 
   const createMutation = useMutation({
@@ -87,7 +101,8 @@ export function useFinanceEntriesUseCase(filters: FinanceEntriesFilter) {
   });
 
   return {
-    entries: query.data || [],
+    entries: query.data?.items || [],
+    total: query.data?.total ?? 0,
     isLoading: query.isLoading,
     createEntry: createMutation.mutateAsync,
     updateEntry: updateMutation.mutateAsync,

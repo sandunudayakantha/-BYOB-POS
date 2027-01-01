@@ -14,6 +14,7 @@ import { PriceAdjustModal } from '@/app/components/price-matrix/price-adjust-mod
 import { PriceFillModal } from '@/app/components/price-matrix/price-fill-modal.component';
 import PriceMatrixView from '@/app/components/price-matrix/price-matrix-view.component';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import toast from 'react-hot-toast';
 import type { MenuModel } from '@/app/models/menu.model';
@@ -21,6 +22,7 @@ import { PlusIcon, TableCellsIcon, QueueListIcon } from '@heroicons/react/24/out
 
 export const MenusPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -41,6 +43,7 @@ export const MenusPage: React.FC = () => {
     description: '',
     status: 'ACTIVE' as 'ACTIVE' | 'INACTIVE',
     isBaseMenu: false,
+    applyServiceCharge: true,
   });
 
   const { menus, isLoading } = useMenusUseCase({ branchId });
@@ -59,6 +62,7 @@ export const MenusPage: React.FC = () => {
         description: m.description || '',
         status: m.status,
         isBaseMenu: m.isBaseMenu || false,
+        applyServiceCharge: m.applyServiceCharge ?? true,
       });
     } else {
       setEditingMenu(null);
@@ -67,6 +71,7 @@ export const MenusPage: React.FC = () => {
         description: '',
         status: 'ACTIVE',
         isBaseMenu: menus.length === 0,
+        applyServiceCharge: true,
       });
     }
     setModalOpen(true);
@@ -97,6 +102,7 @@ export const MenusPage: React.FC = () => {
           description: formData.description,
           status: formData.status,
           isBaseMenu: formData.isBaseMenu,
+          applyServiceCharge: formData.applyServiceCharge,
         });
         toast.success('Menu updated!');
       } else {
@@ -106,6 +112,7 @@ export const MenusPage: React.FC = () => {
           description: formData.description,
           status: formData.status,
           isBaseMenu: formData.isBaseMenu,
+          applyServiceCharge: formData.applyServiceCharge,
         });
         toast.success('Menu created!');
       }
@@ -115,14 +122,19 @@ export const MenusPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (m: MenuModel) => {
-    if (!window.confirm(`Delete ${m.name}?`)) return;
-    try {
-      await deleteMenu({ menuId: m.id });
-      toast.success('Menu deleted.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete menu.');
-    }
+  const handleDelete = (m: MenuModel) => {
+    confirm({
+      title: 'Delete Menu',
+      message: `Are you sure you want to delete "${m.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Menu deleted.',
+      errorMessage: 'Failed to delete menu.',
+      onConfirm: async () => {
+        await deleteMenu({ menuId: m.id });
+      },
+    });
   };
 
   const handleToggleBase = async (m: MenuModel) => {
@@ -288,6 +300,7 @@ export const MenusPage: React.FC = () => {
         onSubmit={handleFillSubmit}
         isSubmitting={isFilling}
       />
+      {confirmDialog}
     </div>
   );
 };

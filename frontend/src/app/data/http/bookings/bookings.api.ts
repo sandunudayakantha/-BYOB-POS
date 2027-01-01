@@ -20,11 +20,15 @@ function mapSpace(raw: any): VenueSpaceModel {
     id: Number(raw?.id || 0),
     restaurantId: Number(raw?.restaurant_id || 0),
     branchId: Number(raw?.branch_id || 0),
+    parentId: raw?.parent_id ?? null,
+    parentName: raw?.parent_name ?? null,
+    breadcrumb: raw?.breadcrumb ?? raw?.name ?? '',
     name: raw?.name || '',
     spaceType: (raw?.space_type || 'VIP_ROOM') as VenueSpaceType,
     capacity: Number(raw?.capacity || 0),
     condition: (raw?.condition || 'AC') as RoomCondition,
     features: Array.isArray(raw?.features) ? raw.features : [],
+    images: Array.isArray(raw?.images) ? raw.images : [],
     minimumSpend: Number(raw?.minimum_spend || 0),
     description: raw?.description || '',
     isActive: Boolean(raw?.is_active ?? true),
@@ -74,22 +78,26 @@ export async function listSpacesApi(params?: {
 
 export async function createSpaceApi(payload: {
   branchId: number;
+  parentId?: number | null;
   name: string;
   spaceType: VenueSpaceType;
   capacity: number;
   condition: RoomCondition;
   features: string[];
+  images?: string[];
   minimumSpend: number;
   description: string;
   isActive?: boolean;
 }): Promise<VenueSpaceModel> {
   const res = await apiClient.post('/bookings/spaces', {
     branch_id: payload.branchId,
+    parent_id: payload.parentId ?? null,
     name: payload.name,
     space_type: payload.spaceType,
     capacity: payload.capacity,
     condition: payload.condition,
     features: payload.features,
+    images: payload.images ?? [],
     minimum_spend: payload.minimumSpend,
     description: payload.description,
     is_active: payload.isActive ?? true,
@@ -100,22 +108,26 @@ export async function createSpaceApi(payload: {
 export async function updateSpaceApi(
   spaceId: number,
   payload: Partial<{
+    parentId: number | null;
     name: string;
     spaceType: VenueSpaceType;
     capacity: number;
     condition: RoomCondition;
     features: string[];
+    images: string[];
     minimumSpend: number;
     description: string;
     isActive: boolean;
   }>,
 ): Promise<VenueSpaceModel> {
   const body: Record<string, any> = {};
+  if (payload.parentId !== undefined) body.parent_id = payload.parentId;
   if (payload.name !== undefined) body.name = payload.name;
   if (payload.spaceType !== undefined) body.space_type = payload.spaceType;
   if (payload.capacity !== undefined) body.capacity = payload.capacity;
   if (payload.condition !== undefined) body.condition = payload.condition;
   if (payload.features !== undefined) body.features = payload.features;
+  if (payload.images !== undefined) body.images = payload.images;
   if (payload.minimumSpend !== undefined) body.minimum_spend = payload.minimumSpend;
   if (payload.description !== undefined) body.description = payload.description;
   if (payload.isActive !== undefined) body.is_active = payload.isActive;
@@ -159,6 +171,35 @@ export async function listBookingsApi(params?: {
   const res = await apiClient.get('/bookings', { params });
   const data = unwrap<any[]>(res);
   return Array.isArray(data) ? data.map(mapBooking) : [];
+}
+
+export async function listBookingsPaginatedApi(params: {
+  branchId?: number;
+  spaceId?: number;
+  bookingDate?: string;
+  status?: string;
+  search?: string;
+  skip: number;
+  limit: number;
+}): Promise<{ items: VenueBookingModel[]; total: number; skip: number; limit: number }> {
+  const res: any = await apiClient.get('/bookings', { params });
+  const pagination = res?.pagination;
+  const d = unwrap<any>(res);
+  if (Array.isArray(d)) {
+    const mapped = d.map(mapBooking);
+    return {
+      items: mapped,
+      total: Number(pagination?.total ?? mapped.length),
+      skip: Number(pagination?.skip ?? params.skip),
+      limit: Number(pagination?.limit ?? params.limit),
+    };
+  }
+  return {
+    items: Array.isArray(d?.items) ? d.items.map(mapBooking) : [],
+    total: Number(d?.total ?? pagination?.total ?? 0),
+    skip: Number(d?.skip ?? pagination?.skip ?? params.skip),
+    limit: Number(d?.limit ?? pagination?.limit ?? params.limit),
+  };
 }
 
 export async function createBookingApi(payload: {

@@ -95,7 +95,26 @@ class TokenStore(context: Context) {
             .remove(KEY_REFRESH_TOKEN)
             .remove(KEY_BRANCH_ID)
             .remove(KEY_RESTAURANT_ID)
+            .remove(KEY_PERMISSIONS)
+            .remove(KEY_USER_ROLE)
             .apply()
+    }
+
+    fun saveUserRole(role: String) {
+        prefs.edit().putString(KEY_USER_ROLE, role).apply()
+    }
+
+    fun getUserRole(): String = prefs.getString(KEY_USER_ROLE, "") ?: ""
+
+    fun savePermissions(permissions: List<String>) {
+        prefs.edit().putStringSet(KEY_PERMISSIONS, permissions.toSet()).apply()
+    }
+
+    fun getPermissions(): Set<String> = prefs.getStringSet(KEY_PERMISSIONS, emptySet()) ?: emptySet()
+
+    fun hasPermission(area: String): Boolean {
+        val perms = getPermissions()
+        return perms.isEmpty() || area in perms
     }
 
     fun saveBaseUrl(url: String) {
@@ -148,6 +167,8 @@ class TokenStore(context: Context) {
         private const val KEY_BASE_URL = "api_base_url"
         private const val KEY_BRANCH_ID = "selected_branch_id"
         private const val KEY_RESTAURANT_ID = "selected_restaurant_id"
+        private const val KEY_PERMISSIONS = "user_permissions"
+        private const val KEY_USER_ROLE = "user_role"
         const val DEBUG_DEFAULT_BASE_URL = "http://10.0.2.2:8000/api/v1/"
         const val PROD_DEFAULT_BASE_URL = "https://api.byobpos.com/api/v1/"
     }

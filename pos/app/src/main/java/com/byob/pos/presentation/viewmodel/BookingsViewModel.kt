@@ -6,6 +6,10 @@ import com.byob.pos.core.security.TokenStore
 import com.byob.pos.data.repository.PosRepository
 import com.byob.pos.domain.model.SpaceAvailability
 import com.byob.pos.domain.model.VenueBooking
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +20,7 @@ import java.time.format.DateTimeFormatter
 
 data class BookingsUiState(
     val isLoading: Boolean = false,
+    val isLoadingBookings: Boolean = false,
     val isSubmitting: Boolean = false,
     val selectedDate: LocalDate = LocalDate.now(),
     val searchQuery: String = "",
@@ -33,23 +38,55 @@ class BookingsViewModel(
     private val _uiState = MutableStateFlow(BookingsUiState())
     val uiState: StateFlow<BookingsUiState> = _uiState.asStateFlow()
     private val fmt = DateTimeFormatter.ISO_LOCAL_DATE
+    private var loadJob: Job? = null
+    private var searchJob: Job? = null
 
     fun load(date: LocalDate = _uiState.value.selectedDate, search: String = _uiState.value.searchQuery) {
         val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
 
+        loadJob?.cancel()
+        searchJob?.cancel()
         _uiState.update { it.copy(isLoading = true, selectedDate = date, searchQuery = search, error = null) }
         val dateStr = date.format(fmt)
 
-        viewModelScope.launch {
-            val availRes = repository.getBookingAvailability(branchId = branchId, bookingDate = dateStr)
-            val bookRes = repository.getBookings(branchId = branchId, bookingDate = dateStr, search = search)
+        loadJob = viewModelScope.launch {
+            val (availRes, bookRes) = coroutineScope {
+                val availDeferred = async {
+                    repository.getBookingAvailability(branchId = branchId, bookingDate = dateStr)
+                }
+                val bookDeferred = async {
+                    repository.getBookings(branchId = branchId, bookingDate = dateStr, search = search)
+                }
+                availDeferred.await() to bookDeferred.await()
+            }
 
             _uiState.update { state ->
                 state.copy(
                     isLoading = false,
+                    isLoadingBookings = false,
                     availability = availRes.getOrDefault(state.availability),
                     bookings = bookRes.getOrDefault(state.bookings),
                     error = availRes.exceptionOrNull()?.message ?: bookRes.exceptionOrNull()?.message
+                )
+            }
+        }
+    }
+
+    /** Debounced search that only refreshes bookings without reloading availability. */
+    fun searchBookings(query: String) {
+        val branchId = tokenStore.getBranchId().takeIf { it != -1 } ?: return
+        _uiState.update { it.copy(searchQuery = query) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(250)
+            _uiState.update { it.copy(isLoadingBookings = true, error = null) }
+            val dateStr = _uiState.value.selectedDate.format(fmt)
+            val bookRes = repository.getBookings(branchId = branchId, bookingDate = dateStr, search = query)
+            _uiState.update { state ->
+                state.copy(
+                    isLoadingBookings = false,
+                    bookings = bookRes.getOrDefault(state.bookings),
+                    error = bookRes.exceptionOrNull()?.message
                 )
             }
         }

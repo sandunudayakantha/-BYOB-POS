@@ -12,11 +12,13 @@ from app.api.permissions import (
     INVENTORY_MANAGE,
     MENU_MANAGE,
     POS_ACCESS,
+    POS_APPROVE_OTP,
     PRINT_ROUTING_MANAGE,
     PRODUCT_MANAGE,
     QR_MANAGE,
     RESTAURANT_MANAGE,
     TENANT_PERMISSION_AREAS,
+    CAMPAIGNS_MANAGE,
     USERS_MANAGE,
 )
 from app.models.rbac import Permission, Role, RolePermission
@@ -30,6 +32,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
     "BRANCH_MANAGER": [
         DASHBOARD_VIEW,
         POS_ACCESS,
+        POS_APPROVE_OTP,
         FINANCE_MANAGE,
         BOOKINGS_MANAGE,
         INVENTORY_MANAGE,
@@ -42,6 +45,7 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, list[str]] = {
         PRINT_ROUTING_MANAGE,
         HRM_MANAGE,
         USERS_MANAGE,
+        CAMPAIGNS_MANAGE,
     ],
     "STAFF": [
         DASHBOARD_VIEW,

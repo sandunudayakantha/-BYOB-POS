@@ -90,6 +90,12 @@
     "description": "Accessible dialog modal container"
   },
   {
+    "folder": "obj.confirm-dialog",
+    "semanticId": "confirm-dialog",
+    "tier": "obj",
+    "description": "Reusable delete and deactivate confirmation dialog with loading progress and toast feedback"
+  },
+  {
     "folder": "obj.data-table",
     "semanticId": "data-table",
     "tier": "obj",

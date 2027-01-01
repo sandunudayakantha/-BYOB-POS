@@ -8,12 +8,14 @@ import {
   PencilIcon,
   PhotoIcon,
   BeakerIcon,
+  SquaresPlusIcon,
 } from '@heroicons/react/24/outline';
 
 export interface ProductTableColumnsProps {
   featuredSections: any[];
   onView: (product: ProductModel) => void;
   onRecipe: (product: ProductModel) => void;
+  onModifiers?: (product: ProductModel) => void;
   onFeature: (product: ProductModel) => void;
   onEdit: (product: ProductModel) => void;
   onDelete: (product: ProductModel) => void;
@@ -22,6 +24,7 @@ export interface ProductTableColumnsProps {
 export function buildProductColumns({
   featuredSections,
   onRecipe,
+  onModifiers,
   onFeature,
   onEdit,
   onDelete,
@@ -96,6 +99,20 @@ export function buildProductColumns({
               <BeakerIcon className="w-3.5 h-3.5" />
               <span>Recipe</span>
             </Button>
+            {onModifiers && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                rounded="lg"
+                onClick={() => onModifiers(row)}
+                className="h-8 px-3 font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border border-theme bg-surface-subtle text-ink-secondary hover:bg-surface-hover"
+                title="Assign Add-ons / Extras Groups"
+              >
+                <SquaresPlusIcon className="w-3.5 h-3.5" />
+                <span>Add-ons</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"

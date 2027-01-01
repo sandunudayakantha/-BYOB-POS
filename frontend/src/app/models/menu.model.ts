@@ -19,6 +19,7 @@ export interface MenuModel {
   description?: string;
   status: 'ACTIVE' | 'INACTIVE';
   isBaseMenu: boolean;
+  applyServiceCharge?: boolean;
   itemCount?: number;
   items?: MenuItemModel[];
   createdAt?: string;

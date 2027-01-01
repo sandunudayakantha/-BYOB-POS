@@ -31,6 +31,8 @@ function mapStaffUser(raw: any): StaffUserModel {
     role: raw.role || 'STAFF',
     roleId: raw.role_id ?? null,
     roleName: raw.role_name || raw.role || 'STAFF',
+    branchIds: Array.isArray(raw.branch_ids) ? raw.branch_ids.map(Number) : [],
+    branchNames: Array.isArray(raw.branch_names) ? raw.branch_names : [],
     status: raw.status || 'ACTIVE',
     restaurantId: raw.restaurant_id ?? null,
     createdAt: raw.created_at || '',
@@ -57,6 +59,33 @@ export async function getCustomersApi(search?: string): Promise<CustomerModel[]>
   });
   const list = res?.data?.data ?? res?.data ?? [];
   return Array.isArray(list) ? list.map(mapCustomer) : [];
+}
+
+export async function getCustomersPaginatedApi(params: {
+  search?: string;
+  skip: number;
+  limit: number;
+}): Promise<{ items: CustomerModel[]; total: number; skip: number; limit: number }> {
+  const query: Record<string, any> = { skip: params.skip, limit: params.limit };
+  if (params.search && params.search.trim()) query.search = params.search.trim();
+  const res: any = await apiClient.get('/pos/customers', { params: query });
+  const pagination = res?.pagination;
+  const d = res?.data?.data ?? res?.data;
+  if (Array.isArray(d)) {
+    const mapped = d.map(mapCustomer);
+    return {
+      items: mapped,
+      total: Number(pagination?.total ?? mapped.length),
+      skip: Number(pagination?.skip ?? params.skip),
+      limit: Number(pagination?.limit ?? params.limit),
+    };
+  }
+  return {
+    items: Array.isArray(d?.items) ? d.items.map(mapCustomer) : [],
+    total: Number(d?.total ?? pagination?.total ?? 0),
+    skip: Number(d?.skip ?? pagination?.skip ?? params.skip),
+    limit: Number(d?.limit ?? pagination?.limit ?? params.limit),
+  };
 }
 
 export async function createCustomerApi(payload: {
@@ -114,6 +143,7 @@ export async function createStaffUserApi(payload: {
   password: string;
   role?: string;
   roleId?: number;
+  branchIds?: number[];
 }): Promise<StaffUserModel> {
   const res: any = await apiClient.post('/pos/users', {
     name: payload.name,
@@ -122,6 +152,7 @@ export async function createStaffUserApi(payload: {
     password: payload.password,
     role: payload.role || 'STAFF',
     ...(payload.roleId ? { role_id: payload.roleId } : {}),
+    ...(payload.branchIds ? { branch_ids: payload.branchIds } : {}),
   });
   return mapStaffUser(res?.data?.data ?? res?.data);
 }
@@ -135,6 +166,7 @@ export async function updateStaffUserApi(
     password?: string;
     role?: string;
     roleId?: number;
+    branchIds?: number[];
     status?: 'ACTIVE' | 'SUSPENDED';
   }
 ): Promise<StaffUserModel> {
@@ -145,6 +177,7 @@ export async function updateStaffUserApi(
     ...(payload.password ? { password: payload.password } : {}),
     role: payload.role,
     ...(payload.roleId ? { role_id: payload.roleId } : {}),
+    ...(payload.branchIds !== undefined ? { branch_ids: payload.branchIds } : {}),
     status: payload.status,
   });
   return mapStaffUser(res?.data?.data ?? res?.data);

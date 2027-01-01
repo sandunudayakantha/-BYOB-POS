@@ -9,7 +9,9 @@ import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { PaginationBar } from '@/app/components/shared/pagination-bar.component';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
 import { Checkbox } from '@/atomic/atm.checkbox';
@@ -27,13 +29,17 @@ import {
   PhoneIcon,
 } from '@heroicons/react/24/outline';
 import type { CustomerModel, RoleModel, StaffUserModel } from '@/app/models/pos.model';
+import { OtpApproversTab } from '@/app/components/pos/otp-approvers-tab.component';
 
 export const UsersPage: React.FC = () => {
-  const { activeBranch } = useBranch();
+  const { activeBranch, branches } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
 
-  const [activeTab, setActiveTab] = useState<'staff' | 'roles' | 'customers'>('staff');
+  const [activeTab, setActiveTab] = useState<'staff' | 'roles' | 'customers' | 'otp_approvers'>('staff');
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerPage, setCustomerPage] = useState(1);
+  const customerPageSize = 20;
 
   const {
     users,
@@ -53,12 +59,16 @@ export const UsersPage: React.FC = () => {
 
   const {
     customers,
+    total: customersTotal,
     isLoading: isCustomersLoading,
     createCustomer,
     updateCustomer,
     deleteCustomer,
     isSaving: isSavingCustomer,
-  } = useCustomersUseCase(customerSearch);
+  } = useCustomersUseCase(customerSearch, {
+    skip: (customerPage - 1) * customerPageSize,
+    limit: customerPageSize,
+  });
 
   const {
     permissions,
@@ -78,6 +88,7 @@ export const UsersPage: React.FC = () => {
   const [userPhone, setUserPhone] = useState('');
   const [userPassword, setUserPassword] = useState('');
   const [userRoleValue, setUserRoleValue] = useState<string>('STAFF');
+  const [userBranchIds, setUserBranchIds] = useState<number[]>([]);
   const [userStatus, setUserStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE');
 
   // Role Modal State
@@ -177,6 +188,7 @@ export const UsersPage: React.FC = () => {
         setUserRoleValue(matched ? `id:${matched.id}` : `name:${u.role}`);
       }
       setUserStatus(u.status);
+      setUserBranchIds(Array.isArray(u.branchIds) ? u.branchIds : []);
     } else {
       setUserName('');
       setUserEmail('');
@@ -185,6 +197,8 @@ export const UsersPage: React.FC = () => {
       const staffRole = roles.find((r) => r.name === 'STAFF');
       setUserRoleValue(staffRole ? `id:${staffRole.id}` : 'name:STAFF');
       setUserStatus('ACTIVE');
+      // Default new staff to the currently active branch
+      setUserBranchIds(branchId > 0 ? [branchId] : []);
     }
     setIsUserModalOpen(true);
   };
@@ -269,6 +283,7 @@ export const UsersPage: React.FC = () => {
             password: userPassword.trim() || undefined,
             role: roleStr,
             roleId,
+            branchIds: userBranchIds,
             status: userStatus,
           },
         });
@@ -285,6 +300,7 @@ export const UsersPage: React.FC = () => {
           password: userPassword.trim(),
           role: roleStr,
           roleId,
+          branchIds: userBranchIds,
         });
         toast.success('User created!');
       }
@@ -379,6 +395,28 @@ export const UsersPage: React.FC = () => {
       ),
     },
     {
+      key: 'branches',
+      header: 'Assigned Branches',
+      render: (row) => {
+        if (row.role === 'RESTAURANT_OWNER' || !row.branchNames || row.branchNames.length === 0) {
+          return (
+            <Badge variant="info" size="sm">
+              All Branches
+            </Badge>
+          );
+        }
+        return (
+          <div className="flex flex-wrap gap-1 max-w-[200px]">
+            {row.branchNames.map((bName) => (
+              <Badge key={bName} variant="default" size="sm">
+                {bName}
+              </Badge>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
       key: 'status',
       header: 'Status',
       render: (row) => (
@@ -409,15 +447,20 @@ export const UsersPage: React.FC = () => {
             variant="ghost"
             size="icon"
             rounded="lg"
-            onClick={async () => {
-              if (!window.confirm(`Delete user ${row.name}?`)) return;
-              try {
-                await deleteUser(row.id);
-                toast.success('User deleted.');
-              } catch (err: any) {
-                toast.error(err?.message || 'Cannot delete user.');
-              }
-            }}
+            onClick={() =>
+              confirm({
+                title: 'Delete User',
+                message: `Delete user "${row.name}"?`,
+                confirmLabel: 'Delete',
+                loadingLabel: 'Deleting...',
+                variant: 'danger',
+                successMessage: 'User deleted.',
+                errorMessage: 'Cannot delete user.',
+                onConfirm: async () => {
+                  await deleteUser(row.id);
+                },
+              })
+            }
             className="border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete User"
           >
@@ -510,15 +553,20 @@ export const UsersPage: React.FC = () => {
                 variant="ghost"
                 size="icon"
                 rounded="lg"
-                onClick={async () => {
-                  if (!window.confirm(`Delete role ${row.name}?`)) return;
-                  try {
-                    await deleteRole(row.id);
-                    toast.success('Role deleted.');
-                  } catch (err: any) {
-                    toast.error(err?.response?.data?.message || err?.message || 'Cannot delete role.');
-                  }
-                }}
+                onClick={() =>
+                  confirm({
+                    title: 'Delete Role',
+                    message: `Delete role "${row.name}"?`,
+                    confirmLabel: 'Delete',
+                    loadingLabel: 'Deleting...',
+                    variant: 'danger',
+                    successMessage: 'Role deleted.',
+                    errorMessage: 'Cannot delete role.',
+                    onConfirm: async () => {
+                      await deleteRole(row.id);
+                    },
+                  })
+                }
                 className="border border-danger-border text-danger hover:bg-danger-bg"
                 title="Delete Role"
               >
@@ -583,15 +631,20 @@ export const UsersPage: React.FC = () => {
             variant="ghost"
             size="icon"
             rounded="lg"
-            onClick={async () => {
-              if (!window.confirm(`Delete customer ${row.name}?`)) return;
-              try {
-                await deleteCustomer(row.id);
-                toast.success('Customer deleted.');
-              } catch (err: any) {
-                toast.error(err?.message || 'Cannot delete customer.');
-              }
-            }}
+            onClick={() =>
+              confirm({
+                title: 'Delete Customer',
+                message: `Delete customer "${row.name}"?`,
+                confirmLabel: 'Delete',
+                loadingLabel: 'Deleting...',
+                variant: 'danger',
+                successMessage: 'Customer deleted.',
+                errorMessage: 'Cannot delete customer.',
+                onConfirm: async () => {
+                  await deleteCustomer(row.id);
+                },
+              })
+            }
             className="border border-danger-border text-danger hover:bg-danger-bg"
             title="Delete Customer"
           >
@@ -611,22 +664,30 @@ export const UsersPage: React.FC = () => {
         actions={
           <Tabs
             activeKey={activeTab}
-            onChange={(k) => setActiveTab(k as 'staff' | 'roles' | 'customers')}
+            onChange={(k) => setActiveTab(k as 'staff' | 'roles' | 'customers' | 'otp_approvers')}
             items={[
               { key: 'staff', label: 'Staff & Approvers', count: users.length, icon: UsersIcon },
               { key: 'roles', label: 'Roles & Permissions', count: roles.length, icon: ShieldCheckIcon },
-              { key: 'customers', label: 'Customers', count: customers.length, icon: UserGroupIcon },
+              { key: 'otp_approvers', label: 'POS OTP Approvers', icon: PhoneIcon },
+              { key: 'customers', label: 'Customers', count: customersTotal, icon: UserGroupIcon },
             ]}
           />
         }
       />
 
+      {activeTab !== 'otp_approvers' && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {activeTab === 'customers' ? (
           <SearchBar
             value={customerSearch}
-            onChange={setCustomerSearch}
-            onClear={() => setCustomerSearch('')}
+            onChange={(val) => {
+              setCustomerSearch(val);
+              setCustomerPage(1);
+            }}
+            onClear={() => {
+              setCustomerSearch('');
+              setCustomerPage(1);
+            }}
             placeholder="Search customers by name or mobile..."
             className="max-w-sm w-full"
           />
@@ -695,6 +756,7 @@ export const UsersPage: React.FC = () => {
           </span>
         </Button>
       </div>
+      )}
 
       {activeTab === 'staff' && selectedUserIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3">
@@ -751,14 +813,29 @@ export const UsersPage: React.FC = () => {
           isLoading={isRolesLoading}
           emptyMessage="No roles defined yet."
         />
-      ) : (
-        <DataTable
-          columns={customerColumns}
-          data={customers}
-          keyExtractor={(r) => String(r.id)}
-          isLoading={isCustomersLoading}
-          emptyMessage="No customers registered yet."
+      ) : activeTab === 'otp_approvers' ? (
+        <OtpApproversTab
+          branchId={branchId}
+          branchName={activeBranch?.name || ''}
+          users={users}
         />
+      ) : (
+        <>
+          <DataTable
+            columns={customerColumns}
+            data={customers}
+            keyExtractor={(r) => String(r.id)}
+            isLoading={isCustomersLoading}
+            emptyMessage="No customers registered yet."
+          />
+          <PaginationBar
+            page={customerPage}
+            pageSize={customerPageSize}
+            total={customersTotal}
+            onPageChange={setCustomerPage}
+            itemLabel="customers"
+          />
+        </>
       )}
 
       {/* Staff Modal */}
@@ -827,6 +904,45 @@ export const UsersPage: React.FC = () => {
               />
             )}
           </div>
+          {branches.length > 0 && !userRoleValue.includes('RESTAURANT_OWNER') && (
+            <div className="space-y-2 rounded-xl border border-theme bg-surface-subtle/50 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                  Assigned Branches ({userBranchIds.length === 0 ? 'All Branches' : userBranchIds.length})
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setUserBranchIds([])}
+                >
+                  All Branches
+                </Button>
+              </div>
+              <p className="text-[11px] text-ink-muted">
+                Leave unchecked to grant access to all branches. Assign 1 branch to lock POS directly to that branch.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
+                {branches.map((b: any) => {
+                  const bid = Number(b._id || b.id);
+                  const checked = userBranchIds.includes(bid);
+                  return (
+                    <Checkbox
+                      key={bid}
+                      id={`staff-branch-${bid}`}
+                      checked={checked}
+                      onChange={() =>
+                        setUserBranchIds((prev) =>
+                          prev.includes(bid) ? prev.filter((id) => id !== bid) : [...prev, bid],
+                        )
+                      }
+                      label={b.name}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -1052,6 +1168,7 @@ export const UsersPage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      {confirmDialog}
     </div>
   );
 };

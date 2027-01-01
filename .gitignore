@@ -20,3 +20,8 @@ __pycache__/
 # Node / Frontend
 node_modules/
 dist/
+
+# Automated Testing / E2E Artifacts
+backend/e2e_test.db
+frontend/playwright-report/
+frontend/test-results/

@@ -34,11 +34,12 @@ export async function prepBatchesQuery(
   if (params.page !== undefined && params.page !== null) queryParams.page = params.page;
   if (params.limit !== undefined && params.limit !== null) queryParams.limit = params.limit;
 
-  const response = await apiClient.get<ApiResponseEnvelope<KitchenPrepBatchDto[] | PaginatedResponseDto<KitchenPrepBatchDto>>>(
+  const response: any = await apiClient.get<ApiResponseEnvelope<KitchenPrepBatchDto[] | PaginatedResponseDto<KitchenPrepBatchDto>>>(
     "/inventory/preps/batches",
     { params: queryParams }
   );
 
+  const pagination = response?.pagination;
   const raw = response.data;
   const payload = (raw && typeof raw === "object" && "data" in raw) ? (raw as ApiResponseEnvelope<any>).data : raw;
 
@@ -46,9 +47,9 @@ export async function prepBatchesQuery(
     const paginated = payload as PaginatedResponseDto<KitchenPrepBatchDto>;
     return {
       items: paginated.items.map(mapKitchenPrepBatchDtoToModel),
-      total: paginated.total ?? paginated.items.length,
-      skip: paginated.skip,
-      limit: paginated.limit,
+      total: Number(paginated.total ?? pagination?.total ?? paginated.items.length),
+      skip: paginated.skip ?? pagination?.skip,
+      limit: paginated.limit ?? pagination?.limit,
     };
   }
 
@@ -56,6 +57,8 @@ export async function prepBatchesQuery(
   const items = list.map(mapKitchenPrepBatchDtoToModel);
   return {
     items,
-    total: items.length,
+    total: Number(pagination?.total ?? items.length),
+    skip: pagination?.skip,
+    limit: pagination?.limit,
   };
 }

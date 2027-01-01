@@ -149,6 +149,17 @@ export function HrmRosterPage() {
     monthlyOffDays: '4',
     annualLeaveDays: '14',
     defaultShiftId: '',
+    graceMinutes: '10',
+    maxWeeklyHours: '48',
+    overtimeEligible: true,
+    leaveQuotas: [] as Array<{
+      holidayTypeId: number;
+      holidayTypeName: string;
+      isPaid: boolean;
+      monthlyAllowance: string;
+      annualAllowance: string;
+      maxConsecutiveDays: string;
+    }>,
   });
 
   // Holiday Type Modal State
@@ -307,8 +318,17 @@ export function HrmRosterPage() {
         monthlyOffDays: Number(policyForm.monthlyOffDays || 0),
         annualLeaveDays: Number(policyForm.annualLeaveDays || 0),
         defaultShiftId: policyForm.defaultShiftId ? Number(policyForm.defaultShiftId) : null,
+        graceMinutes: Number(policyForm.graceMinutes || 0),
+        maxWeeklyHours: Number(policyForm.maxWeeklyHours || 0),
+        overtimeEligible: policyForm.overtimeEligible,
+        leaveQuotas: policyForm.leaveQuotas.map((q) => ({
+          holidayTypeId: q.holidayTypeId,
+          monthlyAllowance: Number(q.monthlyAllowance || 0),
+          annualAllowance: Number(q.annualAllowance || 0),
+          maxConsecutiveDays: q.maxConsecutiveDays ? Number(q.maxConsecutiveDays) : null,
+        })),
       });
-      toast.success(`Policy saved for ${editingPolicy.roleName}`);
+      toast.success(`HRM rules saved for ${editingPolicy.roleName.replace(/_/g, ' ')}`);
       setEditingPolicy(null);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || err?.message || 'Failed to save policy');
@@ -464,27 +484,58 @@ export function HrmRosterPage() {
     {
       key: 'role',
       header: 'Role',
-      render: (p) => <span className="font-bold text-ink">{p.roleName.replace(/_/g, ' ')}</span>,
+      render: (p) => (
+        <div>
+          <div className="font-bold text-ink">{p.roleName.replace(/_/g, ' ')}</div>
+          <div className="mt-0.5 text-[11px] text-ink-muted">
+            {p.defaultShiftName ? `Default: ${p.defaultShiftName}` : 'Flexible shift'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'quotasByType',
+      header: 'Off-Days by Holiday Type',
+      render: (p) => {
+        const activeQuotas = (p.leaveQuotas || []).filter(
+          (q) => q.monthlyAllowance > 0 || q.annualAllowance > 0,
+        );
+        if (activeQuotas.length === 0) {
+          return <span className="text-xs text-ink-muted">No type quotas set</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1.5">
+            {activeQuotas.map((q) => (
+              <Badge key={q.holidayTypeId} variant={q.isPaid ? 'info' : 'default'} size="sm">
+                {q.holidayTypeName}: {q.monthlyAllowance}/mo · {q.annualAllowance}/yr
+              </Badge>
+            ))}
+          </div>
+        );
+      },
     },
     {
       key: 'monthlyOff',
-      header: 'Monthly Off-Days',
-      render: (p) => <Badge variant="primary" size="sm">{p.monthlyOffDays} days / mo</Badge>,
+      header: 'General Quotas',
+      render: (p) => (
+        <div className="space-y-0.5 text-xs">
+          <div className="font-semibold text-ink">{p.monthlyOffDays} off / mo</div>
+          <div className="text-ink-muted">{p.annualLeaveDays} annual / yr</div>
+        </div>
+      ),
     },
     {
-      key: 'annualLeave',
-      header: 'Annual Leave',
-      render: (p) => <span className="text-xs text-ink-secondary">{p.annualLeaveDays} days / yr</span>,
-    },
-    {
-      key: 'defaultShift',
-      header: 'Default Shift',
-      render: (p) =>
-        p.defaultShiftName ? (
-          <Badge variant="info" size="sm">{p.defaultShiftName}</Badge>
-        ) : (
-          <span className="text-xs text-ink-muted">Not set</span>
-        ),
+      key: 'hrmRules',
+      header: 'HRM Rules',
+      render: (p) => (
+        <div className="flex flex-wrap gap-1.5 text-[11px]">
+          <Badge variant="default" size="sm">Grace: {p.graceMinutes ?? 10}m</Badge>
+          <Badge variant="default" size="sm">{p.maxWeeklyHours ?? 48}h / wk</Badge>
+          <Badge variant={p.overtimeEligible ? 'success' : 'default'} size="sm">
+            {p.overtimeEligible ? 'OT Eligible' : 'No OT'}
+          </Badge>
+        </div>
+      ),
     },
     {
       key: 'actions',
@@ -496,14 +547,32 @@ export function HrmRosterPage() {
           variant="secondary"
           onClick={() => {
             setEditingPolicy(p);
+            const existingMap = new Map(
+              (p.leaveQuotas || []).map((q) => [q.holidayTypeId, q]),
+            );
             setPolicyForm({
               monthlyOffDays: String(p.monthlyOffDays),
               annualLeaveDays: String(p.annualLeaveDays),
               defaultShiftId: p.defaultShiftId ? String(p.defaultShiftId) : '',
+              graceMinutes: String(p.graceMinutes ?? 10),
+              maxWeeklyHours: String(p.maxWeeklyHours ?? 48),
+              overtimeEligible: p.overtimeEligible ?? true,
+              leaveQuotas: holidayTypes.map((ht) => {
+                const match = existingMap.get(ht.id);
+                return {
+                  holidayTypeId: ht.id,
+                  holidayTypeName: ht.name,
+                  isPaid: ht.isPaid,
+                  monthlyAllowance: String(match?.monthlyAllowance ?? 0),
+                  annualAllowance: String(match?.annualAllowance ?? 0),
+                  maxConsecutiveDays:
+                    match?.maxConsecutiveDays != null ? String(match.maxConsecutiveDays) : '',
+                };
+              }),
             });
           }}
         >
-          Configure Policy
+          Configure Rules
         </Button>
       ),
     },
@@ -571,7 +640,7 @@ export function HrmRosterPage() {
             items={[
               { key: 'roster', label: 'Weekly Roster', icon: CalendarDaysIcon },
               { key: 'shifts', label: `Shifts (${shifts.length})`, icon: ClockIcon },
-              { key: 'policies', label: 'Role Off-Day Policies', icon: ShieldCheckIcon },
+              { key: 'policies', label: 'Role Rules & Quotas', icon: ShieldCheckIcon },
               { key: 'holidays', label: `Holiday Types (${holidayTypes.length})`, icon: SunIcon },
             ]}
           />
@@ -924,49 +993,156 @@ export function HrmRosterPage() {
         </div>
       </Modal>
 
-      {/* Role Policy Modal */}
+      {/* Role HRM Rules & Per-Type Leave Quotas Modal */}
       <Modal
         isOpen={Boolean(editingPolicy)}
         onClose={() => setEditingPolicy(null)}
-        title={`Off-Day & Shift Policy: ${editingPolicy?.roleName.replace(/_/g, ' ') || ''}`}
+        title={`Role HRM Rules: ${editingPolicy?.roleName.replace(/_/g, ' ') || ''}`}
       >
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Monthly Off-Days Quota"
-              type="number"
-              step="0.5"
-              min={0}
-              value={policyForm.monthlyOffDays}
-              onChange={(e) => setPolicyForm((p) => ({ ...p, monthlyOffDays: e.target.value }))}
+        <div className="max-h-[75vh] space-y-5 overflow-y-auto pr-1">
+          {/* General Schedule & HRM Rules */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              General Schedule & HRM Rules
+            </h4>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Monthly Off-Days Quota"
+                type="number"
+                step="0.5"
+                min={0}
+                value={policyForm.monthlyOffDays}
+                onChange={(e) => setPolicyForm((p) => ({ ...p, monthlyOffDays: e.target.value }))}
+              />
+              <Input
+                label="Annual Leave Quota"
+                type="number"
+                step="0.5"
+                min={0}
+                value={policyForm.annualLeaveDays}
+                onChange={(e) => setPolicyForm((p) => ({ ...p, annualLeaveDays: e.target.value }))}
+              />
+              <Input
+                label="Late Grace Period (mins)"
+                type="number"
+                min={0}
+                max={180}
+                value={policyForm.graceMinutes}
+                onChange={(e) => setPolicyForm((p) => ({ ...p, graceMinutes: e.target.value }))}
+              />
+              <Input
+                label="Max Weekly Hours"
+                type="number"
+                step="0.5"
+                min={0}
+                max={168}
+                value={policyForm.maxWeeklyHours}
+                onChange={(e) => setPolicyForm((p) => ({ ...p, maxWeeklyHours: e.target.value }))}
+              />
+            </div>
+            <Select
+              label="Default Shift for Role (Optional)"
+              value={policyForm.defaultShiftId}
+              onChange={(e) => setPolicyForm((p) => ({ ...p, defaultShiftId: e.target.value }))}
+              options={[
+                { value: '', label: 'None (Flexible)' },
+                ...shifts.map((s) => ({
+                  value: String(s.id),
+                  label: `${s.name} (${s.startTime}–${s.endTime})`,
+                })),
+              ]}
             />
-            <Input
-              label="Annual Leave Quota"
-              type="number"
-              step="0.5"
-              min={0}
-              value={policyForm.annualLeaveDays}
-              onChange={(e) => setPolicyForm((p) => ({ ...p, annualLeaveDays: e.target.value }))}
+            <Checkbox
+              id="role-ot-eligible"
+              checked={policyForm.overtimeEligible}
+              onChange={(e) =>
+                setPolicyForm((p) => ({ ...p, overtimeEligible: e.target.checked }))
+              }
+              label="Overtime (OT) Eligible"
             />
           </div>
-          <Select
-            label="Default Shift for Role (Optional)"
-            value={policyForm.defaultShiftId}
-            onChange={(e) => setPolicyForm((p) => ({ ...p, defaultShiftId: e.target.value }))}
-            options={[
-              { value: '', label: 'None (Flexible)' },
-              ...shifts.map((s) => ({
-                value: String(s.id),
-                label: `${s.name} (${s.startTime}–${s.endTime})`,
-              })),
-            ]}
-          />
-          <div className="flex justify-end gap-2 pt-2">
+
+          {/* Per-Holiday-Type Off-Day Quotas */}
+          <div className="space-y-3 border-t border-theme pt-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Off-Day & Leave Quotas by Holiday Type
+            </h4>
+            {policyForm.leaveQuotas.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                No holiday types defined yet. Add holiday types in the Holiday Types tab first.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {policyForm.leaveQuotas.map((q, idx) => (
+                  <div
+                    key={q.holidayTypeId}
+                    className="rounded-lg border border-theme bg-surface-subtle p-3"
+                  >
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-sm font-semibold text-ink">{q.holidayTypeName}</span>
+                      <Badge variant={q.isPaid ? 'success' : 'default'} size="sm">
+                        {q.isPaid ? 'Paid' : 'Unpaid'}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <Input
+                        label="Per Month"
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        value={q.monthlyAllowance}
+                        onChange={(e) =>
+                          setPolicyForm((prev) => ({
+                            ...prev,
+                            leaveQuotas: prev.leaveQuotas.map((row, i) =>
+                              i === idx ? { ...row, monthlyAllowance: e.target.value } : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Per Year"
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        value={q.annualAllowance}
+                        onChange={(e) =>
+                          setPolicyForm((prev) => ({
+                            ...prev,
+                            leaveQuotas: prev.leaveQuotas.map((row, i) =>
+                              i === idx ? { ...row, annualAllowance: e.target.value } : row,
+                            ),
+                          }))
+                        }
+                      />
+                      <Input
+                        label="Max Consec."
+                        type="number"
+                        min={1}
+                        placeholder="Any"
+                        value={q.maxConsecutiveDays}
+                        onChange={(e) =>
+                          setPolicyForm((prev) => ({
+                            ...prev,
+                            leaveQuotas: prev.leaveQuotas.map((row, i) =>
+                              i === idx ? { ...row, maxConsecutiveDays: e.target.value } : row,
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-theme pt-3">
             <Button variant="secondary" onClick={() => setEditingPolicy(null)}>
               Cancel
             </Button>
             <Button variant="primary" isLoading={isSavingConfig} onClick={handleSavePolicy}>
-              Save Policy
+              Save Role Rules
             </Button>
           </div>
         </div>

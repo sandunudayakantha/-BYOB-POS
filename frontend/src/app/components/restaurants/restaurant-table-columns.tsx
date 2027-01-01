@@ -3,11 +3,12 @@ import { type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
 import { Button } from '@/atomic/atm.button';
 import type { RestaurantModel } from '@/app/models/restaurant.model';
-import { KeyIcon, NoSymbolIcon, CheckIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/outline';
+import { KeyIcon, NoSymbolIcon, CheckIcon, TrashIcon, PencilIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 
 export interface RestaurantTableColumnsProps {
   onOpenResetPass: (rest: RestaurantModel) => void;
   onOpenLimitModal: (rest: RestaurantModel) => void;
+  onOpenSmsModal?: (rest: RestaurantModel) => void;
   onToggleStatus: (rest: RestaurantModel) => void;
   onDelete: (rest: RestaurantModel) => void;
 }
@@ -15,6 +16,7 @@ export interface RestaurantTableColumnsProps {
 export function buildRestaurantColumns({
   onOpenResetPass,
   onOpenLimitModal,
+  onOpenSmsModal,
   onToggleStatus,
   onDelete,
 }: RestaurantTableColumnsProps): Column<RestaurantModel>[] {
@@ -80,6 +82,19 @@ export function buildRestaurantColumns({
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
+          {onOpenSmsModal && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenSmsModal(row)}
+              className="px-2 py-1.5 rounded-lg border border-theme text-primary hover:bg-primary-light/50 flex items-center gap-1"
+              title="Manage SMS Gateway & Quota"
+            >
+              <ChatBubbleLeftRightIcon className="w-4 h-4" />
+              <span className="text-xs font-semibold">SMS</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

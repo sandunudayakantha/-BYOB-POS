@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_super_admin
 from app.models.user import User
@@ -9,7 +9,13 @@ from app.schemas.admin import (
     AdminRestaurantResetPassword,
     AdminRestaurantStatusUpdate,
 )
-from app.schemas.common import APIResponse
+from app.schemas.campaign import (
+    AdminRestaurantSmsSettingsUpdateRequest,
+    AdminSmsQuotaRefillRequest,
+    RestaurantSmsSettingsResponse,
+)
+from app.services.campaign_service import campaign_service
+from app.schemas.common import APIResponse, PaginatedData
 from app.schemas.dashboard import AdminDashboardStats
 from app.services.admin_restaurant_service import AdminRestaurantService
 from app.services.dashboard_service import DashboardService
@@ -30,13 +36,22 @@ def get_admin_dashboard_stats(
 # Admin Restaurant Management Endpoints
 # ---------------------------------------------------------
 
-@router.get("/restaurants", response_model=APIResponse[list[AdminRestaurantItem]])
+@router.get("/restaurants", response_model=APIResponse[list[AdminRestaurantItem] | PaginatedData[AdminRestaurantItem]])
 def list_restaurants(
+    search: str | None = Query(default=None),
+    skip: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=200),
     db: Session = Depends(get_db),
     _: User = Depends(require_super_admin),
 ):
-    items = admin_restaurant_service.list_restaurants(db)
-    return APIResponse(data=items, message="Restaurants fetched successfully")
+    result = admin_restaurant_service.list_restaurants(db, search=search, skip=skip, limit=limit)
+    if limit is not None:
+        total, items = result
+        return APIResponse(
+            data=PaginatedData(items=items, total=total, skip=skip, limit=limit),
+            message="Restaurants fetched successfully",
+        )
+    return APIResponse(data=result, message="Restaurants fetched successfully")
 
 @router.post(
     "/restaurants",
@@ -107,3 +122,44 @@ def delete_restaurant(
 ):
     admin_restaurant_service.delete_restaurant(db, restaurant_id)
     return APIResponse(data=None, message="Restaurant deleted successfully")
+
+
+@router.get(
+    "/restaurants/{restaurant_id}/sms-settings",
+    response_model=APIResponse[RestaurantSmsSettingsResponse],
+)
+def get_admin_restaurant_sms_settings(
+    restaurant_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin),
+):
+    data = campaign_service.get_sms_settings(db, current_user, restaurant_id=restaurant_id)
+    return APIResponse(success=True, data=data)
+
+
+@router.put(
+    "/restaurants/{restaurant_id}/sms-settings",
+    response_model=APIResponse[RestaurantSmsSettingsResponse],
+)
+def update_admin_restaurant_sms_settings(
+    restaurant_id: int,
+    payload: AdminRestaurantSmsSettingsUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin),
+):
+    data = campaign_service.admin_update_sms_settings(db, current_user, restaurant_id, payload)
+    return APIResponse(success=True, message="Restaurant SMS mode updated", data=data)
+
+
+@router.post(
+    "/restaurants/{restaurant_id}/sms-settings/refill",
+    response_model=APIResponse[RestaurantSmsSettingsResponse],
+)
+def refill_admin_restaurant_sms_quota(
+    restaurant_id: int,
+    payload: AdminSmsQuotaRefillRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin),
+):
+    data = campaign_service.admin_refill_sms_quota(db, current_user, restaurant_id, payload.units)
+    return APIResponse(success=True, message=f"Refilled {payload.units} SMS units", data=data)

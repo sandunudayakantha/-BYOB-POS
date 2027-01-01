@@ -4,6 +4,7 @@ import { Button } from '@/atomic/atm.button';
 import { Badge } from '@/atomic/atm.badge';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { BeverageRecipeModal } from './beverage-recipe-modal.component';
 import { BarDispenseRulesModal } from '@/app/components/inventory/bar-dispense-rules-modal.component';
 import { ProductFormModal } from '@/app/components/products/product-form-modal.component';
@@ -33,6 +34,7 @@ export interface BarBeveragesTabProps {
 
 export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) => {
   const queryClient = useQueryClient();
+  const { confirm, confirmDialog } = useConfirmAction();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedProductForRecipe, setSelectedProductForRecipe] = useState<ProductModel | null>(null);
@@ -51,6 +53,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
     prepTime: '2-5 mins',
     image: '',
     available: true,
+    requiresRecipe: true,
+    printStations: [] as string[],
   });
 
   // Queries
@@ -125,6 +129,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
         prepTime: prod.prepTime || '2-5 mins',
         image: prod.imageUrl || prod.image || '',
         available: prod.available,
+        requiresRecipe: prod.requiresRecipe ?? true,
+        printStations: prod.printStations || [],
       });
       setImagePreview(prod.imageUrl || prod.image || '');
     } else {
@@ -146,6 +152,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
         prepTime: '2-5 mins',
         image: '',
         available: true,
+        requiresRecipe: true,
+        printStations: [],
       });
       setImagePreview('');
     }
@@ -184,6 +192,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          requiresRecipe: formData.requiresRecipe,
+          printStations: formData.printStations,
           productType: 'BEVERAGE',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
@@ -197,6 +207,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          requiresRecipe: formData.requiresRecipe,
+          printStations: formData.printStations,
           productType: 'BEVERAGE',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
@@ -219,17 +231,22 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
     }
   };
 
-  const handleDeleteProduct = async (prod: ProductModel) => {
-    if (!window.confirm(`Delete ${prod.name}?`)) return;
-    try {
-      await deleteProduct({ productId: prod.id });
-      toast.success('Beverage deleted.');
-      queryClient.invalidateQueries({ queryKey: ['branchProductsAll', branchId] });
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete beverage.');
-    }
+  const handleDeleteProduct = (prod: ProductModel) => {
+    confirm({
+      title: 'Delete Beverage',
+      message: `Are you sure you want to delete "${prod.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Beverage deleted.',
+      errorMessage: 'Failed to delete beverage.',
+      onConfirm: async () => {
+        await deleteProduct({ productId: prod.id });
+        queryClient.invalidateQueries({ queryKey: ['branchProductsAll', branchId] });
+        queryClient.invalidateQueries({ queryKey: ['products'] });
+        queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      },
+    });
   };
 
   return (
@@ -385,7 +402,11 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
               header: 'Mixology Recipe',
               align: 'center',
               render: (product) =>
-                product.recipeItemCount && product.recipeItemCount > 0 ? (
+                product.requiresRecipe === false ? (
+                  <Badge variant="neutral" size="sm">
+                    Direct Sale
+                  </Badge>
+                ) : product.recipeItemCount && product.recipeItemCount > 0 ? (
                   <Badge variant="success" size="sm" className="gap-1">
                     <CheckCircleIcon className="w-3.5 h-3.5 text-success" />
                     {product.recipeItemCount} Pour Ingredients
@@ -397,18 +418,20 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
             {
               key: 'actions',
               header: 'Action',
-              align: 'center',
+              align: 'right',
               render: (product) => (
-                <div className="flex items-center justify-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="soft-primary"
-                    size="sm"
-                    onClick={() => setSelectedProductForRecipe(product)}
-                  >
-                    <BookOpenIcon className="w-3.5 h-3.5 text-primary" />
-                    <span>Mixology Recipe</span>
-                  </Button>
+                <div className="flex items-center justify-end gap-1.5">
+                  {product.requiresRecipe !== false && (
+                    <Button
+                      type="button"
+                      variant="soft-primary"
+                      size="sm"
+                      onClick={() => setSelectedProductForRecipe(product)}
+                    >
+                      <BookOpenIcon className="w-3.5 h-3.5 text-primary" />
+                      <span>Mixology Recipe</span>
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"
@@ -475,6 +498,8 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
         <ProductFormModal
           title={editingProduct ? 'Edit Beverage' : 'Add New Beverage / Drink'}
           namePlaceholder="e.g. Classic Mojito, Old Fashioned, Iced Americano"
+          branchId={branchId}
+          showMixologyToggle
           allowAutoCategory={!editingProduct}
           autoCategoryLabel='Auto-create "Beverages" Category'
           isOpen={isBeverageModalOpen}
@@ -494,6 +519,7 @@ export const BarBeveragesTab: React.FC<BarBeveragesTabProps> = ({ branchId }) =>
           isSubmitting={isCreatingProduct || isUpdatingProduct}
         />
       )}
+      {confirmDialog}
     </div>
   );
 };

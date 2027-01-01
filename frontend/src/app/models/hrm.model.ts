@@ -10,6 +10,17 @@ export interface HrmShiftModel {
   isActive: boolean;
 }
 
+export interface HrmRoleLeaveQuotaModel {
+  holidayTypeId: number;
+  holidayTypeName: string;
+  isPaid: boolean;
+  color: string;
+  monthlyAllowance: number;
+  annualAllowance: number;
+  maxConsecutiveDays: number | null;
+  notes: string;
+}
+
 export interface HrmRolePolicyModel {
   id: number | null;
   roleId: number;
@@ -18,6 +29,10 @@ export interface HrmRolePolicyModel {
   annualLeaveDays: number;
   defaultShiftId: number | null;
   defaultShiftName: string | null;
+  graceMinutes: number;
+  maxWeeklyHours: number;
+  overtimeEligible: boolean;
+  leaveQuotas: HrmRoleLeaveQuotaModel[];
 }
 
 export interface HrmHolidayTypeModel {

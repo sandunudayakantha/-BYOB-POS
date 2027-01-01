@@ -23,6 +23,8 @@ export interface CreateRawItemMutationInput {
   dispenseUomId?: number;
   linkedProductId?: number;
   autoCreateMenuProduct?: boolean;
+  requiresRecipe?: boolean;
+  printStations?: string[];
   sellingPrice?: number;
   categoryId?: number;
   recordAsExpense?: boolean;

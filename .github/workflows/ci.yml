@@ -21,7 +21,7 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - run: npm ci
+      - run: npm ci --legacy-peer-deps
       - run: npx tsc --noEmit
       - run: npm run build
       - run: npm test -- --run
@@ -36,8 +36,30 @@ jobs:
           fi
 
   backend-gate:
-    name: Backend Tests
+    name: Backend Migrations & Postgres Tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: byob_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: byob_test
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET_KEY: ci-test-secret-key-at-least-32-chars-long
+      TEST_DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/byob_test
     defaults:
       run:
         working-directory: backend
@@ -46,5 +68,47 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements/dev.txt || pip install -r requirements/base.txt pytest
-      - run: pytest
+      - run: pip install -r requirements/development.txt
+      - name: Verify Alembic Migrations
+        run: |
+          alembic upgrade head
+          alembic downgrade -1
+          alembic upgrade head
+      - name: Run Backend Test Suite
+        run: pytest -q
+
+  e2e-gate:
+    name: Playwright Full-Stack E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements/development.txt
+      - run: cd frontend && npm ci --legacy-peer-deps && npx playwright install --with-deps chromium
+      - run: cd frontend && npm run test:e2e
+        env:
+          PYTHON_BIN: python
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+  android-gate:
+    name: Android POS Unit Tests & Debug Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: chmod +x ./pos/gradlew && ./pos/gradlew -p pos testDebugUnitTest assembleDebug

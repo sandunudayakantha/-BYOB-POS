@@ -80,6 +80,7 @@ export interface KitchenPrepDefinitionDto {
   restaurant_id: number;
   branch_id: number;
   base_raw_item_id: number;
+  output_item_id?: number | null;
   base_raw_item_name?: string | null;
   base_raw_item_uom_symbol?: string | null;
   uom_id?: number | null;
@@ -135,6 +136,8 @@ export interface CreateRawItemRequestDto {
   dispense_uom_id?: number;
   linked_product_id?: number;
   auto_create_menu_product?: boolean;
+  requires_recipe?: boolean;
+  print_stations?: string[];
   selling_price?: number;
   category_id?: number;
   record_as_expense?: boolean;
@@ -291,6 +294,7 @@ export function mapKitchenPrepDefinitionDtoToModel(dto: KitchenPrepDefinitionDto
     restaurantId: dto.restaurant_id,
     branchId: dto.branch_id,
     baseRawItemId: dto.base_raw_item_id,
+    outputItemId: dto.output_item_id ?? undefined,
     baseRawItemName: dto.base_raw_item_name ?? undefined,
     baseRawItemUomSymbol: dto.base_raw_item_uom_symbol ?? undefined,
     uomId: dto.uom_id ?? undefined,
@@ -349,6 +353,8 @@ export function mapCreateRawItemInputToDto(input: {
   dispenseUomId?: number;
   linkedProductId?: number;
   autoCreateMenuProduct?: boolean;
+  requiresRecipe?: boolean;
+  printStations?: string[];
   sellingPrice?: number;
   categoryId?: number;
   recordAsExpense?: boolean;
@@ -371,6 +377,8 @@ export function mapCreateRawItemInputToDto(input: {
     dispense_uom_id: input.dispenseUomId,
     linked_product_id: input.linkedProductId,
     auto_create_menu_product: input.autoCreateMenuProduct,
+    requires_recipe: input.requiresRecipe,
+    print_stations: input.printStations,
     selling_price: input.sellingPrice,
     category_id: input.categoryId,
     record_as_expense: input.recordAsExpense || false,

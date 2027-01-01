@@ -9,15 +9,19 @@ import { buildRestaurantColumns } from '@/app/components/restaurants/restaurant-
 import { DataTable } from '@/atomic/obj.data-table';
 import { Button } from '@/atomic/atm.button';
 import { Modal } from '@/atomic/obj.modal';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
 import type { RestaurantModel } from '@/app/models/restaurant.model';
 import { PlusIcon } from '@heroicons/react/24/outline';
+import { AdminSmsSettingsModal } from '@/app/components/admin/admin-sms-settings-modal.component';
 
 export const AdminRestaurantsPage: React.FC = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirmAction();
   const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [smsModalOpen, setSmsModalOpen] = useState(false);
   const [selectedRest, setSelectedRest] = useState<RestaurantModel | null>(null);
 
   const [formData, setFormData] = useState({
@@ -85,14 +89,19 @@ export const AdminRestaurantsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (rest: RestaurantModel) => {
-    if (!window.confirm(`Delete ${rest.name}? This removes all branches and products permanently.`)) return;
-    try {
-      await deleteRestaurant({ restaurantId: rest.id });
-      toast.success('Restaurant deleted successfully.');
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete restaurant.');
-    }
+  const handleDelete = (rest: RestaurantModel) => {
+    confirm({
+      title: 'Delete Restaurant',
+      message: `Delete "${rest.name}"? This removes all branches and products permanently.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Restaurant deleted successfully.',
+      errorMessage: 'Failed to delete restaurant.',
+      onConfirm: async () => {
+        await deleteRestaurant({ restaurantId: rest.id });
+      },
+    });
   };
 
   const columns = useMemo(() => {
@@ -106,6 +115,10 @@ export const AdminRestaurantsPage: React.FC = () => {
         setSelectedRest(r);
         setNewMaxBranches(r.maxBranches || 3);
         setLimitModalOpen(true);
+      },
+      onOpenSmsModal: (r) => {
+        setSelectedRest(r);
+        setSmsModalOpen(true);
       },
       onToggleStatus: handleToggleStatus,
       onDelete: handleDelete,
@@ -239,6 +252,13 @@ export const AdminRestaurantsPage: React.FC = () => {
           </Button>
         </form>
       </Modal>
+      <AdminSmsSettingsModal
+        isOpen={smsModalOpen}
+        onClose={() => setSmsModalOpen(false)}
+        restaurantId={selectedRest ? Number(selectedRest.id) : null}
+        restaurantName={selectedRest?.name || ''}
+      />
+      {confirmDialog}
     </div>
   );
 };

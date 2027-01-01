@@ -10,6 +10,7 @@ import { useSuppliersUseCase } from '@/app/domain/inventory/use-suppliers.use-ca
 import { useCreateRawItemUseCase } from '@/app/domain/inventory/use-create-raw-item.use-case';
 import { useUpdateRawItemUseCase } from '@/app/domain/inventory/use-update-raw-item.use-case';
 import { useDeleteRawItemUseCase } from '@/app/domain/inventory/use-delete-raw-item.use-case';
+import { useDeletePrepDefinitionUseCase } from '@/app/domain/inventory/use-delete-prep-definition.use-case';
 import { useInwardStockBatchUseCase } from '@/app/domain/inventory/use-inward-stock-batch.use-case';
 import { useCreatePrepDefinitionUseCase } from '@/app/domain/inventory/use-create-prep-definition.use-case';
 import { useUpdatePrepDefinitionUseCase } from '@/app/domain/inventory/use-update-prep-definition.use-case';
@@ -23,6 +24,7 @@ import { EditRawItemModal } from '@/app/components/inventory/edit-raw-item-modal
 import { InwardStockModal } from '@/app/components/inventory/inward-stock-modal.component';
 import { PrepDefinitionModal } from '@/app/components/inventory/prep-definition-modal.component';
 import { LogPrepBatchModal } from '@/app/components/inventory/log-prep-batch-modal.component';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import type { InventoryItemModel, KitchenPrepDefinitionModel } from '@/app/models/inventory.model';
 import { useCategoriesUseCase } from '@/app/domain/products/use-categories.use-case';
 import { Button } from '@/atomic/atm.button';
@@ -31,6 +33,7 @@ import toast from 'react-hot-toast';
 
 export const InventoryPage: React.FC = () => {
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0);
   const isBranchLoading = !activeBranch || !branchId;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,6 +41,25 @@ export const InventoryPage: React.FC = () => {
   const currentTab = searchParams.get('tab') || 'items';
   const rawItemIdParam = searchParams.get('itemId');
   const selectedItemId = rawItemIdParam ? Number(rawItemIdParam) : null;
+  const rawTypeParam = searchParams.get('type');
+  const typeFilter: 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE' =
+    rawTypeParam === 'RAW_MATERIAL' ||
+    rawTypeParam === 'DIRECT_RESALE' ||
+    rawTypeParam === 'BAR_BEVERAGE'
+      ? rawTypeParam
+      : 'ALL';
+
+  const handleTypeFilterChange = (nextType: 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE') => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextType === 'ALL') {
+        next.delete('type');
+      } else {
+        next.set('type', nextType);
+      }
+      return next;
+    });
+  };
 
   // Modal states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -61,6 +83,7 @@ export const InventoryPage: React.FC = () => {
   const { categories } = useCategoriesUseCase({ branchId: String(branchId) });
   const { createRawItem, isSubmitting: isCreatingItem } = useCreateRawItemUseCase();
   const { deleteRawItem } = useDeleteRawItemUseCase({ branchId });
+  const { deletePrepDefinition } = useDeletePrepDefinitionUseCase({ branchId });
   const { inwardStockBatch, isSubmitting: isInwardingStock } = useInwardStockBatchUseCase();
   const { createPrepDefinition, isSubmitting: isCreatingPrep } = useCreatePrepDefinitionUseCase();
   const { updatePrepDefinition, isSubmitting: isUpdatingPrep } = useUpdatePrepDefinitionUseCase(branchId);
@@ -117,21 +140,37 @@ export const InventoryPage: React.FC = () => {
     }
   };
 
-  const handleDeleteRawItem = async (item: InventoryItemModel) => {
-    const confirmed = window.confirm(
-      `Delete "${item.name}"? Historical batches and audit logs will be preserved, but it will be removed from active inventory and preps.`
-    );
-    if (!confirmed) return;
+  const handleDeleteRawItem = (item: InventoryItemModel) => {
+    confirm({
+      title: 'Delete Raw Material',
+      message: `Delete "${item.name}"? Historical batches and audit logs will be preserved, but it will be removed from active inventory and preps.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: `"${item.name}" has been deleted.`,
+      errorMessage: 'Failed to delete raw material.',
+      onConfirm: async () => {
+        await deleteRawItem({ itemId: item.id });
+        if (selectedItemId === item.id) {
+          handleBackFromDetail();
+        }
+      },
+    });
+  };
 
-    try {
-      await deleteRawItem({ itemId: item.id });
-      toast.success(`"${item.name}" has been deleted.`);
-      if (selectedItemId === item.id) {
-        handleBackFromDetail();
-      }
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete raw material');
-    }
+  const handleDeletePrep = (prep: KitchenPrepDefinitionModel) => {
+    confirm({
+      title: 'Delete Prep Sub-Recipe',
+      message: `Delete "${prep.name}"? Historical prep batches will be preserved, but it will be removed from active preps and recipes.`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: `"${prep.name}" has been deleted.`,
+      errorMessage: 'Failed to delete prep sub-recipe.',
+      onConfirm: async () => {
+        await deletePrepDefinition({ prepId: prep.id });
+      },
+    });
   };
 
   const handleInwardStock = async (data: any) => {
@@ -272,8 +311,11 @@ export const InventoryPage: React.FC = () => {
 
       {currentTab === 'items' && !selectedItemId && (
         <RawMaterialsTab
+          branchId={branchId}
           items={rawStockItems}
           isLoading={itemsLoading || isBranchLoading}
+          typeFilter={typeFilter}
+          onTypeFilterChange={handleTypeFilterChange}
           onSelectItem={handleSelectItem}
           onOpenAddModal={() => setIsCreateModalOpen(true)}
           onOpenStockModal={(item) => setStockModalItem(item)}
@@ -321,6 +363,7 @@ export const InventoryPage: React.FC = () => {
 
       {currentTab === 'preps' && (
         <KitchenPrepsTab
+          branchId={branchId}
           prepDefinitions={prepDefinitions}
           isLoading={prepsLoading || isBranchLoading}
           onOpenAddPrep={() => handleOpenDefinePrep()}
@@ -329,6 +372,7 @@ export const InventoryPage: React.FC = () => {
             setSelectedPrepForBatch(prep);
             setIsLogBatchModalOpen(true);
           }}
+          onDeletePrep={handleDeletePrep}
         />
       )}
 
@@ -393,6 +437,7 @@ export const InventoryPage: React.FC = () => {
         }}
         onSubmit={handleLogBatch}
       />
+      {confirmDialog}
     </div>
   );
 };

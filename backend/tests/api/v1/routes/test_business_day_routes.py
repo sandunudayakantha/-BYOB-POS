@@ -78,8 +78,8 @@ def test_overnight_business_day_and_eod_close(client, db: Session):
     )
     headers = {"Authorization": f"Bearer {login_res.json()['data']['access_token']}"}
 
-    dec19 = date(2026, 12, 19)
-    # 1. Open Business Day for Dec 19 with Rs. 5,000 opening cash
+    dec19 = date.today()
+    # 1. Open Business Day for today with Rs. 5,000 opening cash
     r_open = client.post(
         "/api/v1/pos/business-day/open",
         headers=headers,
@@ -88,7 +88,7 @@ def test_overnight_business_day_and_eod_close(client, db: Session):
     assert r_open.status_code == 200
     day_data = r_open.json()["data"]
     assert day_data["status"] == "OPEN"
-    assert day_data["business_date"] == "2026-12-19"
+    assert day_data["business_date"] == dec19.isoformat()
 
     # 2. Checkout 1st order (even if offline-synced with Dec 20 date, it stays under OPEN Dec 19 business day)
     r_co = client.post(
@@ -103,7 +103,7 @@ def test_overnight_business_day_and_eod_close(client, db: Session):
     )
     assert r_co.status_code == 200
     order = r_co.json()["data"]
-    assert order["business_date"] == "2026-12-19"
+    assert order["business_date"] == dec19.isoformat()
     assert order["business_day_id"] == day_data["id"]
 
     # 3. Finance POS_DAILY_SALES entry is recorded on 2026-12-19
@@ -169,10 +169,13 @@ def test_overnight_business_day_and_eod_close(client, db: Session):
         json={"branch_id": branch.id, "business_date": dec20.isoformat()},
     )
     assert r_open_next.status_code == 200
-    assert r_open_next.json()["data"]["business_date"] == "2026-12-20"
+    assert r_open_next.json()["data"]["business_date"] == dec20.isoformat()
 
 
 def test_void_paid_order_with_manager_otp_and_finance_sync(client, db: Session):
+    from app.services.rbac_seed_service import sync_rbac_seed
+
+    sync_rbac_seed(db)
     rest, branch, owner, menu, prod = _setup_pos_branch(db)
     owner_phone = "+94771234567"
     owner.phone = owner_phone

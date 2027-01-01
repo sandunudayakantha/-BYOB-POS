@@ -9,6 +9,8 @@ export interface UpdateProductMutationInput {
   description?: string;
   prepTime?: string;
   available: boolean;
+  requiresRecipe?: boolean;
+  printStations?: string[];
   productType?: ProductType;
   imageFile?: File;
   imageUrl?: string;
@@ -19,6 +21,12 @@ export async function updateProductMutation(input: UpdateProductMutationInput): 
   formData.append("name", input.name);
   if (input.categoryId) formData.append("categoryId", input.categoryId);
   formData.append("available", String(input.available));
+  if (input.requiresRecipe !== undefined) {
+    formData.append("requiresRecipe", String(input.requiresRecipe));
+  }
+  if (input.printStations !== undefined) {
+    formData.append("printStations", JSON.stringify(input.printStations));
+  }
   if (input.productType) formData.append("productType", input.productType);
   if (input.description) formData.append("description", input.description);
   if (input.prepTime) formData.append("prepTime", input.prepTime);

@@ -42,9 +42,26 @@ class AuthViewModel(
             _state.value = AuthState.Loading
             repository.login(email, password)
                 .onSuccess { user ->
+                    val isPrivileged = user.role == "SUPER_ADMIN" || user.role == "RESTAURANT_OWNER"
+                    // Fast-path: user locked to a single assigned branch skips BranchSelect immediately
+                    if (!isPrivileged && user.branchIds.size == 1) {
+                        tokenStore.saveBranchId(user.branchIds.first())
+                        _state.value = AuthState.Authenticated
+                        return@onSuccess
+                    }
                     repository.getBranches()
-                        .onSuccess { branches ->
-                            _state.value = AuthState.BranchSelect(user, branches)
+                        .onSuccess { allBranches ->
+                            val allowedBranches = if (!isPrivileged && user.branchIds.isNotEmpty()) {
+                                allBranches.filter { it.id in user.branchIds }
+                            } else {
+                                allBranches
+                            }
+                            if (allowedBranches.size == 1) {
+                                tokenStore.saveBranchId(allowedBranches.first().id)
+                                _state.value = AuthState.Authenticated
+                            } else {
+                                _state.value = AuthState.BranchSelect(user, allowedBranches)
+                            }
                         }
                         .onFailure { _state.value = AuthState.Error(it.message ?: "Failed to load branches") }
                 }

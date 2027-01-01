@@ -18,6 +18,8 @@ export interface StaffUserModel {
   role: string;
   roleId?: number | null;
   roleName?: string | null;
+  branchIds?: number[];
+  branchNames?: string[];
   status: 'ACTIVE' | 'SUSPENDED';
   restaurantId?: number | null;
   createdAt: string;

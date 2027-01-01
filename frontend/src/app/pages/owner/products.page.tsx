@@ -12,8 +12,10 @@ import { ProductViewModal } from '@/app/components/products/product-view-modal.c
 import { ProductFeatureModal } from '@/app/components/products/product-feature-modal.component';
 import { ProductFormModal } from '@/app/components/products/product-form-modal.component';
 import { ProductRecipeModal } from '@/app/components/products/product-recipe-modal.component';
+import { ProductModifiersModal } from '@/app/components/products/product-modifiers-modal.component';
 import { buildProductColumns } from '@/app/components/products/product-table-columns';
 import { DataTable } from '@/atomic/obj.data-table';
+import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Button } from '@/atomic/atm.button';
 import { Input } from '@/atomic/atm.input';
 import toast from 'react-hot-toast';
@@ -28,6 +30,7 @@ export interface ProductsPageProps {
 export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) => {
   const queryClient = useQueryClient();
   const { activeBranch } = useBranch();
+  const { confirm, confirmDialog } = useConfirmAction();
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   // Modals state
@@ -35,12 +38,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [featureModalOpen, setFeatureModalOpen] = useState(false);
   const [recipeModalOpen, setRecipeModalOpen] = useState(false);
+  const [modifiersModalOpen, setModifiersModalOpen] = useState(false);
 
   // Selected item states
   const [editingProduct, setEditingProduct] = useState<ProductModel | null>(null);
   const [viewingProduct, setViewingProduct] = useState<ProductModel | null>(null);
   const [featuringProduct, setFeaturingProduct] = useState<ProductModel | null>(null);
   const [recipeProduct, setRecipeProduct] = useState<ProductModel | null>(null);
+  const [modifiersProduct, setModifiersProduct] = useState<ProductModel | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Pagination & Filter state
@@ -58,6 +63,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     prepTime: '15-20 mins',
     image: '',
     available: true,
+    printStations: [] as string[],
   });
 
   const { categories } = useCategoriesUseCase({ branchId });
@@ -92,6 +98,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
         prepTime: prod.prepTime || '15-20 mins',
         image: prod.imageUrl || prod.image || '',
         available: prod.available,
+        printStations: prod.printStations || [],
       });
       setImagePreview(prod.imageUrl || prod.image || '');
     } else {
@@ -103,6 +110,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
         prepTime: '15-20 mins',
         image: '',
         available: true,
+        printStations: [],
       });
       setImagePreview('');
     }
@@ -145,6 +153,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          printStations: formData.printStations,
           productType: editingProduct.productType || 'FOOD',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
@@ -158,6 +167,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           description: formData.description,
           prepTime: formData.prepTime,
           available: formData.available,
+          printStations: formData.printStations,
           productType: 'FOOD',
           imageFile: imageFile || undefined,
           imageUrl: !imageFile && formData.image ? formData.image : undefined,
@@ -178,16 +188,21 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
     }
   };
 
-  const handleDelete = async (prod: ProductModel) => {
-    if (!window.confirm(`Delete ${prod.name}?`)) return;
-    try {
-      await deleteProduct({ productId: prod.id });
-      toast.success('Product deleted.');
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
-    } catch (err: any) {
-      toast.error(err?.message || 'Failed to delete product.');
-    }
+  const handleDelete = (prod: ProductModel) => {
+    confirm({
+      title: 'Delete Product',
+      message: `Are you sure you want to delete "${prod.name}"?`,
+      confirmLabel: 'Delete',
+      loadingLabel: 'Deleting...',
+      variant: 'danger',
+      successMessage: 'Product deleted.',
+      errorMessage: 'Failed to delete product.',
+      onConfirm: async () => {
+        await deleteProduct({ productId: prod.id });
+        queryClient.invalidateQueries({ queryKey: ['products'] });
+        queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      },
+    });
   };
 
   const columns = buildProductColumns({
@@ -199,6 +214,10 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
       onRecipe: (p) => {
         setRecipeProduct(p);
         setRecipeModalOpen(true);
+      },
+      onModifiers: (p) => {
+        setModifiersProduct(p);
+        setModifiersModalOpen(true);
       },
       onFeature: (p) => {
         setFeaturingProduct(p);
@@ -308,6 +327,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
 
       {/* Modals */}
       <ProductFormModal
+        branchId={branchId}
         isOpen={modalOpen}
         onClose={handleClose}
         editingProduct={editingProduct}
@@ -361,6 +381,18 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ embedded = false }) 
           branchId={branchId}
         />
       )}
+      {modifiersModalOpen && modifiersProduct && (
+        <ProductModifiersModal
+          isOpen={modifiersModalOpen}
+          onClose={() => {
+            setModifiersModalOpen(false);
+            setModifiersProduct(null);
+          }}
+          product={modifiersProduct}
+          branchId={branchId}
+        />
+      )}
+      {confirmDialog}
     </div>
   );
 };

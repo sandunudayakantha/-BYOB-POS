@@ -36,7 +36,10 @@ data class UserDto(
     val name: String,
     val email: String,
     val role: String,
-    @SerializedName("restaurant_id") val restaurantId: Int? = null
+    @SerializedName("restaurant_id") val restaurantId: Int? = null,
+    @SerializedName("branch_ids") val branchIds: List<Int>? = null,
+    @SerializedName("branch_names") val branchNames: List<String>? = null,
+    val permissions: List<String>? = null
 )
 
 data class LoginResponseDto(
@@ -57,7 +60,8 @@ data class BranchDto(
 data class PosMenuDto(
     val id: Int,
     val name: String,
-    @SerializedName("is_base_menu") val isBaseMenu: Boolean = false
+    @SerializedName("is_base_menu") val isBaseMenu: Boolean = false,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean = true
 )
 
 data class PosCategoryDto(
@@ -74,6 +78,23 @@ data class PrintStationDto(
     val description: String? = ""
 )
 
+data class ModifierOptionDto(
+    val id: Int,
+    @SerializedName("modifier_group_id") val modifierGroupId: Int = 0,
+    val name: String,
+    @SerializedName("price_delta") val priceDelta: Double = 0.0,
+    @SerializedName("is_active") val isActive: Boolean = true
+)
+
+data class ModifierGroupDto(
+    val id: Int,
+    val name: String,
+    @SerializedName("selection_type") val selectionType: String = "MULTIPLE",
+    @SerializedName("min_select") val minSelect: Int = 0,
+    @SerializedName("max_select") val maxSelect: Int? = null,
+    val options: List<ModifierOptionDto> = emptyList()
+)
+
 data class PosProductDto(
     @SerializedName("menu_item_id") val menuItemId: Int,
     @SerializedName("product_id") val productId: Int,
@@ -83,7 +104,8 @@ data class PosProductDto(
     @SerializedName("category_name") val categoryName: String = "",
     val price: Double = 0.0,
     val image: String? = "",
-    @SerializedName("resolved_print_stations") val resolvedPrintStations: List<String> = emptyList()
+    @SerializedName("resolved_print_stations") val resolvedPrintStations: List<String> = emptyList(),
+    @SerializedName("modifier_groups") val modifierGroups: List<ModifierGroupDto> = emptyList()
 )
 
 data class PosCatalogDto(
@@ -117,12 +139,15 @@ data class DiscountApproverDto(
     val id: Int,
     val name: String,
     val role: String,
-    @SerializedName("masked_phone") val maskedPhone: String
+    @SerializedName("masked_phone") val maskedPhone: String,
+    @SerializedName("config_id") val configId: Int? = null,
+    @SerializedName("source_type") val sourceType: String? = "ROLE"
 )
 
 data class DiscountOtpRequestDto(
     @SerializedName("branch_id") val branchId: Int,
-    @SerializedName("approver_user_id") val approverUserId: Int,
+    @SerializedName("approver_user_id") val approverUserId: Int? = null,
+    @SerializedName("approver_config_id") val approverConfigId: Int? = null,
     @SerializedName("discount_type") val discountType: String,
     @SerializedName("discount_value") val discountValue: Double,
     val reason: String = ""
@@ -145,15 +170,21 @@ data class DiscountVerifyResponseDto(
     val status: String,
     @SerializedName("discount_type") val discountType: String,
     @SerializedName("discount_value") val discountValue: Double,
-    @SerializedName("approved_by_id") val approvedById: Int,
+    @SerializedName("approved_by_id") val approvedById: Int? = null,
     @SerializedName("approved_by_name") val approvedByName: String
 )
 
 // Order DTOs
+data class PosOrderItemModifierInputDto(
+    @SerializedName("modifier_option_id") val modifierOptionId: Int,
+    val quantity: Int = 1
+)
+
 data class PosOrderItemInputDto(
     @SerializedName("product_id") val productId: Int,
     val quantity: Int,
-    val notes: String = ""
+    val notes: String = "",
+    val modifiers: List<PosOrderItemModifierInputDto> = emptyList()
 )
 
 data class PosVoidOrderRequestDto(
@@ -168,6 +199,9 @@ data class PosHoldOrderRequestDto(
     @SerializedName("customer_id") val customerId: Int? = null,
     @SerializedName("table_label") val tableLabel: String = "",
     @SerializedName("business_date") val businessDate: String? = null,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean? = null,
+    @SerializedName("reduction_approval_id") val reductionApprovalId: Int? = null,
+    @SerializedName("reduction_reason") val reductionReason: String = "",
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
 )
@@ -180,10 +214,22 @@ data class PosCheckoutRequestDto(
     @SerializedName("table_label") val tableLabel: String = "",
     @SerializedName("payment_method") val paymentMethod: String = "CASH",
     @SerializedName("discount_approval_id") val discountApprovalId: Int? = null,
+    @SerializedName("reduction_approval_id") val reductionApprovalId: Int? = null,
+    @SerializedName("reduction_reason") val reductionReason: String = "",
     @SerializedName("idempotency_key") val idempotencyKey: String,
     @SerializedName("business_date") val businessDate: String? = null,
+    @SerializedName("apply_service_charge") val applyServiceCharge: Boolean? = null,
     val notes: String = "",
     val items: List<PosOrderItemInputDto>
+)
+
+data class PosOrderItemModifierDto(
+    val id: Int = 0,
+    @SerializedName("modifier_option_id") val modifierOptionId: Int? = null,
+    @SerializedName("modifier_group_name") val modifierGroupName: String = "",
+    @SerializedName("modifier_name") val modifierName: String = "",
+    @SerializedName("unit_price") val unitPrice: Double = 0.0,
+    val quantity: Int = 1
 )
 
 data class PosOrderItemDto(
@@ -196,7 +242,8 @@ data class PosOrderItemDto(
     val quantity: Int,
     @SerializedName("printed_quantity") val printedQuantity: Int,
     @SerializedName("pending_print_quantity") val pendingPrintQuantity: Int,
-    val notes: String? = ""
+    val notes: String? = "",
+    val modifiers: List<PosOrderItemModifierDto> = emptyList()
 )
 
 data class PosOrderDto(
@@ -243,11 +290,15 @@ data class VenueSpaceDto(
     val id: Int,
     @SerializedName("restaurant_id") val restaurantId: Int,
     @SerializedName("branch_id") val branchId: Int,
+    @SerializedName("parent_id") val parentId: Int? = null,
+    @SerializedName("parent_name") val parentName: String? = null,
+    val breadcrumb: String? = null,
     val name: String,
     @SerializedName("space_type") val spaceType: String,
     val capacity: Int,
     val condition: String,
     val features: List<String> = emptyList(),
+    val images: List<String> = emptyList(),
     @SerializedName("minimum_spend") val minimumSpend: Double = 0.0,
     val description: String = "",
     @SerializedName("is_active") val isActive: Boolean = true
@@ -372,7 +423,10 @@ interface PosApiService {
     suspend fun createCustomer(@Body request: CustomerCreateDto): ApiEnvelope<CustomerDto>
 
     @GET("pos/discount-approvers")
-    suspend fun getDiscountApprovers(@Query("branchId") branchId: Int): ApiEnvelope<List<DiscountApproverDto>>
+    suspend fun getDiscountApprovers(
+        @Query("branchId") branchId: Int,
+        @Query("action") action: String? = null
+    ): ApiEnvelope<List<DiscountApproverDto>>
 
     @POST("pos/discounts/request-otp")
     suspend fun requestDiscountOtp(@Body request: DiscountOtpRequestDto): ApiEnvelope<DiscountOtpSessionDto>
@@ -392,7 +446,7 @@ interface PosApiService {
     @POST("pos/orders/{orderId}/void")
     suspend fun voidOrder(
         @Path("orderId") orderId: Int,
-        @Body request: PosVoidOrderRequestDto? = null
+        @Body request: PosVoidOrderRequestDto
     ): ApiEnvelope<PosOrderDto>
 
     @POST("pos/orders/checkout")

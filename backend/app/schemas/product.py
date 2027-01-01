@@ -1,4 +1,24 @@
+import json
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _parse_print_stations(raw) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        return [str(s).strip().upper() for s in raw if str(s).strip()]
+    if isinstance(raw, str):
+        txt = raw.strip()
+        if not txt:
+            return []
+        try:
+            parsed = json.loads(txt)
+            if isinstance(parsed, list):
+                return [str(s).strip().upper() for s in parsed if str(s).strip()]
+        except Exception:
+            pass
+        return [p.strip().upper() for p in txt.split(",") if p.strip()]
+    return []
 from app.models.enums import ProductType
 from app.schemas.category import CategoryResponse
 from app.utils.validators import validate_safe_url
@@ -12,6 +32,9 @@ class ProductBase(BaseModel):
     image: str | None = Field(default="", max_length=500)
     prep_time: str | None = Field(default="15-20 mins", max_length=50)
     available: bool = True
+    requires_recipe: bool = True
+    print_stations: list[str] = Field(default_factory=list)
+    print_station: str | None = Field(default=None, max_length=40)
     featured_image: str | None = Field(default="", max_length=500)
 
     @field_validator("image", "featured_image")
@@ -37,6 +60,16 @@ class ProductBase(BaseModel):
                 data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
+            if "requiresRecipe" in data and "requires_recipe" not in data:
+                data["requires_recipe"] = data["requiresRecipe"]
+            if isinstance(data.get("requires_recipe"), str):
+                data["requires_recipe"] = data["requires_recipe"].lower() in ("true", "1", "yes")
+            if "printStations" in data and "print_stations" not in data:
+                data["print_stations"] = data["printStations"]
+            if "print_stations" in data:
+                data["print_stations"] = _parse_print_stations(data["print_stations"])
+            if "printStation" in data and "print_station" not in data:
+                data["print_station"] = data["printStation"]
         return data
 
 class ProductCreate(ProductBase):
@@ -64,6 +97,16 @@ class ProductCreate(ProductBase):
                 data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
+            if "requiresRecipe" in data and "requires_recipe" not in data:
+                data["requires_recipe"] = data["requiresRecipe"]
+            if isinstance(data.get("requires_recipe"), str):
+                data["requires_recipe"] = data["requires_recipe"].lower() in ("true", "1", "yes")
+            if "printStations" in data and "print_stations" not in data:
+                data["print_stations"] = data["printStations"]
+            if "print_stations" in data:
+                data["print_stations"] = _parse_print_stations(data["print_stations"])
+            if "printStation" in data and "print_station" not in data:
+                data["print_station"] = data["printStation"]
         return data
 
 class ProductUpdate(BaseModel):
@@ -75,6 +118,9 @@ class ProductUpdate(BaseModel):
     image: str | None = Field(default=None, max_length=500)
     prep_time: str | None = Field(default=None, max_length=50)
     available: bool | None = None
+    requires_recipe: bool | None = None
+    print_stations: list[str] | None = None
+    print_station: str | None = Field(default=None, max_length=40)
     featured_image: str | None = Field(default=None, max_length=500)
     category_id: int | None = Field(default=None, gt=0)
 
@@ -97,6 +143,16 @@ class ProductUpdate(BaseModel):
                 data["product_type"] = data["productType"]
             if isinstance(data.get("available"), str):
                 data["available"] = data["available"].lower() in ("true", "1", "yes")
+            if "requiresRecipe" in data and "requires_recipe" not in data:
+                data["requires_recipe"] = data["requiresRecipe"]
+            if isinstance(data.get("requires_recipe"), str):
+                data["requires_recipe"] = data["requires_recipe"].lower() in ("true", "1", "yes")
+            if "printStations" in data and "print_stations" not in data:
+                data["print_stations"] = data["printStations"]
+            if "print_stations" in data:
+                data["print_stations"] = _parse_print_stations(data["print_stations"])
+            if "printStation" in data and "print_station" not in data:
+                data["print_station"] = data["printStation"]
         return data
 
 class ProductResponse(BaseModel):
@@ -118,6 +174,12 @@ class ProductResponse(BaseModel):
     prep_time: str | None = "15-20 mins"
     prepTime: str | None = None
     available: bool = True
+    requires_recipe: bool = True
+    requiresRecipe: bool | None = None
+    print_stations: list[str] = Field(default_factory=list)
+    printStations: list[str] | None = None
+    print_station: str | None = None
+    printStation: str | None = None
     featured_image: str | None = ""
     featuredImage: str | None = None
     category: CategoryResponse | None = None
@@ -133,6 +195,9 @@ class ProductResponse(BaseModel):
         self.prepTime = self.prep_time
         self.featuredImage = self.featured_image
         self.productType = self.product_type
+        self.requiresRecipe = self.requires_recipe
+        self.printStations = list(self.print_stations or [])
+        self.printStation = self.print_station
         if self.category:
             self.category_name = self.category.name
             self.categoryName = self.category.name

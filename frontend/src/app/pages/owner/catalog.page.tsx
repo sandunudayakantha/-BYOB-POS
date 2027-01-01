@@ -6,7 +6,8 @@ import { useProductsUseCase } from '@/app/domain/products/use-products.use-case'
 import { ProductsPage } from '@/app/pages/owner/products.page';
 import { CategoriesPage } from '@/app/pages/owner/categories.page';
 import { BarBeveragesTab } from '@/app/components/products/bar-beverages-tab.component';
-import { ShoppingBagIcon, TagIcon, BeakerIcon } from '@heroicons/react/24/outline';
+import { ModifiersTab } from '@/app/components/products/modifiers-tab.component';
+import { ShoppingBagIcon, TagIcon, BeakerIcon, SquaresPlusIcon } from '@heroicons/react/24/outline';
 import { PageHeader } from '@/atomic/mol.page-header';
 import { Tabs } from '@/atomic/mol.tabs';
 
@@ -16,7 +17,14 @@ export const CatalogPage: React.FC = () => {
   const branchId = String(activeBranch?._id || activeBranch?.id || '');
 
   const rawTab = searchParams.get('tab');
-  const currentTab = rawTab === 'categories' ? 'categories' : rawTab === 'beverages' ? 'beverages' : 'products';
+  const currentTab =
+    rawTab === 'categories'
+      ? 'categories'
+      : rawTab === 'beverages'
+        ? 'beverages'
+        : rawTab === 'modifiers'
+          ? 'modifiers'
+          : 'products';
 
   const handleTabChange = (tabKey: string) => {
     setSearchParams((prev) => {
@@ -50,6 +58,7 @@ export const CatalogPage: React.FC = () => {
             items={[
               { key: 'products', label: 'Food Dishes', count: productsTotal, icon: ShoppingBagIcon },
               { key: 'beverages', label: 'Bar & Beverages', count: beveragesTotal, icon: BeakerIcon },
+              { key: 'modifiers', label: 'Add-ons', icon: SquaresPlusIcon },
               { key: 'categories', label: 'Categories', count: categories.length || undefined, icon: TagIcon },
             ]}
           />
@@ -61,6 +70,8 @@ export const CatalogPage: React.FC = () => {
           <ProductsPage embedded={true} />
         ) : currentTab === 'beverages' ? (
           <BarBeveragesTab branchId={branchId} />
+        ) : currentTab === 'modifiers' ? (
+          <ModifiersTab branchId={branchId} />
         ) : (
           <CategoriesPage embedded={true} />
         )}

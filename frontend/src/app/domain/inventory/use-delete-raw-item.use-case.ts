@@ -16,8 +16,10 @@ export function useDeleteRawItemUseCase(params?: UseDeleteRawItemParams) {
     onSuccess: () => {
       if (params?.branchId) {
         queryClient.invalidateQueries({ queryKey: ["inventory", "items", params.branchId] });
+        queryClient.invalidateQueries({ queryKey: ["inventory", "preps", "definitions", params.branchId] });
       }
       queryClient.invalidateQueries({ queryKey: ["inventory", "items"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory", "preps", "definitions"] });
     },
   });
 

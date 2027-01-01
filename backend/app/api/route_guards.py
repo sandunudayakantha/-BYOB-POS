@@ -10,6 +10,7 @@ from app.api.deps import (
 from app.api.permissions import (
     BOOKINGS_MANAGE,
     BRANCH_MANAGE,
+    CAMPAIGNS_MANAGE,
     CATEGORY_MANAGE,
     DASHBOARD_VIEW,
     FEATURED_MANAGE,
@@ -37,6 +38,7 @@ require_category_manage = require_exact_permission(CATEGORY_MANAGE)
 require_qr_manage = require_exact_permission(QR_MANAGE)
 require_featured_manage = require_exact_permission(FEATURED_MANAGE)
 require_users_manage = require_exact_permission(USERS_MANAGE)
+require_campaigns_manage = require_exact_permission(CAMPAIGNS_MANAGE)
 require_system_settings = require_exact_permission(SYSTEM_SETTINGS)
 
 

@@ -23,6 +23,12 @@ export interface ProductDto {
   branchId?: string | null;
   available?: boolean;
   is_available?: boolean;
+  requires_recipe?: boolean;
+  requiresRecipe?: boolean;
+  print_stations?: string[] | null;
+  printStations?: string[] | null;
+  print_station?: string | null;
+  printStation?: string | null;
   product_type?: ProductType | string | null;
   productType?: ProductType | string | null;
   prep_time?: string | null;
@@ -137,6 +143,13 @@ export function mapProductDtoToModel(dto: ProductDto): ProductModel {
     categoryName: resolvedCategoryName,
     branchId: String(dto.branch_id || dto.branchId || ''),
     available: dto.available ?? dto.is_available ?? true,
+    requiresRecipe: dto.requires_recipe ?? dto.requiresRecipe ?? true,
+    printStations: Array.isArray(dto.print_stations)
+      ? dto.print_stations
+      : Array.isArray(dto.printStations)
+        ? dto.printStations
+        : [],
+    printStation: dto.print_station ?? dto.printStation ?? null,
     productType: (dto.product_type || dto.productType || 'FOOD') as ProductType,
     prepTime: dto.prep_time || dto.prepTime || undefined,
     recipeItemCount: dto.recipe_item_count ?? 0,

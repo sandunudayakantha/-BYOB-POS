@@ -1,4 +1,6 @@
+import os
 import pytest
+from passlib.context import CryptContext
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -8,9 +10,20 @@ import app.models  # noqa: F401
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
+from app.core import security as security_module
 from app.core.rate_limit import limiter
 from app.core.security import get_password_hash
 from app.models.user import User
+
+@pytest.fixture(scope="session", autouse=True)
+def fast_password_hashing():
+    """Use 4-round bcrypt in tests (real bcrypt verification, ~90x faster)."""
+    orig = security_module.pwd_context
+    security_module.pwd_context = CryptContext(
+        schemes=["bcrypt"], bcrypt__rounds=4, deprecated="auto"
+    )
+    yield
+    security_module.pwd_context = orig
 
 @pytest.fixture(autouse=True)
 def disable_rate_limiting():
@@ -21,15 +34,21 @@ def disable_rate_limiting():
 
 @pytest.fixture(scope="session")
 def db_engine():
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-        echo=False
-    )
+    test_db_url = os.getenv("TEST_DATABASE_URL", "").strip()
+    if test_db_url and not test_db_url.startswith("sqlite"):
+        engine = create_engine(test_db_url, echo=False)
+    else:
+        url = test_db_url or "sqlite:///:memory:"
+        engine = create_engine(
+            url,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+            echo=False,
+        )
     Base.metadata.create_all(bind=engine)
     yield engine
-    Base.metadata.drop_all(bind=engine)
+    if not test_db_url or test_db_url.startswith("sqlite"):
+        Base.metadata.drop_all(bind=engine)
 
 @pytest.fixture()
 def db(db_engine) -> Session:

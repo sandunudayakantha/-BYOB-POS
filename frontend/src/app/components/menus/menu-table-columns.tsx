@@ -44,6 +44,11 @@ export function buildMenuColumns({
                 Base Menu
               </span>
             )}
+            {row.applyServiceCharge === false && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-subtle border border-theme text-ink-muted">
+                No Service Charge
+              </span>
+            )}
           </div>
           <div className="text-xs text-ink-muted">{row.description || 'No description'}</div>
         </div>

@@ -1,10 +1,27 @@
 from datetime import date, datetime, time
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from app.utils.validators import validate_safe_url
 
-SpaceTypeLiteral = Literal["VIP_ROOM", "FLOOR", "OUTDOOR", "LOUNGE"]
+SpaceTypeLiteral = Literal["FLOOR", "AREA", "ROOM", "VIP_ROOM", "TABLE", "OUTDOOR", "LOUNGE"]
 SpaceOptionTypeLiteral = Literal["CONDITION", "FUNCTION"]
 BookingStatusLiteral = Literal["CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "NO_SHOW"]
+
+
+def _validate_image_urls(urls: list[str]) -> list[str]:
+    if len(urls) > 10:
+        raise ValueError("Maximum 10 image URLs are allowed per space")
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in urls:
+        u = (raw or "").strip()
+        if not u:
+            continue
+        validated = validate_safe_url(u)
+        if validated and validated not in seen:
+            seen.add(validated)
+            cleaned.append(validated)
+    return cleaned
 
 
 class SpaceOptionCreate(BaseModel):
@@ -24,25 +41,41 @@ class SpaceOptionResponse(BaseModel):
 
 class VenueSpaceCreate(BaseModel):
     branch_id: int = Field(..., gt=0)
+    parent_id: Optional[int] = Field(default=None, gt=0)
     name: str = Field(..., min_length=1, max_length=120)
     space_type: SpaceTypeLiteral = "VIP_ROOM"
     capacity: int = Field(default=4, ge=1, le=500)
     condition: str = Field(default="AC", min_length=1, max_length=60)
     features: list[str] = Field(default_factory=list)
+    images: list[str] = Field(default_factory=list)
     minimum_spend: float = Field(default=0.0, ge=0)
     description: str = Field(default="", max_length=500)
     is_active: bool = True
 
+    @field_validator("images")
+    @classmethod
+    def check_images(cls, v: list[str]) -> list[str]:
+        return _validate_image_urls(v)
+
 
 class VenueSpaceUpdate(BaseModel):
+    parent_id: Optional[int] = Field(default=None, gt=0)
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
     space_type: Optional[SpaceTypeLiteral] = None
     capacity: Optional[int] = Field(default=None, ge=1, le=500)
     condition: Optional[str] = Field(default=None, min_length=1, max_length=60)
     features: Optional[list[str]] = None
+    images: Optional[list[str]] = None
     minimum_spend: Optional[float] = Field(default=None, ge=0)
     description: Optional[str] = Field(default=None, max_length=500)
     is_active: Optional[bool] = None
+
+    @field_validator("images")
+    @classmethod
+    def check_images(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+        if v is None:
+            return v
+        return _validate_image_urls(v)
 
 
 class VenueSpaceResponse(BaseModel):
@@ -51,14 +84,22 @@ class VenueSpaceResponse(BaseModel):
     id: int
     restaurant_id: int
     branch_id: int
+    parent_id: Optional[int] = None
     name: str
     space_type: str
     capacity: int
     condition: str
     features: list[str]
+    images: list[str] = Field(default_factory=list)
     minimum_spend: float
     description: str
     is_active: bool
+    parent_name: Optional[str] = None
+    breadcrumb: Optional[str] = None
+
+
+class VenueSpaceTreeNode(VenueSpaceResponse):
+    children: list["VenueSpaceTreeNode"] = Field(default_factory=list)
 
 
 class VenueBookingCreate(BaseModel):

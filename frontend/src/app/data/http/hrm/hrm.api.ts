@@ -49,6 +49,24 @@ function mapPolicy(raw: any): HrmRolePolicyModel {
     annualLeaveDays: Number(raw?.annual_leave_days ?? 14),
     defaultShiftId: raw?.default_shift_id ?? null,
     defaultShiftName: raw?.default_shift_name ?? null,
+    graceMinutes: Number(raw?.grace_minutes ?? 10),
+    maxWeeklyHours: Number(raw?.max_weekly_hours ?? 48),
+    overtimeEligible: Boolean(raw?.overtime_eligible ?? true),
+    leaveQuotas: Array.isArray(raw?.leave_quotas)
+      ? raw.leave_quotas.map((q: any) => ({
+          holidayTypeId: Number(q?.holiday_type_id || 0),
+          holidayTypeName: q?.holiday_type_name || '',
+          isPaid: Boolean(q?.is_paid ?? true),
+          color: q?.color || '#F59E0B',
+          monthlyAllowance: Number(q?.monthly_allowance ?? 0),
+          annualAllowance: Number(q?.annual_allowance ?? 0),
+          maxConsecutiveDays:
+            q?.max_consecutive_days === null || q?.max_consecutive_days === undefined
+              ? null
+              : Number(q.max_consecutive_days),
+          notes: q?.notes || '',
+        }))
+      : [],
   };
 }
 
@@ -162,12 +180,36 @@ export async function upsertRolePolicyApi(payload: {
   monthlyOffDays: number;
   annualLeaveDays: number;
   defaultShiftId?: number | null;
+  graceMinutes?: number;
+  maxWeeklyHours?: number;
+  overtimeEligible?: boolean;
+  leaveQuotas?: Array<{
+    holidayTypeId: number;
+    monthlyAllowance: number;
+    annualAllowance: number;
+    maxConsecutiveDays: number | null;
+    notes?: string;
+  }>;
 }): Promise<HrmRolePolicyModel> {
   const res = await apiClient.put('/hrm/role-policies', {
     role_id: payload.roleId,
     monthly_off_days: payload.monthlyOffDays,
     annual_leave_days: payload.annualLeaveDays,
     default_shift_id: payload.defaultShiftId || null,
+    grace_minutes: payload.graceMinutes ?? 10,
+    max_weekly_hours: payload.maxWeeklyHours ?? 48,
+    overtime_eligible: payload.overtimeEligible ?? true,
+    ...(payload.leaveQuotas
+      ? {
+          leave_quotas: payload.leaveQuotas.map((q) => ({
+            holiday_type_id: q.holidayTypeId,
+            monthly_allowance: q.monthlyAllowance,
+            annual_allowance: q.annualAllowance,
+            max_consecutive_days: q.maxConsecutiveDays,
+            notes: q.notes || '',
+          })),
+        }
+      : {}),
   });
   return mapPolicy(unwrap(res));
 }

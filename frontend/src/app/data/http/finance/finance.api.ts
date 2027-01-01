@@ -97,6 +97,37 @@ export async function getFinanceEntriesApi(filters: FinanceEntriesFilter): Promi
   return Array.isArray(list) ? list.map(mapEntry) : [];
 }
 
+export async function getFinanceEntriesPaginatedApi(
+  filters: FinanceEntriesFilter & { skip: number; limit: number }
+): Promise<{ items: FinanceEntryModel[]; total: number; skip: number; limit: number }> {
+  const params: Record<string, any> = { skip: filters.skip, limit: filters.limit };
+  if (filters.branchId) params.branchId = filters.branchId;
+  if (filters.entryType) params.entryType = filters.entryType;
+  if (filters.categoryId) params.categoryId = filters.categoryId;
+  if (filters.paymentStatus) params.paymentStatus = filters.paymentStatus;
+  if (filters.dateFrom) params.dateFrom = filters.dateFrom;
+  if (filters.dateTo) params.dateTo = filters.dateTo;
+
+  const res: any = await apiClient.get<any>('/finance/entries', { params });
+  const pagination = res?.pagination;
+  const d = unwrap<any>(res);
+  if (Array.isArray(d)) {
+    const mapped = d.map(mapEntry);
+    return {
+      items: mapped,
+      total: Number(pagination?.total ?? mapped.length),
+      skip: Number(pagination?.skip ?? filters.skip),
+      limit: Number(pagination?.limit ?? filters.limit),
+    };
+  }
+  return {
+    items: Array.isArray(d?.items) ? d.items.map(mapEntry) : [],
+    total: Number(d?.total ?? pagination?.total ?? 0),
+    skip: Number(d?.skip ?? pagination?.skip ?? filters.skip),
+    limit: Number(d?.limit ?? pagination?.limit ?? filters.limit),
+  };
+}
+
 export interface FinanceEntryInput {
   branchId: number | null;
   categoryId: number;

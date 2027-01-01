@@ -16,6 +16,7 @@ export interface MenuFormModalProps {
     description: string;
     status: 'ACTIVE' | 'INACTIVE';
     isBaseMenu: boolean;
+    applyServiceCharge: boolean;
   };
   setFormData: React.Dispatch<React.SetStateAction<any>>;
   onSubmit: (e: React.FormEvent) => void;
@@ -60,12 +61,24 @@ export const MenuFormModal: React.FC<MenuFormModalProps> = ({
             { value: 'INACTIVE', label: 'Inactive' },
           ]}
         />
-        <div className="pt-2">
+        <div className="space-y-3 pt-2">
           <Checkbox
             checked={formData.isBaseMenu}
             onChange={(e) => setFormData({ ...formData, isBaseMenu: e.target.checked })}
             label="Set as Default Base Menu for this Branch"
           />
+          <div>
+            <Checkbox
+              checked={formData.applyServiceCharge}
+              onChange={(e) =>
+                setFormData({ ...formData, applyServiceCharge: e.target.checked })
+              }
+              label="Apply Service Charge to bills from this menu"
+            />
+            <p className="ml-6 mt-0.5 text-xs text-ink-muted">
+              Uncheck for Take-Away, Pickup, or Delivery menus that should not add a service charge.
+            </p>
+          </div>
         </div>
         <Button
           type="submit"

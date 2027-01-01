@@ -55,6 +55,14 @@ class Settings(BaseSettings):
 
     RBAC_SEED_ON_STARTUP: bool = True
     LOOKUPS_SEED_ON_STARTUP: bool = True
+    SUPER_ADMIN_SEED_ON_STARTUP: bool = True
+    SUPER_ADMIN_NAME: str = "Super Admin"
+    SUPER_ADMIN_EMAIL: str = ""
+    SUPER_ADMIN_PASSWORD: str = ""
+
+    APP_TIMEZONE: str = "Asia/Colombo"
+    BUSINESS_DAY_AUTO_CLOSE_ENABLED: bool = True
+    BUSINESS_DAY_AUTO_CLOSE_HOUR: int = Field(default=6, ge=0, le=23)
 
     INVOICE_AUDIT_LOG_PATH: str = "logs/invoice-audit.jsonl"
     INVOICE_AUDIT_MAX_BYTES: int = Field(default=10 * 1024 * 1024, ge=1)
@@ -66,6 +74,12 @@ class Settings(BaseSettings):
     TWILIO_AUTH_TOKEN: str = ""
     TWILIO_WHATSAPP_FROM: str = ""
     TWILIO_WEBHOOK_URL: str = ""
+
+    TEXTLK_API_TOKEN: str = ""
+    TEXTLK_SENDER_ID: str = ""
+    TEXTLK_API_URL: str = "https://app.text.lk/api/v3/sms/send"
+    TEXTLK_BALANCE_URL: str = "https://app.text.lk/api/v3/balance"
+    SETTINGS_ENCRYPTION_KEY: str = ""
 
     @property
     def DATABASE_URL(self) -> str:

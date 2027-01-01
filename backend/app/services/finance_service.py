@@ -244,7 +244,9 @@ class FinanceService:
         payment_status: Optional[str] = None,
         date_from: Optional[date] = None,
         date_to: Optional[date] = None,
-    ) -> list[FinanceEntryResponse]:
+        skip: int = 0,
+        limit: Optional[int] = None,
+    ) -> list[FinanceEntryResponse] | tuple[int, list[FinanceEntryResponse]]:
         restaurant_id = self._resolve_restaurant_id(db, user)
         resolved_branch_id = self._validate_branch_access(db, user, restaurant_id, branch_id)
 
@@ -273,7 +275,12 @@ class FinanceService:
         if date_to:
             q = q.filter(FinanceEntry.entry_date <= date_to)
 
-        entries = q.order_by(FinanceEntry.entry_date.desc(), FinanceEntry.id.desc()).all()
+        ordered = q.order_by(FinanceEntry.entry_date.desc(), FinanceEntry.id.desc())
+        if limit is not None:
+            total = ordered.count()
+            entries = ordered.offset(skip).limit(limit).all()
+            return total, [self._to_entry_response(e) for e in entries]
+        entries = ordered.all()
         return [self._to_entry_response(e) for e in entries]
 
     def create_entry(
@@ -553,6 +560,17 @@ class FinanceService:
         daily_cogs: dict[str, float] = defaultdict(float)
 
         if branch_ids:
+            voided_refs = {
+                row[0]
+                for row in db.query(PosOrder.order_number)
+                .filter(
+                    PosOrder.branch_id.in_(branch_ids),
+                    PosOrder.status == "VOIDED",
+                    PosOrder.is_deleted == False,
+                )
+                .all()
+                if row[0]
+            }
             txs = (
                 db.query(InventoryTransaction)
                 .filter(
@@ -570,6 +588,11 @@ class FinanceService:
                 .all()
             )
             for tx in txs:
+                if (
+                    tx.transaction_type == InventoryTransactionType.SALE_DEDUCTION.value
+                    and tx.reference_id in voided_refs
+                ):
+                    continue
                 cost = abs(float(tx.quantity_delta or 0)) * float(tx.unit_cost_at_time or 0)
                 if tx.transaction_type == InventoryTransactionType.SALE_DEDUCTION.value:
                     cogs += cost

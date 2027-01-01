@@ -35,10 +35,29 @@ class AuthService:
 
     def build_user_response(self, db: Session, user: User) -> UserResponse:
         from app.api.deps import get_user_permissions
+        from app.models.branch import Branch
+        from app.models.user import UserBranch
 
         resp = UserResponse.model_validate(user)
         resp.permissions = get_user_permissions(db, user)
         resp.role_name = user.role_rel.name if user.role_rel else user.role
+        if user.role in (UserRole.SUPER_ADMIN.value, UserRole.RESTAURANT_OWNER.value):
+            resp.branch_ids = []
+            resp.branch_names = []
+        else:
+            links = (
+                db.query(UserBranch, Branch)
+                .join(Branch, Branch.id == UserBranch.branch_id)
+                .filter(
+                    UserBranch.user_id == user.id,
+                    UserBranch.is_deleted.is_(False),
+                    Branch.is_deleted.is_(False),
+                )
+                .order_by(Branch.name.asc())
+                .all()
+            )
+            resp.branch_ids = [link.branch_id for link, _ in links]
+            resp.branch_names = [branch.name for _, branch in links]
         return resp
 
     def register(self, db: Session, data: UserCreate) -> UserResponse:

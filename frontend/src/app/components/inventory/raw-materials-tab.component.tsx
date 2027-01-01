@@ -5,6 +5,8 @@ import { Badge } from '@/atomic/atm.badge';
 import { SearchBar } from '@/atomic/mol.search-bar';
 import { Tabs } from '@/atomic/mol.tabs';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
+import { PaginationBar } from '@/app/components/shared/pagination-bar.component';
+import { useInventoryItemsUseCase } from '@/app/domain/inventory/use-inventory-items.use-case';
 import {
   PlusIcon,
   ExclamationTriangleIcon,
@@ -14,9 +16,14 @@ import {
   CakeIcon,
 } from '@heroicons/react/24/outline';
 
+export type InventoryTypeFilter = 'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE';
+
 export interface RawMaterialsTabProps {
+  branchId?: number;
   items: InventoryItemModel[];
   isLoading: boolean;
+  typeFilter?: InventoryTypeFilter;
+  onTypeFilterChange?: (filter: InventoryTypeFilter) => void;
   onSelectItem: (item: InventoryItemModel) => void;
   onOpenAddModal: () => void;
   onOpenStockModal: (item: InventoryItemModel) => void;
@@ -24,15 +31,39 @@ export interface RawMaterialsTabProps {
 }
 
 export const RawMaterialsTab: React.FC<RawMaterialsTabProps> = ({
+  branchId = 0,
   items,
   isLoading,
+  typeFilter: controlledTypeFilter,
+  onTypeFilterChange,
   onSelectItem,
   onOpenAddModal,
   onOpenStockModal,
   onDeleteItem,
 }) => {
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [typeFilter, setTypeFilter] = React.useState<'ALL' | 'RAW_MATERIAL' | 'DIRECT_RESALE' | 'BAR_BEVERAGE'>('ALL');
+  const [page, setPage] = React.useState(1);
+  const pageSize = 15;
+  const [localTypeFilter, setLocalTypeFilter] = React.useState<InventoryTypeFilter>('ALL');
+  const typeFilter = controlledTypeFilter ?? localTypeFilter;
+  const setTypeFilter = (next: InventoryTypeFilter) => {
+    setPage(1);
+    if (onTypeFilterChange) {
+      onTypeFilterChange(next);
+    } else {
+      setLocalTypeFilter(next);
+    }
+  };
+
+  const serverQuery = useInventoryItemsUseCase({
+    branchId,
+    excludePrepared: true,
+    itemType: typeFilter === 'ALL' ? undefined : typeFilter,
+    search: searchTerm.trim() || undefined,
+    skip: (page - 1) * pageSize,
+    limit: pageSize,
+  });
+  const useServerPaging = branchId > 0;
 
   const kitchenCount = items.filter((i) => i.itemType === 'RAW_MATERIAL' || !i.itemType).length;
   const resaleCount = items.filter((i) => i.itemType === 'DIRECT_RESALE').length;
@@ -249,8 +280,14 @@ export const RawMaterialsTab: React.FC<RawMaterialsTabProps> = ({
 
         <SearchBar
           value={searchTerm}
-          onChange={setSearchTerm}
-          onClear={() => setSearchTerm('')}
+          onChange={(val) => {
+            setSearchTerm(val);
+            setPage(1);
+          }}
+          onClear={() => {
+            setSearchTerm('');
+            setPage(1);
+          }}
           placeholder="Search items, SKU, suppliers..."
           className="max-w-xs w-full"
         />
@@ -259,11 +296,28 @@ export const RawMaterialsTab: React.FC<RawMaterialsTabProps> = ({
       {/* Unified Atomic DataTable */}
       <DataTable
         columns={columns}
-        data={filteredItems}
+        data={
+          useServerPaging
+            ? serverQuery.items
+            : filteredItems.slice((page - 1) * pageSize, page * pageSize)
+        }
         keyExtractor={(row) => String(row.id)}
-        isLoading={isLoading}
+        isLoading={useServerPaging ? serverQuery.isLoading : isLoading}
         emptyMessage="No inventory items found matching your criteria."
         onRowClick={onSelectItem}
+      />
+      <PaginationBar
+        page={Math.min(
+          page,
+          Math.max(
+            1,
+            Math.ceil((useServerPaging ? serverQuery.total : filteredItems.length) / pageSize),
+          ),
+        )}
+        pageSize={pageSize}
+        total={useServerPaging ? serverQuery.total : filteredItems.length}
+        onPageChange={setPage}
+        itemLabel="items"
       />
     </div>
   );

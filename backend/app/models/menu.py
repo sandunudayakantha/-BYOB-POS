@@ -22,6 +22,7 @@ class Menu(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     description: Mapped[str | None] = mapped_column(Text, default="", nullable=True)
     status: Mapped[str] = mapped_column(String(50), default=GeneralStatus.ACTIVE.value, nullable=False)
     is_base_menu: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    apply_service_charge: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     restaurant: Mapped[Restaurant] = relationship(back_populates="menus")
     branch: Mapped[Branch] = relationship(back_populates="menus")

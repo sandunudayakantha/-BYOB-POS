@@ -23,6 +23,7 @@ from app.middleware.logging import RequestLoggingMiddleware
 from app.middleware.security import SecurityHeadersMiddleware
 from app.services.lookups_seed_service import sync_lookups_seed
 from app.services.rbac_seed_service import sync_rbac_seed
+from app.services.super_admin_seed_service import sync_super_admin_seed
 from app.utils.constants import API_VERSION_CURRENT, APP_DESCRIPTION, APP_NAME
 
 def create_app() -> FastAPI:
@@ -30,13 +31,19 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI):
-        if settings.RBAC_SEED_ON_STARTUP or settings.LOOKUPS_SEED_ON_STARTUP:
+        if (
+            settings.RBAC_SEED_ON_STARTUP
+            or settings.LOOKUPS_SEED_ON_STARTUP
+            or settings.SUPER_ADMIN_SEED_ON_STARTUP
+        ):
             db = SessionLocal()
             try:
                 if settings.RBAC_SEED_ON_STARTUP:
                     sync_rbac_seed(db)
                 if settings.LOOKUPS_SEED_ON_STARTUP:
                     sync_lookups_seed(db)
+                if settings.SUPER_ADMIN_SEED_ON_STARTUP:
+                    sync_super_admin_seed(db)
             finally:
                 db.close()
         async with invoice_audit_lifespan():

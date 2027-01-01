@@ -13,28 +13,19 @@ from app.models.product import Product
 from app.models.menu import Menu, MenuItem
 from app.models.qr import QRCode
 from app.models.featured import FeaturedSection, FeaturedSectionProduct
+from app.services.super_admin_seed_service import sync_super_admin_seed
 
 def seed_database():
     db: Session = SessionLocal()
     try:
         print("[Seed] Seeding initial data into PostgreSQL...")
 
-        # 1. Super Admin
-        admin_email = "admin@qrmenu.com"
-        admin_pass = "Admin@123456"
-        admin = db.query(User).filter(User.email == admin_email).first()
-        if not admin:
-            admin = User(
-                name="Super Admin",
-                email=admin_email,
-                password_hash=get_password_hash(admin_pass),
-                role=UserRole.SUPER_ADMIN.value,
-                status=UserStatus.ACTIVE.value,
-            )
-            db.add(admin)
-            db.commit()
-            db.refresh(admin)
-            print(f"[Seed] Created Super Admin: {admin_email}")
+        # 1. Super Admin (configured via SUPER_ADMIN_EMAIL / SUPER_ADMIN_PASSWORD in .env)
+        admin = sync_super_admin_seed(db)
+        if admin:
+            print(f"[Seed] Super Admin ready: {admin.email}")
+        else:
+            print("[Seed] Skipped Super Admin (set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD in .env)")
 
         # 2. Restaurant Owner
         owner_email = "owner@bistro.com"
@@ -185,7 +176,8 @@ def seed_database():
 
         print("================================================")
         print("✅ PostgreSQL Seed Completed Successfully!")
-        print(f"🔐 Super Admin Login : {admin_email} / {admin_pass}")
+        if admin:
+            print(f"🔐 Super Admin Email : {admin.email} (password from .env)")
         print(f"🔐 Owner Login       : {owner_email} / {owner_pass}")
         print("📱 Demo QR Menu Token : DEMO1234")
         print("================================================")

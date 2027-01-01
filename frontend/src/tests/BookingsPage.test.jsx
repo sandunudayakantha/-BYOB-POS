@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import { BookingsPage } from '../app/pages/owner/bookings.page';
@@ -112,10 +112,15 @@ describe('BookingsPage', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Royal VIP Suite').length).toBeGreaterThan(0);
     });
-    expect(screen.getByText('Kasun Silva')).toBeInTheDocument();
-    expect(screen.getAllByText('0771234567').length).toBeGreaterThan(0);
-    expect(screen.getByText('BK-ABC123')).toBeInTheDocument();
     expect(screen.getAllByText('Karaoke').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Shisha').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Reservations/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Kasun Silva')).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('0771234567').length).toBeGreaterThan(0);
+    expect(screen.getByText('BK-ABC123')).toBeInTheDocument();
   });
 });

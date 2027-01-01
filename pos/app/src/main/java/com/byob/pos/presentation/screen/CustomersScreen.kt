@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.byob.pos.core.ui.atomic.atoms.PosButton
 import com.byob.pos.core.ui.atomic.atoms.PosButtonVariant
 import com.byob.pos.core.ui.atomic.atoms.PosTextField
+import com.byob.pos.core.ui.atomic.molecules.PosInputDialog
 import com.byob.pos.core.ui.atomic.molecules.PosSearchBar
 import com.byob.pos.domain.model.Customer
 import com.byob.pos.presentation.viewmodel.CustomersViewModel
@@ -190,31 +191,49 @@ fun CustomersScreen(
     }
 
     if (showRegister) {
-        AlertDialog(
+        PosInputDialog(
+            title = "New Customer",
             onDismissRequest = { showRegister = false },
-            title = { Text("New Customer") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PosTextField(value = newName, onValueChange = { newName = it },
-                        label = "Full Name", modifier = Modifier.fillMaxWidth())
-                    PosTextField(value = newPhone, onValueChange = { newPhone = it },
-                        label = "Mobile Number",
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier.fillMaxWidth())
-                    state.error?.let {
-                        Text(it, color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall)
+            minWidth = 360.dp,
+            maxWidth = 460.dp,
+            footer = {
+                PosButton(
+                    text = "Cancel",
+                    variant = PosButtonVariant.SECONDARY,
+                    onClick = { showRegister = false }
+                )
+                Spacer(Modifier.width(8.dp))
+                PosButton(
+                    text = if (state.isLoading) "Saving…" else "Register",
+                    enabled = !state.isLoading,
+                    onClick = {
+                        viewModel.register(newName, newPhone) {
+                            newName = ""; newPhone = ""; showRegister = false
+                        }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.register(newName, newPhone) {
-                        newName = ""; newPhone = ""; showRegister = false
-                    }
-                }, enabled = !state.isLoading) { Text(if (state.isLoading) "Saving…" else "Register") }
-            },
-            dismissButton = { TextButton(onClick = { showRegister = false }) { Text("Cancel") } }
-        )
+                )
+            }
+        ) {
+            PosTextField(
+                value = newName,
+                onValueChange = { newName = it },
+                label = "Full Name",
+                modifier = Modifier.fillMaxWidth()
+            )
+            PosTextField(
+                value = newPhone,
+                onValueChange = { newPhone = it },
+                label = "Mobile Number",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth()
+            )
+            state.error?.let {
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }

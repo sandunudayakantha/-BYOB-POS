@@ -73,6 +73,7 @@ export interface KitchenPrepDefinitionModel {
   restaurantId: number;
   branchId: number;
   baseRawItemId: number;
+  outputItemId?: number;
   baseRawItemName?: string;
   baseRawItemUomSymbol?: string;
   uomId?: number;

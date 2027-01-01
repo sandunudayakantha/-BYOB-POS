@@ -36,6 +36,8 @@ class UserResponse(UserBase):
     role_id: int | None = None
     role_name: str | None = None
     permissions: list[str] = Field(default_factory=list)
+    branch_ids: list[int] = Field(default_factory=list)
+    branch_names: list[str] = Field(default_factory=list)
     status: str
     restaurant_id: int | None = None
 
