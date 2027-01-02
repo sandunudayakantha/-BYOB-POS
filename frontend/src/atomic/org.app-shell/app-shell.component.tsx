@@ -211,7 +211,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           sidebarCollapsed ? 'md:ml-0' : 'md:ml-[270px]'
         }`}
       >
-        <div className="p-6">{children}</div>
+        <div className="p-2.5 sm:p-6">{children}</div>
       </main>
     </div>
   );

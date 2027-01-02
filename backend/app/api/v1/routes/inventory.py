@@ -8,6 +8,7 @@ from app.models.user import User
 from app.schemas.common import APIResponse, PaginatedData
 from app.schemas.inventory import (
     BarDispenseRuleCreate,
+    BarDispenseRuleGenerateItemsRequest,
     BarDispenseRuleResponse,
     BarDispenseRuleUpdate,
     InventoryItemCreate,
@@ -483,4 +484,18 @@ def delete_bar_dispense_rule(
 ):
     inventory_service.delete_bar_dispense_rule(db, rule_id)
     return APIResponse(data=None, message="Global bar dispense rule deleted successfully")
+
+
+@router.post("/bar-rules/{rule_id}/generate-pos-items", response_model=APIResponse[dict])
+def generate_pos_shot_items_from_rule(
+    rule_id: int,
+    payload: BarDispenseRuleGenerateItemsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_inventory_manage),
+):
+    result = inventory_service.generate_pos_shot_items_from_rule(db, rule_id, payload)
+    return APIResponse(
+        data=result,
+        message=f"Synced {result['created_count'] + result['updated_count']} POS shot item(s)",
+    )
 

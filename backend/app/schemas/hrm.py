@@ -4,6 +4,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 # ----------------- Shifts -----------------
+class HrmShiftTimeSegment(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    start_time: time
+    end_time: time
+
+
 class HrmShiftCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -11,6 +18,7 @@ class HrmShiftCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     start_time: time
     end_time: time
+    time_segments: Optional[list[HrmShiftTimeSegment]] = None
     break_minutes: int = Field(default=0, ge=0, le=300)
     color: str = Field(default="#3B82F6", max_length=30)
     is_active: bool = True
@@ -23,9 +31,16 @@ class HrmShiftUpdate(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     start_time: Optional[time] = None
     end_time: Optional[time] = None
+    time_segments: Optional[list[HrmShiftTimeSegment]] = None
     break_minutes: Optional[int] = Field(default=None, ge=0, le=300)
     color: Optional[str] = Field(default=None, max_length=30)
     is_active: Optional[bool] = None
+
+
+class HrmShiftSegmentResponse(BaseModel):
+    start_time: str
+    end_time: str
+    ends_next_day: bool = False
 
 
 class HrmShiftResponse(BaseModel):
@@ -35,6 +50,9 @@ class HrmShiftResponse(BaseModel):
     name: str
     start_time: str
     end_time: str
+    time_segments: list[HrmShiftSegmentResponse] = Field(default_factory=list)
+    display_time: str = ""
+    total_minutes: int = 0
     break_minutes: int
     color: str
     is_active: bool

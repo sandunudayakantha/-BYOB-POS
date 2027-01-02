@@ -1,4 +1,4 @@
-export type ItemType = 'RAW_MATERIAL' | 'SEMI_PROCESSED' | 'PACKAGING' | 'FINISHED_GOOD' | 'DIRECT_RESALE' | 'BAR_BEVERAGE';
+export type ItemType = 'RAW_MATERIAL' | 'PREPARED_ITEM' | 'SEMI_PROCESSED' | 'PACKAGING' | 'FINISHED_GOOD' | 'DIRECT_RESALE' | 'BAR_BEVERAGE';
 export type BatchStatus = 'ACTIVE' | 'DEPLETED' | 'EXPIRED';
 
 export interface BottleBreakdownModel {

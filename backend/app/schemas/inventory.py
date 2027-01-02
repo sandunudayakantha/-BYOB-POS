@@ -409,3 +409,20 @@ class BarDispenseRuleResponse(BarDispenseRuleBase):
     fallback_bottle_breakdown: Optional[BottleBreakdownSchema] = None
     created_at: Union[datetime, str]
 
+
+class BarShotItemInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(..., min_length=1, max_length=120)
+    volume_ml: Decimal = Field(..., gt=0)
+    price: Optional[Decimal] = Field(default=None, ge=0)
+
+
+class BarDispenseRuleGenerateItemsRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    category_id: Optional[int] = Field(default=None, gt=0)
+    menu_id: Optional[int] = Field(default=None, gt=0)
+    print_stations: list[str] = Field(default_factory=list)
+    shots: list[BarShotItemInput] = Field(..., min_length=1)
+

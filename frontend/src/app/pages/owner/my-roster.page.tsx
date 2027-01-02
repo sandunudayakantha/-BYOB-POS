@@ -29,6 +29,10 @@ import {
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import type { DayPortion, HrmRosterEntryModel } from '@/app/models/hrm.model';
+import {
+  RosterMatrixTable,
+  type RosterMatrixStaffRow,
+} from '@/app/components/hrm/roster-matrix-table.component';
 
 function currentMonthStr(): string {
   const d = new Date();
@@ -178,14 +182,17 @@ export function MyRosterPage() {
     return m;
   }, [bundle]);
 
-  const teamGroupedByDate = useMemo(() => {
-    const map = new Map<string, HrmRosterEntryModel[]>();
+  const teamStaffRows = useMemo<RosterMatrixStaffRow[]>(() => {
+    const map = new Map<number, RosterMatrixStaffRow>();
     (bundle?.teamSchedule || []).forEach((e) => {
-      const list = map.get(e.rosterDate) || [];
-      list.push(e);
-      map.set(e.rosterDate, list);
+      if (!map.has(e.userId)) {
+        map.set(e.userId, {
+          userId: e.userId,
+          userName: e.userName,
+        });
+      }
     });
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
+    return Array.from(map.values()).sort((a, b) => a.userName.localeCompare(b.userName));
   }, [bundle]);
 
   const monthStatus = bundle?.monthlyRoster?.status || 'NOT_OPEN';
@@ -322,14 +329,14 @@ export function MyRosterPage() {
             variant="secondary"
             onClick={() => setMonthYear(shiftMonth(monthYear, 1))}
             aria-label="Next Month"
-            className="h-10 w-10 rounded-xl"
+            className="h-8 w-8 rounded-lg sm:h-10 sm:w-10 sm:rounded-xl"
           >
-            <ChevronRightIcon className="h-5 w-5" />
+            <ChevronRightIcon className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         </div>
 
         {isOpenForMarking && bundle?.monthlyRoster?.submissionDeadline && (
-          <p className="mt-3 rounded-lg bg-info/10 px-3 py-2 text-center text-xs font-medium text-info">
+          <p className="mt-2 rounded-lg bg-info/10 px-2.5 py-1.5 text-center text-[11px] font-medium text-info sm:mt-3 sm:px-3 sm:py-2 sm:text-xs">
             Roster open — mark your off days before{' '}
             <strong>{bundle.monthlyRoster.submissionDeadline}</strong>
           </p>
@@ -337,7 +344,7 @@ export function MyRosterPage() {
 
         {/* Quick-Access Pills for Open / Locked / Published Months */}
         {visibleMonths.length > 0 && (
-          <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5">
+          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:mt-3">
             {visibleMonths.map((vm) => {
               const active = vm.monthYear === monthYear;
               return (
@@ -346,7 +353,7 @@ export function MyRosterPage() {
                   size="sm"
                   variant={active ? 'primary' : 'outline'}
                   onClick={() => setMonthYear(vm.monthYear)}
-                  className="shrink-0 whitespace-nowrap text-xs"
+                  className="shrink-0 whitespace-nowrap px-2.5 py-1 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs"
                 >
                   {vm.monthYear} · {vm.status}
                 </Button>
@@ -356,32 +363,32 @@ export function MyRosterPage() {
         )}
       </div>
 
-      {/* Horizontal Scrollable Quota Strip */}
+      {/* Compact Mobile-First Quota Strip */}
       {bundle && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1">
-          <div className="min-w-[130px] shrink-0 rounded-xl border border-theme bg-surface p-3">
-            <div className="text-[11px] font-medium text-ink-muted">Monthly Offs</div>
-            <div className="mt-1 text-lg font-bold text-ink">
+        <div className="grid grid-cols-3 gap-1.5 sm:flex sm:gap-2.5 sm:overflow-x-auto sm:pb-1">
+          <div className="rounded-lg border border-theme bg-surface px-2.5 py-2 sm:min-w-[130px] sm:shrink-0 sm:rounded-xl sm:p-3">
+            <div className="truncate text-[9px] font-medium text-ink-muted sm:text-[11px]">Monthly Offs</div>
+            <div className="mt-0.5 text-sm font-bold text-ink sm:mt-1 sm:text-lg">
               {bundle.monthlyOffUsed}
-              <span className="text-sm font-normal text-ink-muted"> / {bundle.monthlyOffAllowed}</span>
+              <span className="text-[11px] font-normal text-ink-muted sm:text-sm"> / {bundle.monthlyOffAllowed}</span>
             </div>
           </div>
           {bundle.quotas.map((q) => (
             <div
               key={q.holidayTypeId}
-              className="min-w-[135px] shrink-0 rounded-xl border border-theme bg-surface p-3"
+              className="rounded-lg border border-theme bg-surface px-2.5 py-2 sm:min-w-[135px] sm:shrink-0 sm:rounded-xl sm:p-3"
             >
-              <div className="truncate text-[11px] font-medium text-ink-muted">
+              <div className="truncate text-[9px] font-medium text-ink-muted sm:text-[11px]">
                 {q.holidayTypeName}
               </div>
-              <div className="mt-1 text-base font-bold text-ink">
+              <div className="mt-0.5 text-sm font-bold text-ink sm:mt-1 sm:text-base">
                 {q.monthlyUsed}
                 {q.monthlyAllowed > 0 && (
-                  <span className="text-xs font-normal text-ink-muted"> / {q.monthlyAllowed} mo</span>
+                  <span className="text-[10px] font-normal text-ink-muted sm:text-xs"> / {q.monthlyAllowed} mo</span>
                 )}
               </div>
               {q.maxConsecutiveDays && (
-                <div className="text-[10px] text-ink-muted">Max {q.maxConsecutiveDays} in a row</div>
+                <div className="text-[9px] text-ink-muted sm:text-[10px]">Max {q.maxConsecutiveDays} row</div>
               )}
             </div>
           ))}
@@ -389,32 +396,32 @@ export function MyRosterPage() {
       )}
 
       {/* Thumb-Friendly Segmented Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-theme bg-surface-subtle p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-theme bg-surface-subtle p-1">
         <Button
           size="sm"
           variant={activeTab === 'own' ? 'primary' : 'ghost'}
           onClick={() => setActiveTab('own')}
-          className="w-full py-2.5 text-xs"
+          className="w-full whitespace-nowrap px-1.5 py-2 text-[11px] sm:px-3 sm:py-2.5 sm:text-xs"
         >
-          <CalendarDaysIcon className="mr-1 h-4 w-4" />
+          <CalendarDaysIcon className="mr-1 h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
           My Roster
         </Button>
         <Button
           size="sm"
           variant={activeTab === 'team' ? 'primary' : 'ghost'}
           onClick={() => setActiveTab('team')}
-          className="w-full py-2.5 text-xs"
+          className="w-full whitespace-nowrap px-1.5 py-2 text-[11px] sm:px-3 sm:py-2.5 sm:text-xs"
         >
-          <UsersIcon className="mr-1 h-4 w-4" />
+          <UsersIcon className="mr-1 h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
           Team
         </Button>
         <Button
           size="sm"
           variant={activeTab === 'swaps' ? 'primary' : 'ghost'}
           onClick={() => setActiveTab('swaps')}
-          className="w-full py-2.5 text-xs"
+          className="w-full whitespace-nowrap px-1.5 py-2 text-[11px] sm:px-3 sm:py-2.5 sm:text-xs"
         >
-          <ArrowsRightLeftIcon className="mr-1 h-4 w-4" />
+          <ArrowsRightLeftIcon className="mr-1 h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
           Swaps{incomingPendingCount > 0 ? ` (${incomingPendingCount})` : ''}
         </Button>
       </div>
@@ -446,9 +453,9 @@ export function MyRosterPage() {
               </div>
 
               {/* 7-column Interactive Calendar Grid */}
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              <div className="grid grid-cols-7 gap-0.5 sm:gap-1.5">
                 {Array.from({ length: leadingEmptyDays }).map((_, i) => (
-                  <div key={`empty-${i}`} className="min-h-[58px] sm:min-h-[68px]" />
+                  <div key={`empty-${i}`} className="min-h-[46px] sm:min-h-[68px]" />
                 ))}
 
                 {monthDates.map((dateStr) => {
@@ -463,18 +470,18 @@ export function MyRosterPage() {
                   if (isPublished && entry) {
                     if (entry.entryKind === 'OFF') {
                       cellStyle = 'border-warning/50 bg-warning/15 text-ink';
-                      subLabel = entry.holidayTypeName || 'OFF';
+                      subLabel = (entry.holidayTypeName || 'OFF').slice(0, 4).toUpperCase();
                     } else {
                       cellStyle = 'border-success/50 bg-success/15 text-ink';
-                      subLabel = entry.shiftName || 'Shift';
+                      subLabel = (entry.shiftName || 'SHF').slice(0, 3).toUpperCase();
                     }
                   } else if (req) {
                     if (req.requestKind === 'OFF') {
                       cellStyle = 'border-warning/60 bg-warning/15 text-ink';
-                      subLabel = req.holidayTypeName || 'OFF';
+                      subLabel = (req.holidayTypeName || 'OFF').slice(0, 4).toUpperCase();
                     } else {
                       cellStyle = 'border-info/60 bg-info/15 text-ink';
-                      subLabel = req.shiftName || 'Pref';
+                      subLabel = (req.shiftName || 'PREF').slice(0, 3).toUpperCase();
                     }
                   } else if (isPast) {
                     cellStyle = 'border-theme/50 bg-surface-subtle/20 text-ink-muted opacity-60';
@@ -501,12 +508,12 @@ export function MyRosterPage() {
                           openSwapModal(dateStr);
                         }
                       }}
-                      className={`flex min-h-[58px] w-full flex-col items-center justify-between rounded-xl border p-1.5 text-center transition sm:min-h-[68px] ${cellStyle} ${
+                      className={`flex min-h-[46px] w-full flex-col items-center justify-between rounded-lg border px-0.5 py-1 text-center transition sm:min-h-[68px] sm:rounded-xl sm:p-1.5 ${cellStyle} ${
                         isToday ? 'ring-2 ring-primary' : ''
                       }`}
                     >
-                      <span className="text-xs font-bold sm:text-sm">{dayNum}</span>
-                      <span className="w-full truncate text-[9px] font-semibold leading-tight sm:text-[10px]">
+                      <span className="text-[11px] font-bold leading-none sm:text-sm">{dayNum}</span>
+                      <span className="w-full truncate text-[8px] font-bold leading-none tracking-tight sm:text-[10px]">
                         {subLabel || (isOpenForMarking && !isPast ? '+' : '')}
                       </span>
                     </Button>
@@ -515,7 +522,7 @@ export function MyRosterPage() {
               </div>
 
               {/* Compact Legend & Hint */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-theme pt-2.5 text-[11px] text-ink-muted">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-theme pt-2 text-[10px] text-ink-muted sm:mt-3 sm:pt-2.5 sm:text-[11px]">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2.5 w-2.5 rounded-sm bg-warning/50" /> OFF
@@ -544,28 +551,18 @@ export function MyRosterPage() {
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center text-sm text-ink-muted">
               Team schedule will appear once admin publishes {monthLabel(monthYear)}.
             </div>
-          ) : teamGroupedByDate.length === 0 ? (
+          ) : (bundle?.teamSchedule || []).length === 0 ? (
             <div className="rounded-2xl border border-theme bg-surface p-6 text-center text-sm text-ink-muted">
               No team entries published yet.
             </div>
           ) : (
-            teamGroupedByDate.map(([dateStr, items]) => (
-              <div key={dateStr} className="rounded-xl border border-theme bg-surface p-3.5">
-                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  {shortDay(dateStr)}
-                </div>
-                <div className="space-y-1.5">
-                  {items.map((e) => (
-                    <div key={e.id} className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-ink">{e.userName}</span>
-                      <Badge variant={e.entryKind === 'OFF' ? 'warning' : 'success'} size="sm">
-                        {e.entryKind === 'OFF' ? e.holidayTypeName || 'OFF' : e.shiftName || 'SHIFT'}
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))
+            <RosterMatrixTable
+              monthYear={monthYear}
+              staff={teamStaffRows}
+              entries={bundle?.teamSchedule || []}
+              shifts={bundle?.shifts || []}
+              editable={false}
+            />
           )}
         </div>
       ) : (

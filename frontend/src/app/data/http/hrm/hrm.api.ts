@@ -14,13 +14,27 @@ function unwrap<T = any>(res: any): T {
 }
 
 function mapShift(raw: any): HrmShiftModel {
+  const startTime = raw?.start_time || '';
+  const endTime = raw?.end_time || '';
+  const timeSegments = Array.isArray(raw?.time_segments) && raw.time_segments.length > 0
+    ? raw.time_segments.map((seg: any) => ({
+        startTime: seg?.start_time || '',
+        endTime: seg?.end_time || '',
+        endsNextDay: Boolean(seg?.ends_next_day),
+      }))
+    : startTime && endTime
+      ? [{ startTime, endTime, endsNextDay: endTime <= startTime }]
+      : [];
   return {
     id: Number(raw?.id || 0),
     restaurantId: Number(raw?.restaurant_id || 0),
     branchId: raw?.branch_id ?? null,
     name: raw?.name || '',
-    startTime: raw?.start_time || '',
-    endTime: raw?.end_time || '',
+    startTime,
+    endTime,
+    timeSegments,
+    displayTime: raw?.display_time || `${startTime}–${endTime}`,
+    totalMinutes: Number(raw?.total_minutes || 0),
     breakMinutes: Number(raw?.break_minutes || 0),
     color: raw?.color || '#3B82F6',
     isActive: Boolean(raw?.is_active ?? true),
@@ -102,6 +116,7 @@ export async function createShiftApi(payload: {
   name: string;
   startTime: string;
   endTime: string;
+  timeSegments?: Array<{ startTime: string; endTime: string }>;
   breakMinutes: number;
   color?: string;
 }): Promise<HrmShiftModel> {
@@ -110,6 +125,14 @@ export async function createShiftApi(payload: {
     name: payload.name,
     start_time: payload.startTime,
     end_time: payload.endTime,
+    ...(payload.timeSegments && payload.timeSegments.length > 0
+      ? {
+          time_segments: payload.timeSegments.map((s) => ({
+            start_time: s.startTime,
+            end_time: s.endTime,
+          })),
+        }
+      : {}),
     break_minutes: payload.breakMinutes,
     ...(payload.color ? { color: payload.color } : {}),
   });
@@ -122,6 +145,7 @@ export async function updateShiftApi(
     name: string;
     startTime: string;
     endTime: string;
+    timeSegments: Array<{ startTime: string; endTime: string }>;
     breakMinutes: number;
     color: string;
     isActive: boolean;
@@ -131,6 +155,14 @@ export async function updateShiftApi(
     ...(payload.name !== undefined ? { name: payload.name } : {}),
     ...(payload.startTime !== undefined ? { start_time: payload.startTime } : {}),
     ...(payload.endTime !== undefined ? { end_time: payload.endTime } : {}),
+    ...(payload.timeSegments !== undefined
+      ? {
+          time_segments: payload.timeSegments.map((s) => ({
+            start_time: s.startTime,
+            end_time: s.endTime,
+          })),
+        }
+      : {}),
     ...(payload.breakMinutes !== undefined ? { break_minutes: payload.breakMinutes } : {}),
     ...(payload.color !== undefined ? { color: payload.color } : {}),
     ...(payload.isActive !== undefined ? { is_active: payload.isActive } : {}),

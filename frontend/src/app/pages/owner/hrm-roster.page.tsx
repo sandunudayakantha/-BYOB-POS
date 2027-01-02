@@ -53,11 +53,19 @@ function addDays(d: Date, days: number): Date {
   return copy;
 }
 
-export function HrmRosterPage() {
+export interface HrmRosterPageProps {
+  embedded?: boolean;
+  initialTab?: 'roster' | 'shifts' | 'policies' | 'holidays';
+}
+
+export function HrmRosterPage({
+  embedded = false,
+  initialTab = 'roster',
+}: HrmRosterPageProps = {}) {
   const { activeBranch } = useBranch();
   const branchId = Number(activeBranch?._id || activeBranch?.id || 0) || null;
 
-  const [activeTab, setActiveTab] = useState<'roster' | 'shifts' | 'policies' | 'holidays'>('roster');
+  const [activeTab, setActiveTab] = useState<'roster' | 'shifts' | 'policies' | 'holidays'>(initialTab);
   const [weekStart, setWeekStart] = useState<Date>(() => getMonday(new Date()));
   const [staffSearch, setStaffSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -141,6 +149,7 @@ export function HrmRosterPage() {
     startTime: '08:00',
     endTime: '16:00',
     breakMinutes: '30',
+    timeSegments: [{ startTime: '08:00', endTime: '16:00' }],
   });
 
   // Policy Modal State
@@ -257,14 +266,29 @@ export function HrmRosterPage() {
     }
   };
 
+  const calcSegmentMins = (st: string, et: string): { mins: number; nextDay: boolean } => {
+    const [sh = 0, sm = 0] = (st || '00:00').split(':').map(Number);
+    const [eh = 0, em = 0] = (et || '00:00').split(':').map(Number);
+    const startM = sh * 60 + sm;
+    let endM = eh * 60 + em;
+    const nextDay = endM <= startM;
+    if (nextDay) endM += 24 * 60;
+    return { mins: Math.max(0, endM - startM), nextDay };
+  };
+
   const openShiftModal = (s: HrmShiftModel | null = null) => {
     setEditingShift(s);
     if (s) {
+      const segs =
+        s.timeSegments && s.timeSegments.length > 0
+          ? s.timeSegments.map((seg) => ({ startTime: seg.startTime, endTime: seg.endTime }))
+          : [{ startTime: s.startTime, endTime: s.endTime }];
       setShiftForm({
         name: s.name,
-        startTime: s.startTime,
-        endTime: s.endTime,
+        startTime: segs[0].startTime,
+        endTime: segs[segs.length - 1].endTime,
         breakMinutes: String(s.breakMinutes),
+        timeSegments: segs,
       });
     } else {
       setShiftForm({
@@ -272,6 +296,7 @@ export function HrmRosterPage() {
         startTime: '08:00',
         endTime: '16:00',
         breakMinutes: '30',
+        timeSegments: [{ startTime: '08:00', endTime: '16:00' }],
       });
     }
     setShiftModalOpen(true);
@@ -282,14 +307,22 @@ export function HrmRosterPage() {
       toast.error('Shift name is required');
       return;
     }
+    const validSegs = shiftForm.timeSegments.filter((seg) => seg.startTime && seg.endTime);
+    if (validSegs.length === 0) {
+      toast.error('Add at least one time range');
+      return;
+    }
+    const firstStart = validSegs[0].startTime;
+    const lastEnd = validSegs[validSegs.length - 1].endTime;
     try {
       if (editingShift) {
         await updateShift({
           id: editingShift.id,
           payload: {
             name: shiftForm.name.trim(),
-            startTime: shiftForm.startTime,
-            endTime: shiftForm.endTime,
+            startTime: firstStart,
+            endTime: lastEnd,
+            timeSegments: validSegs,
             breakMinutes: Number(shiftForm.breakMinutes || 0),
           },
         });
@@ -298,8 +331,9 @@ export function HrmRosterPage() {
         await createShift({
           branchId,
           name: shiftForm.name.trim(),
-          startTime: shiftForm.startTime,
-          endTime: shiftForm.endTime,
+          startTime: firstStart,
+          endTime: lastEnd,
+          timeSegments: validSegs,
           breakMinutes: Number(shiftForm.breakMinutes || 0),
         });
         toast.success('Shift created');
@@ -449,9 +483,21 @@ export function HrmRosterPage() {
       key: 'time',
       header: 'Time Period',
       render: (s) => (
-        <Badge variant="info" size="sm">
-          {s.startTime} – {s.endTime}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="info" size="sm">
+            {s.displayTime || `${s.startTime} – ${s.endTime}`}
+          </Badge>
+          {s.timeSegments && s.timeSegments.length > 1 && (
+            <Badge variant="warning" size="sm">
+              Split ({s.timeSegments.length})
+            </Badge>
+          )}
+          {s.totalMinutes > 0 && (
+            <span className="text-[11px] text-ink-muted">
+              {(s.totalMinutes / 60).toFixed(1)}h net
+            </span>
+          )}
+        </div>
       ),
     },
     {
@@ -629,23 +675,40 @@ export function HrmRosterPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="HRM & Roster Management"
-        badge={activeBranch?.name}
-        subtitle="Define shifts, role off-day quotas, holiday types (full & half day), and manage weekly staff rosters."
-        actions={
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-ink-muted">
+            Configure shifts (including split & overnight shifts), role off-day quotas, and holiday types.
+          </p>
           <Tabs
             activeKey={activeTab}
             onChange={(k) => setActiveTab(k as any)}
             items={[
-              { key: 'roster', label: 'Weekly Roster', icon: CalendarDaysIcon },
               { key: 'shifts', label: `Shifts (${shifts.length})`, icon: ClockIcon },
               { key: 'policies', label: 'Role Rules & Quotas', icon: ShieldCheckIcon },
               { key: 'holidays', label: `Holiday Types (${holidayTypes.length})`, icon: SunIcon },
             ]}
           />
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title="HRM & Roster Management"
+          badge={activeBranch?.name}
+          subtitle="Define shifts, role off-day quotas, holiday types (full & half day), and manage weekly staff rosters."
+          actions={
+            <Tabs
+              activeKey={activeTab}
+              onChange={(k) => setActiveTab(k as any)}
+              items={[
+                { key: 'roster', label: 'Weekly Roster', icon: CalendarDaysIcon },
+                { key: 'shifts', label: `Shifts (${shifts.length})`, icon: ClockIcon },
+                { key: 'policies', label: 'Role Rules & Quotas', icon: ShieldCheckIcon },
+                { key: 'holidays', label: `Holiday Types (${holidayTypes.length})`, icon: SunIcon },
+              ]}
+            />
+          }
+        />
+      )}
 
       {activeTab === 'roster' && (
         <div className="space-y-4">
@@ -961,26 +1024,124 @@ export function HrmRosterPage() {
             value={shiftForm.name}
             onChange={(e) => setShiftForm((p) => ({ ...p, name: e.target.value }))}
           />
-          <div className="grid grid-cols-3 gap-3">
-            <Input
-              label="Start Time"
-              type="time"
-              value={shiftForm.startTime}
-              onChange={(e) => setShiftForm((p) => ({ ...p, startTime: e.target.value }))}
-            />
-            <Input
-              label="End Time"
-              type="time"
-              value={shiftForm.endTime}
-              onChange={(e) => setShiftForm((p) => ({ ...p, endTime: e.target.value }))}
-            />
-            <Input
-              label="Break (mins)"
-              type="number"
-              min={0}
-              value={shiftForm.breakMinutes}
-              onChange={(e) => setShiftForm((p) => ({ ...p, breakMinutes: e.target.value }))}
-            />
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                Time Ranges ({shiftForm.timeSegments.length})
+              </span>
+              <Button
+                type="button"
+                variant="soft-primary"
+                size="sm"
+                onClick={() =>
+                  setShiftForm((p) => ({
+                    ...p,
+                    timeSegments: [...p.timeSegments, { startTime: '15:00', endTime: '23:00' }],
+                  }))
+                }
+              >
+                <PlusIcon className="w-3.5 h-3.5 mr-1" />
+                Add Time Range
+              </Button>
+            </div>
+
+            {shiftForm.timeSegments.map((seg, idx) => {
+              const { mins, nextDay } = calcSegmentMins(seg.startTime, seg.endTime);
+              return (
+                <div
+                  key={idx}
+                  className="p-2.5 rounded-xl border border-theme bg-surface-subtle space-y-1.5"
+                >
+                  <div className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <Input
+                        label={shiftForm.timeSegments.length > 1 ? `Session ${idx + 1} Start` : 'Start Time'}
+                        type="time"
+                        value={seg.startTime}
+                        onChange={(e) =>
+                          setShiftForm((p) => ({
+                            ...p,
+                            timeSegments: p.timeSegments.map((s, i) =>
+                              i === idx ? { ...s, startTime: e.target.value } : s
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Input
+                        label={shiftForm.timeSegments.length > 1 ? `Session ${idx + 1} End` : 'End Time'}
+                        type="time"
+                        value={seg.endTime}
+                        onChange={(e) =>
+                          setShiftForm((p) => ({
+                            ...p,
+                            timeSegments: p.timeSegments.map((s, i) =>
+                              i === idx ? { ...s, endTime: e.target.value } : s
+                            ),
+                          }))
+                        }
+                      />
+                    </div>
+                    {shiftForm.timeSegments.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="border border-danger-border text-danger hover:bg-danger-bg mb-0.5"
+                        onClick={() =>
+                          setShiftForm((p) => ({
+                            ...p,
+                            timeSegments: p.timeSegments.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        title="Remove time range"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+                    <span>Duration: {(mins / 60).toFixed(1)}h</span>
+                    {nextDay && (
+                      <Badge variant="warning" size="sm">
+                        Ends Next Day (+1d)
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <div className="w-40">
+              <Input
+                label="Break (mins)"
+                type="number"
+                min={0}
+                value={shiftForm.breakMinutes}
+                onChange={(e) => setShiftForm((p) => ({ ...p, breakMinutes: e.target.value }))}
+              />
+            </div>
+            <div className="text-right text-xs text-ink-muted pb-2">
+              {(() => {
+                const gross = shiftForm.timeSegments.reduce(
+                  (acc, seg) => acc + calcSegmentMins(seg.startTime, seg.endTime).mins,
+                  0
+                );
+                const net = Math.max(0, gross - Number(shiftForm.breakMinutes || 0));
+                return (
+                  <span>
+                    Net Working Hours:{' '}
+                    <strong className="text-ink">{(net / 60).toFixed(1)}h</strong>
+                    {shiftForm.timeSegments.length > 1 && (
+                      <span className="block text-[10px]">Gaps between sessions excluded</span>
+                    )}
+                  </span>
+                );
+              })()}
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setShiftModalOpen(false)}>

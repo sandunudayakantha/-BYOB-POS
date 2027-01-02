@@ -8,7 +8,7 @@ import {
 import { Modal } from '@/atomic/obj.modal';
 import { Button } from '@/atomic/atm.button';
 
-export type ConfirmDialogVariant = 'danger' | 'warning';
+export type ConfirmDialogVariant = 'danger' | 'warning' | 'primary';
 export type ConfirmDialogPhase = 'confirm' | 'loading' | 'success' | 'error';
 
 export interface ConfirmDialogProps {

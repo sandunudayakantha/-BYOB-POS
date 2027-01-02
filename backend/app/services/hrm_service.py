@@ -48,7 +48,51 @@ class HrmService:
         raise AuthorizationException("Restaurant context is required for HRM operations")
 
     @staticmethod
-    def _to_shift_response(s: HrmShift) -> HrmShiftResponse:
+    def _extract_segments(s: HrmShift) -> list[dict]:
+        raw = getattr(s, "time_segments", None) or []
+        if isinstance(raw, list) and len(raw) > 0:
+            cleaned: list[dict] = []
+            for seg in raw:
+                st = str(seg.get("start_time", ""))[:5]
+                et = str(seg.get("end_time", ""))[:5]
+                if st and et:
+                    cleaned.append({"start_time": st, "end_time": et})
+            if cleaned:
+                return cleaned
+        return [{"start_time": s.start_time.strftime("%H:%M"), "end_time": s.end_time.strftime("%H:%M")}]
+
+    @staticmethod
+    def _segment_minutes(st: str, et: str) -> tuple[int, bool]:
+        sh, sm = map(int, st.split(":")[:2])
+        eh, em = map(int, et.split(":")[:2])
+        start_m = sh * 60 + sm
+        end_m = eh * 60 + em
+        ends_next_day = end_m <= start_m
+        if ends_next_day:
+            end_m += 24 * 60
+        return end_m - start_m, ends_next_day
+
+    @classmethod
+    def _format_shift_segments(cls, s: HrmShift) -> tuple[list[dict], str, int]:
+        raw_segs = cls._extract_segments(s)
+        formatted: list[dict] = []
+        parts: list[str] = []
+        gross_minutes = 0
+        for seg in raw_segs:
+            mins, next_day = cls._segment_minutes(seg["start_time"], seg["end_time"])
+            gross_minutes += mins
+            formatted.append({
+                "start_time": seg["start_time"],
+                "end_time": seg["end_time"],
+                "ends_next_day": next_day,
+            })
+            parts.append(f"{seg['start_time']}–{seg['end_time']}{' (+1d)' if next_day else ''}")
+        net_minutes = max(0, gross_minutes - int(s.break_minutes or 0))
+        return formatted, " & ".join(parts), net_minutes
+
+    @classmethod
+    def _to_shift_response(cls, s: HrmShift) -> HrmShiftResponse:
+        segs, display_time, total_minutes = cls._format_shift_segments(s)
         return HrmShiftResponse(
             id=s.id,
             restaurant_id=s.restaurant_id,
@@ -56,18 +100,17 @@ class HrmService:
             name=s.name,
             start_time=s.start_time.strftime("%H:%M"),
             end_time=s.end_time.strftime("%H:%M"),
+            time_segments=segs,
+            display_time=display_time,
+            total_minutes=total_minutes,
             break_minutes=s.break_minutes,
             color=s.color,
             is_active=s.is_active,
         )
 
-    @staticmethod
-    def _to_roster_response(e: HrmRosterEntry) -> HrmRosterEntryResponse:
-        shift_time = (
-            f"{e.shift.start_time.strftime('%H:%M')}–{e.shift.end_time.strftime('%H:%M')}"
-            if e.shift
-            else None
-        )
+    @classmethod
+    def _to_roster_response(cls, e: HrmRosterEntry) -> HrmRosterEntryResponse:
+        shift_time = cls._format_shift_segments(e.shift)[1] if e.shift else None
         return HrmRosterEntryResponse(
             id=e.id,
             user_id=e.user_id,
@@ -100,12 +143,33 @@ class HrmService:
 
     def create_shift(self, db: Session, user: User, payload: HrmShiftCreate) -> HrmShiftResponse:
         rest_id = self._resolve_restaurant_id(user)
+        if payload.time_segments:
+            seg_dicts = [
+                {
+                    "start_time": seg.start_time.strftime("%H:%M"),
+                    "end_time": seg.end_time.strftime("%H:%M"),
+                }
+                for seg in payload.time_segments
+            ]
+            first_start = payload.time_segments[0].start_time
+            last_end = payload.time_segments[-1].end_time
+        else:
+            seg_dicts = [
+                {
+                    "start_time": payload.start_time.strftime("%H:%M"),
+                    "end_time": payload.end_time.strftime("%H:%M"),
+                }
+            ]
+            first_start = payload.start_time
+            last_end = payload.end_time
+
         s = HrmShift(
             restaurant_id=rest_id,
             branch_id=payload.branch_id,
             name=payload.name.strip(),
-            start_time=payload.start_time,
-            end_time=payload.end_time,
+            start_time=first_start,
+            end_time=last_end,
+            time_segments=seg_dicts,
             break_minutes=payload.break_minutes,
             color=payload.color,
             is_active=payload.is_active,
@@ -124,10 +188,32 @@ class HrmService:
         )
         if not s:
             raise NotFoundException("Shift not found")
-        for field in ("branch_id", "name", "start_time", "end_time", "break_minutes", "color", "is_active"):
+        if payload.time_segments is not None and len(payload.time_segments) > 0:
+            s.time_segments = [
+                {
+                    "start_time": seg.start_time.strftime("%H:%M"),
+                    "end_time": seg.end_time.strftime("%H:%M"),
+                }
+                for seg in payload.time_segments
+            ]
+            s.start_time = payload.time_segments[0].start_time
+            s.end_time = payload.time_segments[-1].end_time
+        for field in ("branch_id", "name", "break_minutes", "color", "is_active"):
             val = getattr(payload, field)
             if val is not None:
                 setattr(s, field, val.strip() if isinstance(val, str) else val)
+        if payload.time_segments is None:
+            if payload.start_time is not None:
+                s.start_time = payload.start_time
+            if payload.end_time is not None:
+                s.end_time = payload.end_time
+            if payload.start_time is not None or payload.end_time is not None:
+                s.time_segments = [
+                    {
+                        "start_time": s.start_time.strftime("%H:%M"),
+                        "end_time": s.end_time.strftime("%H:%M"),
+                    }
+                ]
         db.commit()
         db.refresh(s)
         return self._to_shift_response(s)

@@ -25,7 +25,9 @@ import {
   ArrowDownTrayIcon,
   TagIcon,
   CheckCircleIcon,
+  ListBulletIcon,
 } from '@heroicons/react/24/outline';
+import { PosDailySalesModal } from '@/app/components/finance/pos-daily-sales-modal.component';
 import type {
   DailyProfitPointModel,
   FinanceEntryModel,
@@ -51,6 +53,7 @@ function fmtMoney(n: number): string {
 export const FinancePage: React.FC = () => {
   const { activeBranch } = useBranch();
   const selectedBranchId = activeBranch ? Number(activeBranch._id || activeBranch.id) : null;
+  const [posSalesModalEntry, setPosSalesModalEntry] = useState<FinanceEntryModel | null>(null);
 
   const today = useMemo(() => new Date(), []);
   const monthStart = useMemo(() => new Date(today.getFullYear(), today.getMonth(), 1), [today]);
@@ -420,6 +423,18 @@ export const FinancePage: React.FC = () => {
       align: 'right',
       render: (e) => (
         <div className="flex justify-end gap-1.5">
+          {(e.categoryName === 'POS Sales' || e.title.startsWith('POS Daily Sales')) && (
+            <Button
+              variant="soft-primary"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => setPosSalesModalEntry(e)}
+              title="View individual POS bills for this day"
+            >
+              <ListBulletIcon className="w-3.5 h-3.5 mr-1" />
+              View Bills
+            </Button>
+          )}
           {e.paymentStatus !== 'PAID' && (
             <Button
               variant="primary"
@@ -1128,6 +1143,14 @@ export const FinancePage: React.FC = () => {
           </div>
         </div>
       </Modal>
+      <PosDailySalesModal
+        isOpen={Boolean(posSalesModalEntry)}
+        onClose={() => setPosSalesModalEntry(null)}
+        branchId={Number(posSalesModalEntry?.branchId || selectedBranchId || 0)}
+        branchName={posSalesModalEntry?.branchName || activeBranch?.name || ''}
+        date={posSalesModalEntry?.entryDate || ''}
+        paymentFilter={posSalesModalEntry?.paymentMethod || null}
+      />
       {confirmDialog}
     </div>
   );

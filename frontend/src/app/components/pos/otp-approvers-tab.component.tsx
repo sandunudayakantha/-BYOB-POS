@@ -129,7 +129,7 @@ export const OtpApproversTab: React.FC<OtpApproversTabProps> = ({
   const handleDelete = (row: OtpApproverConfigModel) => {
     confirm({
       title: 'Remove OTP Approver?',
-      description: `Remove "${row.label}" from ${branchName}'s POS OTP approver list?`,
+      message: `Remove "${row.label}" from ${branchName}'s POS OTP approver list?`,
       confirmLabel: 'Remove',
       variant: 'danger',
       onConfirm: async () => {

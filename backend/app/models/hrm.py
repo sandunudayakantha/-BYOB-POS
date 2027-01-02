@@ -1,6 +1,6 @@
 from datetime import date, time
 from decimal import Decimal
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String, Text, Time, UniqueConstraint
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, JSON, Numeric, String, Text, Time, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -19,6 +19,7 @@ class HrmShift(IntegerPrimaryKeyMixin, TimestampMixin, SoftDeleteMixin, Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     start_time: Mapped[time] = mapped_column(Time, nullable=False)
     end_time: Mapped[time] = mapped_column(Time, nullable=False)
+    time_segments: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
     break_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     color: Mapped[str] = mapped_column(String(30), default="#3B82F6", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

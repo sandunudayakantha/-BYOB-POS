@@ -1,3 +1,9 @@
+export interface HrmShiftTimeSegmentModel {
+  startTime: string;
+  endTime: string;
+  endsNextDay?: boolean;
+}
+
 export interface HrmShiftModel {
   id: number;
   restaurantId: number;
@@ -5,6 +11,9 @@ export interface HrmShiftModel {
   name: string;
   startTime: string;
   endTime: string;
+  timeSegments: HrmShiftTimeSegmentModel[];
+  displayTime: string;
+  totalMinutes: number;
   breakMinutes: number;
   color: string;
   isActive: boolean;

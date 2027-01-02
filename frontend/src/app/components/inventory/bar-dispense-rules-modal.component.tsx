@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Modal } from '@/atomic/obj.modal';
 import { useConfirmAction } from '@/atomic/obj.confirm-dialog';
 import { Input } from '@/atomic/atm.input';
 import { Select } from '@/atomic/atm.select';
+import { Checkbox } from '@/atomic/atm.checkbox';
 import { Button } from '@/atomic/atm.button';
+import { apiClient } from '@/app/core/http/api-client';
+import { PrintStationsPicker } from '@/app/components/products/print-stations-picker.component';
+import { useCategoriesUseCase } from '@/app/domain/products/use-categories.use-case';
 import type { BarDispenseRuleModel } from '@/app/models/bar-rule.model';
 import type { InventoryItemModel } from '@/app/models/inventory.model';
 import {
@@ -13,6 +18,7 @@ import {
   PencilSquareIcon,
   PlusIcon,
   CheckCircleIcon,
+  CurrencyDollarIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
 
@@ -31,6 +37,7 @@ export interface BarDispenseRulesModalProps {
 
 export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
   isOpen,
+  branchId,
   rules,
   inventoryItems,
   onClose,
@@ -40,9 +47,83 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
   isCreating,
   isUpdating,
 }) => {
+  const queryClient = useQueryClient();
+  const { categories } = useCategoriesUseCase({ branchId: String(branchId || '') });
+  const beverageCategories = categories.filter(
+    (c) => c.categoryType === 'BEVERAGE' || c.categoryType === 'BOTH'
+  );
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const { confirm, confirmDialog } = useConfirmAction();
   const [isAddingNew, setIsAddingNew] = useState(false);
+
+  // Sync POS Shot Items panel state
+  const [syncRule, setSyncRule] = useState<BarDispenseRuleModel | null>(null);
+  const [syncCategoryId, setSyncCategoryId] = useState('');
+  const [syncPrintStations, setSyncPrintStations] = useState<string[]>(['BOT']);
+  const [syncShots, setSyncShots] = useState<
+    Array<{ name: string; volumeMl: number; price: string; selected: boolean }>
+  >([]);
+  const [isSyncingShots, setIsSyncingShots] = useState(false);
+
+  const openSyncShots = (rule: BarDispenseRuleModel) => {
+    const initial: Array<{ name: string; volumeMl: number; price: string; selected: boolean }> = [];
+    if (Number(rule.shotSingleMl) > 0) {
+      initial.push({ name: 'Single Shot', volumeMl: Number(rule.shotSingleMl), price: '', selected: true });
+    }
+    if (Number(rule.shotDoubleMl) > 0) {
+      initial.push({ name: 'Double Shot', volumeMl: Number(rule.shotDoubleMl), price: '', selected: true });
+    }
+    (rule.customShots || []).forEach((s) => {
+      if (Number(s.volumeMl) > 0 && s.name?.trim()) {
+        initial.push({ name: s.name.trim(), volumeMl: Number(s.volumeMl), price: '', selected: true });
+      }
+    });
+    setSyncShots(initial);
+    setSyncCategoryId(
+      beverageCategories[0] ? String(beverageCategories[0].id || (beverageCategories[0] as any)._id) : ''
+    );
+    setSyncPrintStations(['BOT']);
+    setSyncRule(rule);
+  };
+
+  const handleSyncShotItems = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!syncRule) return;
+    const validShots = syncShots
+      .filter((s) => s.selected && s.volumeMl > 0)
+      .map((s) => ({
+        name: s.name,
+        volume_ml: s.volumeMl,
+        price: s.price.trim() && Number(s.price) > 0 ? Number(s.price) : null,
+      }));
+    if (validShots.length === 0) {
+      toast.error('Select at least one shot size to create/sync.');
+      return;
+    }
+    setIsSyncingShots(true);
+    try {
+      const res: any = await apiClient.post(
+        `/inventory/bar-rules/${syncRule.id}/generate-pos-items`,
+        {
+          category_id: syncCategoryId ? Number(syncCategoryId) : undefined,
+          print_stations: syncPrintStations,
+          shots: validShots,
+        }
+      );
+      const data = res?.data?.data || res?.data || res;
+      toast.success(
+        `Synced ${validShots.length} shot item(s)${data?.menu_name ? ` to ${data.menu_name}` : ''}!`
+      );
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['ownerProducts'] });
+      queryClient.invalidateQueries({ queryKey: ['branchProductsAll'] });
+      setSyncRule(null);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to sync POS shot items');
+    } finally {
+      setIsSyncingShots(false);
+    }
+  };
 
   // Form states
   const [beverageName, setBeverageName] = useState('');
@@ -488,6 +569,17 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     <Button
                       type="button"
+                      variant="soft-primary"
+                      size="sm"
+                      onClick={() => openSyncShots(rule)}
+                      className="whitespace-nowrap shrink-0"
+                      title="Create or update sellable POS shot items"
+                    >
+                      <CurrencyDollarIcon className="w-4 h-4 text-primary" />
+                      <span className="text-xs">POS Shots</span>
+                    </Button>
+                    <Button
+                      type="button"
                       variant="ghost"
                       size="sm"
                       onClick={() => handleStartEdit(rule)}
@@ -511,6 +603,87 @@ export const BarDispenseRulesModal: React.FC<BarDispenseRulesModalProps> = ({
               );
             })}
           </div>
+        )}
+
+        {syncRule && (
+          <form
+            onSubmit={handleSyncShotItems}
+            className="p-4 rounded-2xl bg-surface-subtle border border-primary/40 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-extrabold text-ink">
+                  Generate POS Shot Items: {syncRule.beverageName}
+                </h4>
+                <p className="text-[11px] text-ink-muted">
+                  Select shots to create/sync. Price is optional — leave blank to set it later in Menus.
+                </p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setSyncRule(null)}>
+                Cancel
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              {syncShots.map((shot, idx) => (
+                <div key={`${shot.name}-${shot.volumeMl}`} className="grid grid-cols-12 gap-2 items-center">
+                  <div className="col-span-7">
+                    <Checkbox
+                      checked={shot.selected}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSyncShots((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, selected: checked } : item))
+                        );
+                      }}
+                      label={`${syncRule.beverageName} - ${shot.name} (${shot.volumeMl}ml)`}
+                    />
+                  </div>
+                  <div className="col-span-5">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="any"
+                      disabled={!shot.selected}
+                      placeholder="Price (optional)"
+                      value={shot.price}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSyncShots((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, price: val } : item))
+                        );
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <Select
+              label="Target Menu Category"
+              value={syncCategoryId}
+              onChange={(e) => setSyncCategoryId(e.target.value)}
+              options={[
+                { value: '', label: 'Same as Primary Bottle / Auto "Beverages"' },
+                ...beverageCategories.map((c) => ({
+                  value: String(c.id || (c as any)._id),
+                  label: c.name,
+                })),
+              ]}
+            />
+
+            {Number(branchId) > 0 && (
+              <PrintStationsPicker
+                branchId={branchId}
+                selectedCodes={syncPrintStations}
+                onChange={setSyncPrintStations}
+              />
+            )}
+
+            <Button type="submit" variant="primary" className="w-full" isLoading={isSyncingShots}>
+              Create / Sync POS Shot Items
+            </Button>
+          </form>
         )}
       </div>
       {confirmDialog}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { RosterPlanningPage } from '../app/pages/owner/roster-planning.page';
 import { apiClient } from '../app/core/http/api-client';
@@ -63,9 +64,11 @@ describe('RosterPlanningPage', () => {
   it('asks for confirmation before Lock, Publish, and Remove actions', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={qc}>
-        <RosterPlanningPage />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <RosterPlanningPage />
+        </QueryClientProvider>
+      </MemoryRouter>,
     );
 
     await waitFor(() => {

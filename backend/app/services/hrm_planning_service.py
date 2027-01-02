@@ -275,6 +275,23 @@ class HrmPlanningService:
             HrmRosterRequest.monthly_roster_id == mr.id,
             HrmRosterRequest.is_deleted == False,
         ).update({"is_deleted": True}, synchronize_session="fetch")
+
+        # Also soft-delete all filled roster entries for this month & branch
+        import calendar
+        y, m = map(int, mr.month_year.split("-"))
+        start_d = date(y, m, 1)
+        end_d = date(y, m, calendar.monthrange(y, m)[1])
+        entry_q = db.query(HrmRosterEntry).filter(
+            HrmRosterEntry.restaurant_id == rest_id,
+            HrmRosterEntry.roster_date >= start_d,
+            HrmRosterEntry.roster_date <= end_d,
+            HrmRosterEntry.is_deleted == False,
+        )
+        if mr.branch_id is not None:
+            entry_q = entry_q.filter(
+                (HrmRosterEntry.branch_id == mr.branch_id) | (HrmRosterEntry.branch_id.is_(None))
+            )
+        entry_q.update({"is_deleted": True}, synchronize_session="fetch")
         db.commit()
 
     # ----------------- Staffing Requirements (Admin) -----------------

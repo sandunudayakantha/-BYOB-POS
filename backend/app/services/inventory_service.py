@@ -1486,3 +1486,161 @@ class InventoryService:
             raise NotFoundException("Bar dispense rule not found")
         rule.is_deleted = True
         db.commit()
+
+    def generate_pos_shot_items_from_rule(
+        self,
+        db: Session,
+        rule_id: int,
+        payload,
+    ) -> dict:
+        from app.models.menu import Menu, MenuItem
+        from app.models.product import Product
+        from app.services.product_service import ProductService
+
+        rule = db.query(BarDispenseRule).filter(
+            BarDispenseRule.id == rule_id,
+            BarDispenseRule.is_deleted == False,
+        ).first()
+        if not rule:
+            raise NotFoundException("Bar dispense rule not found")
+
+        primary = rule.primary_inventory_item
+        if not primary:
+            raise BadRequestException("Bar dispense rule has no primary bottle item")
+
+        target_cat_id = payload.category_id
+        if not target_cat_id and primary.linked_product_id:
+            linked_prod = db.query(Product).filter(
+                Product.id == primary.linked_product_id,
+                Product.is_deleted == False,
+            ).first()
+            if linked_prod:
+                target_cat_id = linked_prod.category_id
+        if not target_cat_id:
+            target_cat_id = ProductService.resolve_or_create_beverage_category(
+                db, restaurant_id=rule.restaurant_id, branch_id=rule.branch_id
+            )
+
+        ml_uom_id = primary.dispense_uom_id
+        if not ml_uom_id:
+            ml_uom = db.query(UnitOfMeasure).filter(
+                UnitOfMeasure.symbol.ilike("ml"),
+                UnitOfMeasure.is_deleted == False,
+            ).first()
+            ml_uom_id = ml_uom.id if ml_uom else primary.uom_id
+
+        if payload.menu_id:
+            target_menu = db.query(Menu).filter(
+                Menu.id == payload.menu_id,
+                Menu.branch_id == rule.branch_id,
+                Menu.is_deleted == False,
+            ).first()
+        else:
+            target_menu = db.query(Menu).filter(
+                Menu.branch_id == rule.branch_id,
+                Menu.is_deleted == False,
+            ).order_by(Menu.id.asc()).first()
+
+        cleaned_stations = [
+            str(s).strip().upper()
+            for s in (payload.print_stations or [])
+            if str(s).strip()
+        ]
+
+        created_count = 0
+        updated_count = 0
+        results: list[dict] = []
+
+        for shot in payload.shots:
+            vol_label = (
+                f"{int(shot.volume_ml)}ml"
+                if shot.volume_ml == int(shot.volume_ml)
+                else f"{shot.volume_ml}ml"
+            )
+            product_name = f"{rule.beverage_name} - {shot.name} ({vol_label})"
+            existing = db.query(Product).filter(
+                Product.restaurant_id == rule.restaurant_id,
+                Product.branch_id == rule.branch_id,
+                Product.name == product_name,
+                Product.product_type == "BEVERAGE",
+                Product.is_deleted == False,
+            ).first()
+
+            if existing:
+                prod = existing
+                prod.category_id = target_cat_id
+                prod.requires_recipe = True
+                prod.available = True
+                if cleaned_stations:
+                    prod.print_stations = cleaned_stations
+                    prod.print_station = cleaned_stations[0]
+                updated_count += 1
+            else:
+                prod = Product(
+                    restaurant_id=rule.restaurant_id,
+                    branch_id=rule.branch_id,
+                    category_id=target_cat_id,
+                    name=product_name,
+                    product_type="BEVERAGE",
+                    requires_recipe=True,
+                    print_stations=cleaned_stations,
+                    print_station=cleaned_stations[0] if cleaned_stations else None,
+                    description=f"{vol_label} pour from {primary.name}",
+                    prep_time="2-3 mins",
+                    available=True,
+                )
+                db.add(prod)
+                db.flush()
+                created_count += 1
+
+            db.query(ProductRecipeItem).filter(
+                ProductRecipeItem.product_id == prod.id,
+                ProductRecipeItem.is_deleted == False,
+            ).update({"is_deleted": True})
+            db.add(
+                ProductRecipeItem(
+                    product_id=prod.id,
+                    inventory_item_id=primary.id,
+                    uom_id=ml_uom_id,
+                    quantity=shot.volume_ml,
+                    wastage_factor_percent=Decimal("0.00"),
+                )
+            )
+
+            if target_menu and shot.price is not None and shot.price > 0:
+                menu_item = db.query(MenuItem).filter(
+                    MenuItem.menu_id == target_menu.id,
+                    MenuItem.product_id == prod.id,
+                    MenuItem.is_deleted == False,
+                ).first()
+                if menu_item:
+                    menu_item.price = shot.price
+                    menu_item.available = True
+                else:
+                    db.add(
+                        MenuItem(
+                            restaurant_id=rule.restaurant_id,
+                            branch_id=rule.branch_id,
+                            menu_id=target_menu.id,
+                            product_id=prod.id,
+                            category_id=target_cat_id,
+                            price=shot.price,
+                            available=True,
+                        )
+                    )
+
+            results.append({
+                "id": prod.id,
+                "name": prod.name,
+                "volume_ml": float(shot.volume_ml),
+                "price": float(shot.price) if shot.price is not None else None,
+                "menu_id": target_menu.id if (target_menu and shot.price is not None and shot.price > 0) else None,
+            })
+
+        db.commit()
+        return {
+            "created_count": created_count,
+            "updated_count": updated_count,
+            "menu_name": target_menu.name if target_menu else None,
+            "items": results,
+        }

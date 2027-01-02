@@ -5,7 +5,7 @@ import { PageHeader } from '@/atomic/mol.page-header';
 import { DataTable, type Column } from '@/atomic/obj.data-table';
 import { Badge } from '@/atomic/atm.badge';
 import { Button } from '@/atomic/atm.button';
-import { ArrowPathIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
+import { ArrowPathIcon } from '@heroicons/react/24/outline';
 
 interface VoidedOrderRow {
   id: number;
@@ -122,7 +122,6 @@ export const VoidedBillsPage: React.FC = () => {
       <PageHeader
         title="Voided Bills"
         subtitle="Audit log of voided POS orders, reasons, and restored stock."
-        icon={<NoSymbolIcon className="w-6 h-6 text-danger" />}
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -151,7 +150,7 @@ export const VoidedBillsPage: React.FC = () => {
         data={orders}
         columns={columns}
         keyExtractor={(row) => String(row.id)}
-        loading={loading}
+        isLoading={loading}
         emptyMessage="No voided bills recorded."
       />
 
